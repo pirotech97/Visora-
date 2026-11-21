@@ -1,52 +1,52 @@
 import React from 'react';
-import { MessageSquare, Layers, Clock } from 'lucide-react';
+import { Clapperboard, FileText, Layers, Clock } from 'lucide-react';
+
+export type BottomNavTab = 'studio' | 'chat' | 'tools' | 'history';
 
 interface BottomNavProps {
-  activeTab: 'chat' | 'tools' | 'history';
-  onTabChange: (tab: 'chat' | 'tools' | 'history') => void;
+  activeTab: BottomNavTab;
+  onTabChange: (tab: BottomNavTab) => void;
 }
+
+const NAV_ITEMS: Array<{
+  id: BottomNavTab;
+  label: string;
+  Icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'studio', label: 'Studio', Icon: Clapperboard },
+  { id: 'chat', label: 'Documents', Icon: FileText },
+  { id: 'tools', label: 'Outils', Icon: Layers },
+  { id: 'history', label: 'Historique', Icon: Clock }
+];
 
 export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onTabChange }) => {
   return (
-    <nav className="w-full flex items-center justify-around h-11 max-h-[48px] select-none gap-1 lg:hidden">
-      <button
-        type="button"
-        onClick={() => onTabChange('chat')}
-        className={`flex-1 h-9 rounded-xl flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
-          activeTab === 'chat'
-            ? 'text-blue-600 bg-blue-50/80 dark:bg-blue-950/60 font-bold'
-            : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 font-medium'
-        }`}
-      >
-        <MessageSquare className="w-4 h-4 stroke-[2.2]" />
-        <span className="text-[12px] leading-tight">Chat</span>
-      </button>
-
-      <button
-        type="button"
-        onClick={() => onTabChange('tools')}
-        className={`flex-1 h-9 rounded-xl flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
-          activeTab === 'tools'
-            ? 'text-blue-600 bg-blue-50/80 dark:bg-blue-950/60 font-bold'
-            : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 font-medium'
-        }`}
-      >
-        <Layers className="w-4 h-4 stroke-[2.2]" />
-        <span className="text-[12px] leading-tight">Outils</span>
-      </button>
-
-      <button
-        type="button"
-        onClick={() => onTabChange('history')}
-        className={`flex-1 h-9 rounded-xl flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
-          activeTab === 'history'
-            ? 'text-blue-600 bg-blue-50/80 dark:bg-blue-950/60 font-bold'
-            : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 font-medium'
-        }`}
-      >
-        <Clock className="w-4 h-4 stroke-[2.2]" />
-        <span className="text-[12px] leading-tight">Historique</span>
-      </button>
+    <nav
+      aria-label="Navigation principale mobile"
+      className="lg:hidden shrink-0 w-full bg-[var(--fond-2)] border-t border-[var(--bord)] px-2 z-30 select-none"
+      style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+    >
+      <div className="max-w-[640px] mx-auto w-full h-[56px] grid grid-cols-4 items-center gap-1">
+        {NAV_ITEMS.map(({ id, label, Icon }) => {
+          const isActive = activeTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onTabChange(id)}
+              aria-current={isActive ? 'page' : undefined}
+              className={`min-h-[44px] h-[44px] rounded-[12px] flex flex-col items-center justify-center gap-0.5 px-1 transition active:scale-95 cursor-pointer whitespace-nowrap ${
+                isActive
+                  ? 'bg-[var(--accent-doux)] text-[#8fb3ff] font-bold'
+                  : 'text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte)] font-medium'
+              }`}
+            >
+              <Icon className="w-[18px] h-[18px] stroke-[2.1] shrink-0" />
+              <span className="text-[11px] leading-none tracking-tight">{label}</span>
+            </button>
+          );
+        })}
+      </div>
     </nav>
   );
 };

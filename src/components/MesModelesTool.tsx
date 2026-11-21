@@ -747,9 +747,9 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
   // RENDU DU COMPOSANT
   // ==========================================================================
   return (
-    <div className="flex-1 min-h-0 flex flex-col h-full w-full max-w-full overflow-hidden min-w-0 box-border bg-slate-50 dark:bg-slate-900 select-none">
+    <div className="flex-1 min-h-0 flex flex-col h-full w-full max-w-full overflow-hidden min-w-0 box-border bg-[var(--fond)] text-[var(--texte)] select-none">
       {/* Top Header */}
-      <header className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 px-4 py-2.5 sm:py-3 flex items-center justify-between z-30 select-none w-full max-w-full min-w-0 box-border">
+      <header className="shrink-0 bg-[var(--fond-2)] border-b border-[var(--bord)] px-4 py-2.5 sm:py-3 flex items-center justify-between z-30 select-none w-full max-w-full min-w-0 box-border">
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
           <button
             type="button"
@@ -758,12 +758,12 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
               else if (view === 'add') setView('list');
               else onBack();
             }}
-            className="p-1.5 sm:p-2 -ml-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
+            className="p-1.5 sm:p-2 -ml-1 text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] rounded-[12px] transition cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center focus:ring-2 focus:ring-[var(--accent)]"
             aria-label="Retour"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-purple-600 text-white flex items-center justify-center shadow-xs shrink-0">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-[12px] bg-[var(--accent)] text-white flex items-center justify-center shrink-0">
             {filter === 'affiche' || currentModele?.type === 'affiche' ? (
               <Palette className="w-4 h-4 sm:w-5 sm:h-5" />
             ) : (
@@ -772,7 +772,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 sm:gap-2">
-              <h1 className="text-base font-bold text-slate-900 dark:text-white leading-tight truncate">
+              <h1 className="font-title text-base font-bold text-[var(--texte)] leading-tight truncate">
                 {view === 'add'
                   ? selectedType === 'affiche'
                     ? "Importer un modèle d'affiche"
@@ -785,11 +785,11 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                   ? 'Mes affiches'
                   : 'Mes modèles'}
               </h1>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 shrink-0">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--accent-doux)] text-[var(--accent-survol)] border border-[var(--accent)]/30 shrink-0">
                 {filter === 'affiche' || currentModele?.type === 'affiche' ? 'Affiche A4' : 'Sur mesure'}
               </span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate hidden min-[480px]:block">
+            <p className="text-xs text-[var(--texte-doux)] truncate hidden min-[480px]:block">
               {view === 'add'
                 ? 'Analyse IA d’après photo ou capture'
                 : view === 'slots'
@@ -804,8 +804,8 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-            <Coins className="w-3.5 h-3.5 text-amber-500" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--carte)] border border-[var(--bord)] text-xs font-semibold text-[var(--texte)]">
+            <Coins className="w-3.5 h-3.5 text-[var(--alerte)]" />
             <span>{credits ?? 0}</span>
           </div>
         </div>
@@ -817,12 +817,12 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
       {view === 'list' && (
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 max-w-4xl mx-auto w-full space-y-5">
           {/* En-tête d'action + Filtres */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-200/80 dark:border-slate-700/80 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--carte)] rounded-[16px] p-5 border border-[var(--bord)]">
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-tight">
+              <h2 className="font-title text-base sm:text-lg font-bold text-[var(--texte)] leading-tight">
                 {filter === 'affiche' ? 'Mes affiches personnalisées' : 'Mes modèles personnalisés'}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+              <p className="text-xs sm:text-sm text-[var(--texte-doux)] mt-1">
                 {modeles.length} / {MAX_MODELES_PAR_UTILISATEUR} modèle{modeles.length > 1 ? 's' : ''} enregistré{modeles.length > 1 ? 's' : ''}
               </p>
             </div>
@@ -832,11 +832,12 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                 type="button"
                 onClick={() => {
                   if (modeles.length >= MAX_MODELES_PAR_UTILISATEUR) {
-                    alert(
+                    setListError(
                       `Tu as atteint la limite de ${MAX_MODELES_PAR_UTILISATEUR} modèles. Supprime un modèle existant pour en ajouter un nouveau.`
                     );
                     return;
                   }
+                  setListError(null);
                   setPreparedPages([]);
                   setFileError(null);
                   setAnalysisError(null);
@@ -845,7 +846,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                   setSelectedType(filter === 'affiche' ? 'affiche' : 'facture');
                   setView('add');
                 }}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs sm:text-sm shadow-xs transition active:scale-95 cursor-pointer min-h-[44px]"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-bold text-xs sm:text-sm transition active:scale-95 cursor-pointer min-h-[44px]"
               >
                 <Plus className="w-4 h-4" />
                 <span>
@@ -855,15 +856,43 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
             </div>
           </div>
 
+          {listError && (
+            <div className="p-3.5 rounded-[14px] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] text-xs text-[var(--avertissement-texte)] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertCircle className="w-4 h-4 text-[var(--alerte)] shrink-0" />
+                <span>{listError}</span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {modeles.length === 0 && (
+                  <button
+                    type="button"
+                    onClick={loadModeles}
+                    className="underline font-bold cursor-pointer"
+                  >
+                    Réessayer
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setListError(null)}
+                  className="p-1 rounded-lg hover:bg-black/20 cursor-pointer"
+                  aria-label="Fermer l'alerte"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Onglets Filtres : Tous les modèles / Mes affiches */}
-          <div className="flex items-center gap-2 p-1 bg-slate-200/80 dark:bg-slate-800/80 rounded-2xl w-fit">
+          <div className="flex items-center gap-1.5 p-1 bg-[var(--carte)] border border-[var(--bord)] rounded-[12px] w-fit">
             <button
               type="button"
               onClick={() => setFilter('all')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-[8px] text-xs font-bold transition cursor-pointer min-h-[38px] ${
                 filter === 'all'
-                  ? 'bg-white dark:bg-slate-700 text-purple-700 dark:text-purple-300 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                  ? 'bg-[var(--accent)] text-white'
+                  : 'text-[var(--texte-doux)] hover:text-[var(--texte)]'
               }`}
             >
               Tous les modèles ({modeles.length})
@@ -871,10 +900,10 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
             <button
               type="button"
               onClick={() => setFilter('affiche')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3.5 py-1.5 rounded-[8px] text-xs font-bold transition cursor-pointer flex items-center gap-1.5 min-h-[38px] ${
                 filter === 'affiche'
-                  ? 'bg-white dark:bg-slate-700 text-fuchsia-700 dark:text-fuchsia-300 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                  ? 'bg-[var(--accent)] text-white'
+                  : 'text-[var(--texte-doux)] hover:text-[var(--texte)]'
               }`}
             >
               <Palette className="w-3.5 h-3.5" />
@@ -884,32 +913,21 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
 
           {loadingList ? (
             <div className="py-16 text-center">
-              <Loader2 className="w-8 h-8 animate-spin text-purple-600 mx-auto mb-3" />
-              <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400">
+              <Loader2 className="w-8 h-8 animate-spin text-[var(--accent-survol)] mx-auto mb-3" />
+              <p className="text-xs sm:text-sm font-semibold text-[var(--texte-doux)]">
                 Chargement de tes modèles…
               </p>
             </div>
-          ) : listError ? (
-            <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200 flex items-center justify-between">
-              <span>{listError}</span>
-              <button
-                type="button"
-                onClick={loadModeles}
-                className="underline font-bold ml-2 cursor-pointer"
-              >
-                Réessayer
-              </button>
-            </div>
           ) : displayedModeles.length === 0 ? (
-            <div className="bg-white dark:bg-slate-800 rounded-3xl p-8 sm:p-12 text-center border border-slate-200/80 dark:border-slate-700/80 shadow-xs space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center mx-auto">
+            <div className="bg-[var(--carte)] rounded-[16px] p-8 sm:p-12 text-center border border-[var(--bord)] space-y-4">
+              <div className="w-14 h-14 rounded-[14px] bg-[var(--accent-doux)] text-[var(--accent-survol)] flex items-center justify-center mx-auto">
                 {filter === 'affiche' ? <Palette className="w-7 h-7" /> : <Camera className="w-7 h-7" />}
               </div>
               <div className="max-w-md mx-auto">
-                <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                <h3 className="font-title text-base sm:text-lg font-bold text-[var(--texte)]">
                   {filter === 'affiche' ? 'Aucune affiche personnalisée' : 'Aucun modèle personnalisé'}
                 </h3>
-                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                <p className="text-xs sm:text-sm text-[var(--texte-doux)] mt-1 leading-relaxed">
                   {filter === 'affiche'
                     ? "Envoie une photo ou une capture d'une affiche qui te plaît. Ton affiche aura la même mise en page, avec tes textes et tes images."
                     : "Prends en photo ou envoie la capture d’un CV, d’une facture ou d’une lettre. L’IA reproduit sa structure pour que tu puisses l’utiliser autant de fois que tu veux."}
@@ -921,7 +939,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                   setSelectedType(filter === 'affiche' ? 'affiche' : 'facture');
                   setView('add');
                 }}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs sm:text-sm shadow-xs transition active:scale-95 cursor-pointer min-h-[44px]"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-bold text-xs sm:text-sm transition active:scale-95 cursor-pointer min-h-[44px]"
               >
                 <Plus className="w-4 h-4" />
                 <span>
@@ -946,12 +964,12 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                 return (
                   <div
                     key={m.id}
-                    className="p-5 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 shadow-xs flex flex-col justify-between space-y-4 transition hover:border-purple-300 dark:hover:border-purple-700"
+                    className="p-5 rounded-[16px] bg-[var(--carte)] border border-[var(--bord)] flex flex-col justify-between space-y-4 transition hover:border-[var(--bord-fort)]"
                   >
                     <div>
                       {/* Vignette colorée pour les affiches */}
                       {isModelAffiche && (
-                        <div className="mb-3 h-20 rounded-2xl bg-gradient-to-br from-fuchsia-600 via-pink-600 to-indigo-700 p-3 flex items-end justify-between text-white shadow-2xs">
+                        <div className="mb-3 h-20 rounded-[12px] bg-gradient-to-br from-fuchsia-600 via-pink-600 to-indigo-700 p-3 flex items-end justify-between text-white">
                           <div className="flex items-center gap-1.5 text-xs font-bold">
                             <Palette className="w-4 h-4" />
                             <span>Affiche A4</span>
@@ -968,8 +986,8 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                         <span
                           className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold ${
                             isModelAffiche
-                              ? 'bg-fuchsia-50 dark:bg-fuchsia-950/60 text-fuchsia-700 dark:text-fuchsia-300 border border-fuchsia-200 dark:border-fuchsia-800'
-                              : 'bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+                              ? 'bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/30'
+                              : 'bg-[var(--carte-2)] text-[var(--texte-doux)] border border-[var(--bord)]'
                           }`}
                         >
                           {isModelAffiche ? 'AFFICHE' : m.type.toUpperCase()}
@@ -981,7 +999,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                               setModeleToRename(m);
                               setNewNameInput(m.nom);
                             }}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+                            className="p-1.5 rounded-[10px] text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition cursor-pointer min-h-[38px] min-w-[38px] flex items-center justify-center"
                             title="Renommer le modèle"
                             aria-label="Renommer le modèle"
                           >
@@ -990,7 +1008,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                           <button
                             type="button"
                             onClick={() => setModeleToDelete(m)}
-                            className="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+                            className="p-1.5 rounded-[10px] text-[var(--erreur)] hover:bg-[var(--danger-fond)] transition cursor-pointer min-h-[38px] min-w-[38px] flex items-center justify-center"
                             title="Supprimer le modèle"
                             aria-label="Supprimer le modèle"
                           >
@@ -999,11 +1017,11 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                         </div>
                       </div>
 
-                      <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white mt-2 leading-snug line-clamp-2">
+                      <h3 className="font-title text-sm sm:text-base font-bold text-[var(--texte)] mt-2 leading-snug line-clamp-2">
                         {m.nom}
                       </h3>
 
-                      <div className="flex items-center gap-2 mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="flex items-center gap-2 mt-2 text-[11px] text-[var(--texte-doux)]">
                         <span>{m.champs?.length || 0} champ{m.champs?.length > 1 ? 's' : ''}</span>
                         {m.groupes?.length > 0 && (
                           <>
@@ -1014,7 +1032,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                         {hasSlots && (
                           <>
                             <span>•</span>
-                            <span className="text-purple-600 dark:text-purple-400 font-semibold">
+                            <span className="text-[var(--accent-survol)] font-semibold">
                               {m.images.length} image{m.images.length > 1 ? 's' : ''}
                             </span>
                           </>
@@ -1022,13 +1040,11 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                       </div>
                     </div>
 
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-700/60 flex items-center gap-2">
+                    <div className="pt-3 border-t border-[var(--bord)] flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => handleOpenModele(m)}
-                        className={`flex-1 py-2 px-3 rounded-xl text-white font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[40px] shadow-2xs active:scale-95 ${
-                          isModelAffiche ? 'bg-fuchsia-600 hover:bg-fuchsia-700' : 'bg-purple-600 hover:bg-purple-700'
-                        }`}
+                        className="flex-1 py-2 px-3 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px] active:scale-95"
                       >
                         <FileCheck className="w-3.5 h-3.5" />
                         <span>{isModelAffiche ? "Créer l'affiche" : 'Utiliser'}</span>
@@ -1038,10 +1054,10 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                         <button
                           type="button"
                           onClick={() => handleOpenSlotsForModele(m)}
-                          className="py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-semibold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[40px]"
+                          className="py-2 px-3 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] font-semibold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px]"
                           title="Gérer les fonds, logos ou QR de ce modèle"
                         >
-                          <ImageIcon className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                          <ImageIcon className="w-3.5 h-3.5 text-[var(--accent-survol)]" />
                           <span>Images</span>
                         </button>
                       )}
@@ -1059,21 +1075,21 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
           =================================================================== */}
       {view === 'add' && (
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 max-w-xl mx-auto w-full space-y-5">
-          <div className="bg-white dark:bg-slate-800 rounded-3xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-700/80 shadow-xs space-y-5">
+          <div className="bg-[var(--carte)] rounded-[16px] p-5 sm:p-6 border border-[var(--bord)] space-y-5">
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-tight">
+              <h2 className="font-title text-base sm:text-lg font-bold text-[var(--texte)] leading-tight">
                 {selectedType === 'affiche'
                   ? "Importer un modèle d'affiche"
                   : 'Nouveau modèle depuis une photo ou capture'}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+              <p className="text-xs sm:text-sm text-[var(--texte-doux)] mt-1">
                 L’IA analyse la structure, les polices et la disposition de ton document.
               </p>
             </div>
 
             {/* Étape 1 : Choix du type de document */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
+              <label className="block text-xs font-bold text-[var(--texte-doux)] uppercase tracking-wider mb-2">
                 1. Quel type de document veux-tu reproduire ?
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -1085,14 +1101,14 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                       type="button"
                       disabled={isAnalyzing}
                       onClick={() => setSelectedType(t.id)}
-                      className={`p-3 rounded-2xl border text-left transition flex flex-col justify-between cursor-pointer min-h-[72px] ${
+                      className={`p-3 rounded-[12px] border text-left transition flex flex-col justify-between cursor-pointer min-h-[72px] ${
                         isSelected
-                          ? 'border-purple-600 dark:border-purple-400 bg-purple-50 dark:bg-purple-950/40 text-purple-900 dark:text-purple-200 font-bold shadow-2xs'
-                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-slate-300'
+                          ? 'border-[var(--accent)] bg-[var(--accent-doux)] text-[var(--texte)] font-bold'
+                          : 'border-[var(--bord)] bg-[var(--fond-2)] text-[var(--texte-doux)] hover:border-[var(--bord-fort)]'
                       }`}
                     >
-                      <span className="text-xs font-bold">{t.label}</span>
-                      <span className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                      <span className="text-xs font-bold text-[var(--texte)]">{t.label}</span>
+                      <span className="text-[10px] text-[var(--texte-doux)] line-clamp-1">
                         {t.desc}
                       </span>
                     </button>
@@ -1103,11 +1119,11 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
 
             {/* Affiche Spécifique : Texte d'aide & Avertissement de responsabilité */}
             {selectedType === 'affiche' && (
-              <div className="p-3.5 rounded-2xl bg-fuchsia-50 dark:bg-fuchsia-950/40 border border-fuchsia-200 dark:border-fuchsia-800/60 text-xs text-fuchsia-900 dark:text-fuchsia-200 space-y-1.5 leading-relaxed">
+              <div className="p-3.5 rounded-[14px] bg-[var(--accent-doux)] border border-[var(--accent)]/30 text-xs text-[var(--texte)] space-y-1.5 leading-relaxed">
                 <p className="font-semibold">
                   Envoie une photo ou une capture d'une affiche qui te plaît. Ton affiche aura la même mise en page, avec tes textes et tes images.
                 </p>
-                <p className="text-[11px] text-fuchsia-700 dark:text-fuchsia-300">
+                <p className="text-[11px] text-[var(--texte-doux)]">
                   Les images et logos que tu ajoutes restent sous ta responsabilité.
                 </p>
               </div>
@@ -1115,7 +1131,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
 
             {/* Étape 2 : Envoi des images ou du PDF */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
+              <label className="block text-xs font-bold text-[var(--texte-doux)] uppercase tracking-wider mb-2">
                 {selectedType === 'affiche'
                   ? "2. Capture ou photo de l'affiche (1 image)"
                   : '2. Capture ou photo du document (1 ou 2 pages)'}
@@ -1133,21 +1149,21 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
               {preparedPages.length === 0 ? (
                 <div
                   onClick={() => !isProcessingFiles && !isAnalyzing && fileInputRef.current?.click()}
-                  className="p-6 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-3xl hover:border-purple-500 transition text-center cursor-pointer bg-slate-50 dark:bg-slate-900 flex flex-col items-center justify-center gap-2"
+                  className="p-6 border-2 border-dashed border-[var(--bord-fort)] rounded-[16px] hover:border-[var(--accent)] transition text-center cursor-pointer bg-[var(--fond-2)] flex flex-col items-center justify-center gap-2"
                 >
                   {isProcessingFiles ? (
-                    <Loader2 className="w-8 h-8 animate-spin text-purple-600" />
+                    <Loader2 className="w-8 h-8 animate-spin text-[var(--accent-survol)]" />
                   ) : (
-                    <Upload className="w-8 h-8 text-purple-600 dark:text-purple-400" />
+                    <Upload className="w-8 h-8 text-[var(--accent-survol)]" />
                   )}
-                  <div className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200">
+                  <div className="text-xs sm:text-sm font-bold text-[var(--texte)]">
                     {isProcessingFiles
                       ? 'Compression côté client…'
                       : selectedType === 'affiche'
                       ? "Choisir la photo de l'affiche"
                       : 'Choisir une photo ou un PDF'}
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-xs">
+                  <p className="text-[11px] text-[var(--texte-doux)] max-w-xs">
                     {selectedType === 'affiche'
                       ? "1 image (JPG, PNG, WebP) ou 1ère page d'un PDF"
                       : "JPG, PNG, WebP (1 ou 2 images) ou fichier PDF (les 2 premières pages)"}
@@ -1159,14 +1175,14 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                     {preparedPages.map((page, idx) => (
                       <div
                         key={idx}
-                        className="relative rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-100 dark:bg-slate-900 aspect-3/4 flex items-center justify-center shadow-xs"
+                        className="relative rounded-[12px] border border-[var(--bord)] overflow-hidden bg-[var(--fond-2)] aspect-3/4 flex items-center justify-center"
                       >
                         <img
                           src={page.previewUrl}
                           alt={`Page ${idx + 1}`}
                           className="w-full h-full object-contain"
                         />
-                        <span className="absolute bottom-1.5 left-1.5 bg-black/70 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                        <span className="absolute bottom-1.5 left-1.5 bg-black/75 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
                           Page {idx + 1}
                         </span>
                       </div>
@@ -1178,7 +1194,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                       <button
                         type="button"
                         onClick={() => setPreparedPages([])}
-                        className="text-xs text-rose-600 hover:text-rose-700 font-semibold cursor-pointer underline"
+                        className="text-xs text-[var(--erreur)] hover:underline font-semibold cursor-pointer"
                       >
                         Choisir une autre image
                       </button>
@@ -1188,20 +1204,20 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
               )}
 
               {fileError && (
-                <p className="text-xs text-rose-600 dark:text-rose-400 font-semibold mt-2">
+                <p className="text-xs text-[var(--danger-texte)] font-semibold mt-2">
                   {fileError}
                 </p>
               )}
             </div>
 
             {/* RÈGLE NON NÉGOCIABLE : Mention obligatoire du coût */}
-            <div className="p-4 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200/80 dark:border-purple-800/60 text-xs text-purple-900 dark:text-purple-200 leading-relaxed flex items-start gap-2.5">
-              <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0 mt-0.5" />
+            <div className="p-4 rounded-[14px] bg-[var(--accent-doux)] border border-[var(--accent)]/30 text-xs text-[var(--texte)] leading-relaxed flex items-start gap-2.5">
+              <Sparkles className="w-4 h-4 text-[var(--accent-survol)] shrink-0 mt-0.5" />
               <div>
                 <p className="font-bold">
                   L'analyse coûte {COUT_ANALYSE_AFFICHE} crédits, une seule fois.
                 </p>
-                <p className="mt-0.5 text-purple-800 dark:text-purple-300">
+                <p className="mt-0.5 text-[var(--texte-doux)]">
                   Ensuite, toutes tes affiches avec ce modèle sont gratuites.
                 </p>
               </div>
@@ -1209,16 +1225,16 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
 
             {/* Messages d'erreur de l'analyse */}
             {analysisError && (
-              <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 space-y-2">
+              <div className="p-3.5 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-xs text-[var(--danger-texte)] space-y-2">
                 <div className="flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <AlertCircle className="w-4 h-4 text-[var(--erreur)] shrink-0 mt-0.5" />
                   <span className="font-semibold">{analysisError}</span>
                 </div>
                 {isInsufficientCreditsError && (
                   <button
                     type="button"
                     onClick={onOpenRecharge}
-                    className="w-full py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition cursor-pointer"
+                    className="w-full py-2.5 px-3 rounded-[12px] bg-[var(--alerte)] hover:opacity-95 text-[#06101f] font-bold text-xs transition cursor-pointer min-h-[44px]"
                   >
                     Recharger des crédits
                   </button>
@@ -1227,7 +1243,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                   <button
                     type="button"
                     onClick={() => setView('list')}
-                    className="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs transition cursor-pointer"
+                    className="w-full py-2.5 px-3 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] font-bold text-xs transition cursor-pointer min-h-[44px]"
                   >
                     Gérer et supprimer des modèles
                   </button>
@@ -1237,7 +1253,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
 
             {/* Avertissements éventuels */}
             {analysisWarnings.length > 0 && (
-              <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200 space-y-1">
+              <div className="p-3 rounded-[14px] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] text-xs text-[var(--avertissement-texte)] space-y-1">
                 <span className="font-bold">Remarques sur la lisibilité :</span>
                 <ul className="list-disc list-inside">
                   {analysisWarnings.map((w, i) => (
@@ -1253,7 +1269,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                 type="button"
                 disabled={isAnalyzing}
                 onClick={() => setView('list')}
-                className="flex-1 py-3 px-4 rounded-2xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-bold text-xs sm:text-sm transition cursor-pointer min-h-[44px]"
+                className="flex-1 py-3 px-4 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] font-bold text-xs sm:text-sm transition cursor-pointer min-h-[44px]"
               >
                 Annuler
               </button>
@@ -1262,7 +1278,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                 type="button"
                 disabled={preparedPages.length === 0 || isAnalyzing}
                 onClick={handleStartAnalysis}
-                className="flex-1 py-3 px-4 rounded-2xl bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white font-bold text-xs sm:text-sm shadow-xs transition active:scale-95 cursor-pointer min-h-[44px] flex items-center justify-center gap-2"
+                className="flex-1 py-3 px-4 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] disabled:opacity-50 text-white font-bold text-xs sm:text-sm transition active:scale-95 cursor-pointer min-h-[44px] flex items-center justify-center gap-2"
               >
                 {isAnalyzing ? (
                   <>
@@ -1286,20 +1302,20 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
           =================================================================== */}
       {view === 'slots' && currentModele && (
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 max-w-xl mx-auto w-full space-y-5">
-          <div className="bg-white dark:bg-slate-800 rounded-3xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-700/80 shadow-xs space-y-5">
+          <div className="bg-[var(--carte)] rounded-[16px] p-5 sm:p-6 border border-[var(--bord)] space-y-5">
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-tight">
+              <h2 className="font-title text-base sm:text-lg font-bold text-[var(--texte)] leading-tight">
                 {currentModele.type === 'affiche'
                   ? "Images et visuels de l'affiche"
                   : 'Logos et images de ton modèle'}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+              <p className="text-xs sm:text-sm text-[var(--texte-doux)] mt-1">
                 Ton modèle contient {currentModele.images?.length || 0} emplacement{currentModele.images?.length > 1 ? 's' : ''} visuel{currentModele.images?.length > 1 ? 's' : ''}.
               </p>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 text-xs text-blue-900 dark:text-blue-200 leading-relaxed">
-              🔒 <strong>Privé & local :</strong> Tes images, logos et codes QR restent uniquement sur ton appareil (IndexedDB). Ils ne sont jamais envoyés à une IA ni au serveur.
+            <div className="p-3.5 rounded-[14px] bg-[var(--accent-doux)] border border-[var(--accent)]/30 text-xs text-[var(--texte)] leading-relaxed">
+              <strong>Privé & local :</strong> Tes images, logos et codes QR restent uniquement sur ton appareil (IndexedDB). Ils ne sont jamais envoyés à une IA ni au serveur.
             </div>
 
             {/* Liste des emplacements (fond, logo, illustration, photo, qr, etc.) */}
@@ -1316,23 +1332,23 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                 return (
                   <div
                     key={slot.id}
-                    className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 space-y-3"
+                    className="p-4 rounded-[14px] border border-[var(--bord)] bg-[var(--fond-2)] space-y-3"
                   >
                     <div>
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-survol)]">
                           {roleDef.label}
                         </span>
                         {isBackground && (
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300">
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[var(--accent-doux)] text-[var(--accent-survol)] border border-[var(--accent)]/30">
                             Plein écran (2000px max)
                           </span>
                         )}
                       </div>
-                      <p className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                      <p className="text-xs sm:text-sm font-semibold text-[var(--texte)] mt-0.5">
                         {slot.description || roleDef.desc}
                       </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-[11px] text-[var(--texte-doux)]">
                         {isBackground
                           ? "Image d'arrière-plan en haute résolution"
                           : "PNG transparent ou JPEG"}
@@ -1341,7 +1357,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
 
                     {currentImg ? (
                       <div className="flex items-center gap-3">
-                        <div className="w-16 h-16 rounded-xl border border-slate-300 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-800 p-1 flex items-center justify-center shrink-0">
+                        <div className="w-16 h-16 rounded-[12px] border border-[var(--bord)] overflow-hidden bg-white p-1 flex items-center justify-center shrink-0">
                           <img
                             src={currentImg}
                             alt={slot.description}
@@ -1349,7 +1365,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                           />
                         </div>
                         <div className="flex items-center gap-2">
-                          <label className="py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer min-h-[40px] flex items-center">
+                          <label className="py-2 px-3 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-xs font-bold text-[var(--texte)] cursor-pointer min-h-[44px] flex items-center">
                             <span>Changer</span>
                             <input
                               type="file"
@@ -1364,7 +1380,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                           <button
                             type="button"
                             onClick={() => handleRemoveSlotImage(slot.id)}
-                            className="p-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
+                            className="p-2 text-[var(--erreur)] hover:bg-[var(--danger-fond)] rounded-[12px] transition cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
                             title="Retirer"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -1373,7 +1389,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                       </div>
                     ) : (
                       <div>
-                        <label className="inline-flex items-center gap-2 py-2 px-4 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs cursor-pointer min-h-[40px] transition active:scale-95">
+                        <label className="inline-flex items-center gap-2 py-2 px-4 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-bold text-xs cursor-pointer min-h-[44px] transition active:scale-95">
                           {isUploading ? (
                             <Loader2 className="w-4 h-4 animate-spin" />
                           ) : (
@@ -1404,7 +1420,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
               <button
                 type="button"
                 onClick={() => setView('form')}
-                className="w-full py-3 px-4 rounded-2xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs sm:text-sm shadow-xs transition active:scale-95 cursor-pointer min-h-[44px] flex items-center justify-center gap-2"
+                className="w-full py-3 px-4 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-bold text-xs sm:text-sm transition active:scale-95 cursor-pointer min-h-[44px] flex items-center justify-center gap-2"
               >
                 <span>Continuer vers le formulaire</span>
                 <ChevronRight className="w-4 h-4" />
@@ -1422,31 +1438,31 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
       {view === 'form' && currentModele && (
         <div className="flex-1 min-h-0 flex flex-col h-full w-full max-w-full overflow-hidden min-w-0 box-border">
           {/* Barre d'action supérieure */}
-          <div className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 z-20 w-full max-w-full min-w-0 box-border">
+          <div className="shrink-0 bg-[var(--fond-2)] border-b border-[var(--bord)] px-4 py-2.5 z-20 w-full max-w-full min-w-0 box-border">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 w-full max-w-full min-w-0">
               {/* Ligne gauche : Titre du document + Statut + Sélecteur Modifier/Aperçu (unique, mobile & tablette) */}
               <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0 flex-1">
                 <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200 truncate min-w-0" title={currentModele.nom}>
+                  <h2 className="font-title text-sm font-bold text-[var(--texte)] truncate min-w-0" title={currentModele.nom}>
                     {currentModele.nom}
                   </h2>
-                  <span className="hidden md:inline-flex text-[11px] text-slate-400 dark:text-slate-500 shrink-0">
+                  <span className="hidden md:inline-flex text-[11px] text-[var(--texte-doux)] shrink-0">
                     • {isPaysage ? 'A4 Paysage' : 'A4 Portrait'}
                   </span>
-                  <span className="hidden sm:inline-flex text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shrink-0">
+                  <span className="hidden sm:inline-flex text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--ok)]/15 text-[var(--ok)] border border-[var(--ok)]/30 shrink-0">
                     Gratuit
                   </span>
                 </div>
 
                 {/* Sélecteur Modifier / Aperçu : UNIQUE occurrence, visible sur mobile et tablette (< 1024px), masqué sur grand écran desktop (lg) */}
-                <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl shrink-0 lg:hidden">
+                <div className="flex items-center gap-1 bg-[var(--carte)] border border-[var(--bord)] p-1 rounded-[12px] shrink-0 lg:hidden">
                   <button
                     type="button"
                     onClick={() => setMobileTab('form')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-[8px] text-xs font-semibold transition cursor-pointer min-h-[36px] ${
                       mobileTab === 'form'
-                        ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                        ? 'bg-[var(--accent)] text-white'
+                        : 'text-[var(--texte-doux)] hover:text-[var(--texte)]'
                     }`}
                   >
                     Modifier
@@ -1454,10 +1470,10 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                   <button
                     type="button"
                     onClick={() => setMobileTab('preview')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1 ${
+                    className={`px-2.5 py-1 rounded-[8px] text-xs font-semibold transition cursor-pointer flex items-center gap-1 min-h-[36px] ${
                       mobileTab === 'preview'
-                        ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                        ? 'bg-[var(--accent)] text-white'
+                        : 'text-[var(--texte-doux)] hover:text-[var(--texte)]'
                     }`}
                   >
                     <Eye className="w-3.5 h-3.5" />
@@ -1477,7 +1493,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                     onClick={handleDownloadPdf}
                     aria-label="Télécharger en PDF"
                     title="Télécharger en PDF"
-                    className="h-11 md:h-10 max-h-11 md:max-h-10 px-2 min-[360px]:px-3 sm:px-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white border border-transparent text-sm font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 min-w-0 shadow-xs"
+                    className="min-h-[44px] px-2 min-[360px]:px-3 sm:px-3.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white border border-transparent text-xs sm:text-sm font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 min-w-0"
                   >
                     {exportingType === 'pdf' ? (
                       <>
@@ -1501,7 +1517,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                       onClick={handleDownloadWord}
                       aria-label="Télécharger en Word (.docx)"
                       title="Télécharger en Word (.docx)"
-                      className="h-11 md:h-10 max-h-11 md:max-h-10 px-2 min-[360px]:px-3 sm:px-3 rounded-xl bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-sm font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 min-w-0"
+                      className="min-h-[44px] px-2 min-[360px]:px-3 sm:px-3.5 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] text-[var(--texte)] border border-[var(--bord-fort)] text-xs sm:text-sm font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 min-w-0"
                     >
                       {exportingType === 'word' ? (
                         <>
@@ -1523,7 +1539,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                       onClick={handleDownloadPng}
                       aria-label="Télécharger en image (PNG)"
                       title="Télécharger en image (PNG)"
-                      className="h-11 md:h-10 max-h-11 md:max-h-10 px-2 min-[360px]:px-3 sm:px-3 rounded-xl bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-sm font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 min-w-0"
+                      className="min-h-[44px] px-2 min-[360px]:px-3 sm:px-3.5 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] text-[var(--texte)] border border-[var(--bord-fort)] text-xs sm:text-sm font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 min-w-0"
                     >
                       {exportingType === 'png' ? (
                         <>
@@ -1550,7 +1566,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                       onClick={handleShare}
                       aria-label="Partager l'affiche"
                       title="Partager l'affiche"
-                      className="h-11 md:h-10 max-h-11 md:max-h-10 px-2 min-[360px]:px-3 sm:px-3 rounded-xl bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-sm font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 min-w-0"
+                      className="min-h-[44px] px-2 min-[360px]:px-3 sm:px-3.5 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] text-[var(--texte)] border border-[var(--bord-fort)] text-xs sm:text-sm font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 min-w-0"
                     >
                       {exportingType === 'share' ? (
                         <>
@@ -1571,7 +1587,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                       onClick={handlePrint}
                       aria-label="Imprimer"
                       title="Imprimer"
-                      className="h-11 md:h-10 max-h-11 md:max-h-10 px-2 min-[360px]:px-3 sm:px-3 rounded-xl bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-sm font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 min-w-0"
+                      className="min-h-[44px] px-2 min-[360px]:px-3 sm:px-3.5 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] text-[var(--texte)] border border-[var(--bord-fort)] text-xs sm:text-sm font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 min-w-0"
                     >
                       <Printer className="w-[18px] h-[18px] shrink-0" />
                       <span className="truncate">Imprimer</span>
@@ -1586,7 +1602,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                       onClick={handlePrint}
                       aria-label="Imprimer"
                       title="Imprimer"
-                      className="hidden sm:inline-flex h-11 md:h-10 max-h-11 md:max-h-10 px-3 rounded-xl bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-sm font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed items-center justify-center gap-1.5 min-w-0"
+                      className="hidden sm:inline-flex min-h-[44px] px-3.5 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] text-[var(--texte)] border border-[var(--bord-fort)] text-xs sm:text-sm font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed items-center justify-center gap-1.5 min-w-0"
                     >
                       <Printer className="w-[18px] h-[18px] shrink-0" />
                       <span className="truncate">Imprimer</span>
@@ -1596,7 +1612,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
 
                 {/* Texte d'aide Word : SOUS la rangée de boutons, 12px gris, pas pour les affiches */}
                 {currentModele.type !== 'affiche' && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 text-center sm:text-right w-full sm:w-auto truncate select-none leading-none pt-0.5">
+                  <p className="text-xs text-[var(--texte-doux)] text-center sm:text-right w-full sm:w-auto truncate select-none leading-none pt-0.5">
                     Word : modifiable, mise en page simplifiée. Le PDF reste la référence.
                   </p>
                 )}
@@ -1605,15 +1621,15 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
 
             {/* Message d'erreur de création de fichier */}
             {exportError && (
-              <div className="w-full mt-2 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
+              <div className="w-full mt-2 p-2.5 rounded-[12px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-xs font-semibold text-[var(--danger-texte)] flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <AlertCircle className="w-4 h-4 text-[var(--erreur)] shrink-0" />
                   <span className="truncate">{exportError}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setExportError(null)}
-                  className="p-1 hover:bg-rose-100 dark:hover:bg-rose-900/50 rounded-lg text-rose-500 cursor-pointer shrink-0"
+                  className="p-1 hover:bg-black/20 rounded-lg text-[var(--danger-texte)] cursor-pointer shrink-0"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -1622,9 +1638,9 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
 
             {/* Bannière de validation si champs obligatoires manquants */}
             {validationErrors.length > 0 && (
-              <div className="w-full mt-2 p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 space-y-1">
+              <div className="w-full mt-2 p-3 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-xs text-[var(--danger-texte)] space-y-1">
                 <div className="flex items-center gap-1.5 font-bold">
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <AlertCircle className="w-4 h-4 text-[var(--erreur)] shrink-0" />
                   <span>Remplis les champs obligatoires avant de télécharger :</span>
                 </div>
                 <ul className="list-disc list-inside space-y-0.5 pl-1 font-semibold">
@@ -1640,20 +1656,20 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
           <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden w-full max-w-full min-w-0 box-border">
             {/* Colonne Formulaire (visible sur desktop, ou sur mobile si mobileTab === 'form') */}
             <div
-              className={`flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:w-1/2 lg:border-r border-slate-200 dark:border-slate-800 w-full max-w-full min-w-0 box-border ${
+              className={`flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:w-1/2 lg:border-r border-[var(--bord)] w-full max-w-full min-w-0 box-border ${
                 mobileTab === 'preview' ? 'hidden lg:block' : 'block'
               }`}
             >
               <div className="max-w-xl mx-auto space-y-6">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-survol)]">
                       {currentModele.type}
                     </span>
-                    <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-tight">
+                    <h2 className="font-title text-base sm:text-lg font-bold text-[var(--texte)] leading-tight">
                       {currentModele.nom}
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    <p className="text-xs text-[var(--texte-doux)] mt-0.5">
                       Remplis les champs ci-dessous : l'aperçu s'actualise en direct.
                     </p>
                   </div>
@@ -1662,9 +1678,9 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                     <button
                       type="button"
                       onClick={() => setView('slots')}
-                      className="px-3 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-950/60 hover:bg-purple-100 text-purple-700 dark:text-purple-300 text-xs font-bold transition flex items-center gap-1.5 shrink-0"
+                      className="px-3 py-1.5 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-bold transition flex items-center gap-1.5 shrink-0 min-h-[40px] cursor-pointer"
                     >
-                      <ImageIcon className="w-3.5 h-3.5" />
+                      <ImageIcon className="w-3.5 h-3.5 text-[var(--accent-survol)]" />
                       <span>Images ({currentModele.images.length})</span>
                     </button>
                   )}
@@ -1672,9 +1688,9 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
 
                 {/* Erreurs de validation (champs manquants) */}
                 {validationErrors.length > 0 && (
-                  <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 space-y-1.5">
+                  <div className="p-3.5 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-xs text-[var(--danger-texte)] space-y-1.5">
                     <div className="flex items-center gap-1.5 font-bold">
-                      <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                      <AlertCircle className="w-4 h-4 text-[var(--erreur)] shrink-0" />
                       <span>Remplis les champs obligatoires avant de télécharger :</span>
                     </div>
                     <ul className="list-disc list-inside space-y-0.5 pl-1">
@@ -1686,8 +1702,8 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                 )}
 
                 {/* 1. Champs simples */}
-                <div className="space-y-4 bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-200/80 dark:border-slate-700/80 shadow-xs">
-                  <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                <div className="space-y-4 bg-[var(--carte)] rounded-[16px] p-5 border border-[var(--bord)]">
+                  <h3 className="font-title text-xs font-bold text-[var(--texte)] uppercase tracking-wider">
                     {currentModele.type === 'affiche'
                       ? "Textes et informations de l'affiche"
                       : "Informations du document"}
@@ -1702,13 +1718,13 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                       return (
                         <div key={champ.id} className={isFullWidth ? 'sm:col-span-2' : ''}>
                           <div className="flex items-center justify-between mb-1">
-                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            <label className="block text-xs font-semibold text-[var(--texte-doux)]">
                               {champ.libelle}
-                              {champ.obligatoire && <span className="text-rose-500 ml-1">*</span>}
+                              {champ.obligatoire && <span className="text-[var(--erreur)] ml-1">*</span>}
                             </label>
                             {/* Compteur de caractères pour les affiches */}
                             {isAffiche && (
-                              <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
+                              <span className="text-[10px] font-mono text-[var(--texte-tres-discret)]">
                                 {String(val).length} caractères
                               </span>
                             )}
@@ -1722,7 +1738,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                                 setValeurs((prev) => ({ ...prev, [champ.id]: e.target.value }))
                               }
                               placeholder={champ.aide || ''}
-                              className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                              className="w-full px-3.5 py-2.5 rounded-[12px] border border-[var(--bord-fort)] bg-[var(--fond-2)] text-base sm:text-sm text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                             />
                           ) : (
                             <input
@@ -1745,13 +1761,13 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                                 setValeurs((prev) => ({ ...prev, [champ.id]: e.target.value }))
                               }
                               placeholder={champ.aide || ''}
-                              className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                              className="w-full px-3.5 py-2.5 rounded-[12px] border border-[var(--bord-fort)] bg-[var(--fond-2)] text-base sm:text-sm text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] min-h-[44px]"
                             />
                           )}
 
                           {champ.aide && (
-                            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                              💡 {champ.aide}
+                            <p className="text-[10px] text-[var(--texte-tres-discret)] mt-1">
+                              {champ.aide}
                             </p>
                           )}
                         </div>
@@ -1769,14 +1785,14 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                   return (
                     <div
                       key={groupe.id}
-                      className="space-y-3 bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-200/80 dark:border-slate-700/80 shadow-xs"
+                      className="space-y-3 bg-[var(--carte)] rounded-[16px] p-5 border border-[var(--bord)]"
                     >
                       <div className="flex items-center justify-between">
                         <div>
-                          <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                          <h3 className="font-title text-xs font-bold text-[var(--texte)] uppercase tracking-wider">
                             {groupe.libelle}
                           </h3>
-                          <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                          <p className="text-[10px] text-[var(--texte-doux)]">
                             {rows.length} sur {groupe.max} max
                           </p>
                         </div>
@@ -1785,9 +1801,9 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                           type="button"
                           disabled={!canAdd}
                           onClick={() => handleAddGroupRow(groupe.id)}
-                          className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-purple-50 hover:text-purple-600 disabled:opacity-40 text-xs font-bold transition flex items-center gap-1 cursor-pointer"
+                          className="px-3 py-1.5 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] disabled:opacity-40 text-xs font-bold transition flex items-center gap-1 cursor-pointer min-h-[40px]"
                         >
-                          <Plus className="w-3.5 h-3.5" />
+                          <Plus className="w-3.5 h-3.5 text-[var(--accent-survol)]" />
                           <span>Ajouter une ligne</span>
                         </button>
                       </div>
@@ -1802,17 +1818,17 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                           return (
                             <div
                               key={rIdx}
-                              className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 space-y-3"
+                              className="p-3.5 rounded-[14px] bg-[var(--fond-2)] border border-[var(--bord)] space-y-3"
                             >
                               <div className="flex items-center justify-between">
-                                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                                <span className="text-[11px] font-bold text-[var(--texte-doux)]">
                                   Ligne {rIdx + 1}
                                 </span>
                                 {rows.length > 1 && (
                                   <button
                                     type="button"
                                     onClick={() => handleRemoveGroupRow(groupe.id, rIdx)}
-                                    className="p-1 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer"
+                                    className="p-1 text-[var(--erreur)] hover:bg-[var(--danger-fond)] rounded-lg transition cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
                                     title="Supprimer cette ligne"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
@@ -1823,9 +1839,9 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                 {groupe.champs.map((gc) => (
                                   <div key={gc.id}>
-                                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
+                                    <label className="block text-[11px] font-semibold text-[var(--texte-doux)] mb-1">
                                       {gc.libelle}
-                                      {gc.obligatoire && <span className="text-rose-500 ml-0.5">*</span>}
+                                      {gc.obligatoire && <span className="text-[var(--erreur)] ml-0.5">*</span>}
                                     </label>
                                     <input
                                       type="text"
@@ -1837,16 +1853,16 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                                         handleGroupFieldChange(groupe.id, rIdx, gc.id, e.target.value)
                                       }
                                       placeholder={gc.aide || ''}
-                                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                      className="w-full px-3 py-2 rounded-[10px] border border-[var(--bord-fort)] bg-[var(--carte)] text-base sm:text-xs text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] min-h-[44px]"
                                     />
                                   </div>
                                 ))}
                               </div>
 
                               {ligneTotale && (
-                                <div className="text-right text-[11px] font-bold text-slate-700 dark:text-slate-300 pt-1">
+                                <div className="text-right text-[11px] font-bold text-[var(--texte-doux)] pt-1">
                                   Total ligne :{' '}
-                                  <span className="text-purple-600 dark:text-purple-400">
+                                  <span className="text-[var(--accent-survol)]">
                                     {ligneTotale}
                                   </span>
                                 </div>
@@ -1861,32 +1877,32 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
 
                 {/* 3. Totaux calculés en direct (Devis & Facture) */}
                 {devisFactureTotaux && (
-                  <div className="p-4 rounded-2xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/80 dark:border-purple-800/60 space-y-1.5 text-xs">
-                    <span className="font-bold text-purple-900 dark:text-purple-200 uppercase tracking-wider text-[11px]">
+                  <div className="p-4 rounded-[14px] bg-[var(--accent-doux)] border border-[var(--accent)]/30 space-y-1.5 text-xs">
+                    <span className="font-bold text-[var(--texte)] uppercase tracking-wider text-[11px]">
                       Totaux calculés en direct
                     </span>
-                    <div className="flex justify-between text-slate-700 dark:text-slate-300 pt-1">
+                    <div className="flex justify-between text-[var(--texte-doux)] pt-1">
                       <span>Sous-total HT :</span>
-                      <span className="font-bold">{devisFactureTotaux.hauts.sous_total_ht}</span>
+                      <span className="font-bold text-[var(--texte)]">{devisFactureTotaux.hauts.sous_total_ht}</span>
                     </div>
                     {devisFactureTotaux.hauts.remise_globale && (
-                      <div className="flex justify-between text-rose-600">
+                      <div className="flex justify-between text-[var(--erreur)]">
                         <span>Remise globale :</span>
                         <span className="font-bold">- {devisFactureTotaux.hauts.remise_globale}</span>
                       </div>
                     )}
                     {devisFactureTotaux.hauts.tva_montant && (
-                      <div className="flex justify-between text-slate-700 dark:text-slate-300">
+                      <div className="flex justify-between text-[var(--texte-doux)]">
                         <span>TVA :</span>
-                        <span className="font-bold">{devisFactureTotaux.hauts.tva_montant}</span>
+                        <span className="font-bold text-[var(--texte)]">{devisFactureTotaux.hauts.tva_montant}</span>
                       </div>
                     )}
-                    <div className="flex justify-between text-sm font-black text-purple-900 dark:text-purple-100 pt-1 border-t border-purple-200/80 dark:border-purple-800/80">
+                    <div className="flex justify-between text-sm font-black text-[var(--texte)] pt-1 border-t border-[var(--bord)]">
                       <span>Total TTC :</span>
                       <span>{devisFactureTotaux.hauts.total_ttc}</span>
                     </div>
                     {devisFactureTotaux.hauts.reste_a_payer && (
-                      <div className="flex justify-between text-slate-700 dark:text-slate-300 font-semibold pt-0.5">
+                      <div className="flex justify-between text-[var(--texte-doux)] font-semibold pt-0.5">
                         <span>Reste à payer :</span>
                         <span>{devisFactureTotaux.hauts.reste_a_payer}</span>
                       </div>
@@ -1899,7 +1915,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                   <button
                     type="button"
                     onClick={() => setMobileTab('preview')}
-                    className="w-full py-3 px-4 rounded-2xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs sm:text-sm shadow-xs transition active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+                    className="w-full py-3 px-4 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-bold text-xs sm:text-sm transition active:scale-95 cursor-pointer flex items-center justify-center gap-2 min-h-[44px]"
                   >
                     <Eye className="w-4 h-4" />
                     <span>Voir l'aperçu en direct</span>
@@ -1911,7 +1927,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
             {/* Colonne Aperçu en Direct (visible sur desktop, ou sur mobile si mobileTab === 'preview') */}
             <div
               ref={previewContainerRef}
-              className={`flex-1 min-h-0 lg:w-1/2 bg-slate-200 dark:bg-slate-950 overflow-x-hidden overflow-y-auto p-4 flex flex-col items-center justify-start w-full max-w-full min-w-0 box-border ${
+              className={`flex-1 min-h-0 lg:w-1/2 bg-[var(--fond-2)] overflow-x-hidden overflow-y-auto p-4 flex flex-col items-center justify-start w-full max-w-full min-w-0 box-border ${
                 mobileTab === 'form' ? 'hidden lg:flex' : 'flex'
               }`}
             >
@@ -1927,7 +1943,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                       ? `-${Math.round(a4Height * (1 - previewScale))}px`
                       : '16px'
                 }}
-                className="bg-white shadow-2xl rounded-sm overflow-hidden shrink-0 border border-slate-300"
+                className="printable-paper bg-white shadow-2xl rounded-sm overflow-hidden shrink-0 border border-slate-300"
               >
                 {/* RÈGLE NON NÉGOCIABLE : iframe sandbox="allow-same-origin", JAMAIS allow-scripts */}
                 <iframe
@@ -1951,9 +1967,9 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
           MODALE DE RENOMMAGE
           =================================================================== */}
       {modeleToRename && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+        <div className="studio-modal-backdrop animate-in fade-in">
+          <div className="studio-modal-shell w-full max-w-md bg-[var(--carte)] text-[var(--texte)] rounded-[16px] p-5 sm:p-6 shadow-2xl border border-[var(--bord-fort)] space-y-4">
+            <h3 className="font-title text-base font-bold text-[var(--texte)]">
               Renommer le modèle
             </h3>
             <input
@@ -1962,14 +1978,14 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
               value={newNameInput}
               onChange={(e) => setNewNameInput(e.target.value)}
               placeholder="Nom du modèle (80 caractères max)"
-              className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+              className="w-full px-3.5 py-2.5 rounded-[12px] border border-[var(--bord-fort)] bg-[var(--fond-2)] text-base sm:text-sm text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] min-h-[44px]"
             />
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
                 disabled={renameLoading}
                 onClick={() => setModeleToRename(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-bold text-xs transition cursor-pointer min-h-[40px]"
+                className="px-4 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] font-bold text-xs transition cursor-pointer min-h-[44px]"
               >
                 Annuler
               </button>
@@ -1977,7 +1993,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                 type="button"
                 disabled={renameLoading || !newNameInput.trim()}
                 onClick={handleConfirmRename}
-                className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition cursor-pointer min-h-[40px] flex items-center gap-1.5"
+                className="px-4 py-2 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-bold text-xs transition cursor-pointer min-h-[44px] flex items-center gap-1.5"
               >
                 {renameLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Enregistrer</span>
@@ -1991,23 +2007,23 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
           MODALE DE SUPPRESSION
           =================================================================== */}
       {modeleToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-            <div className="flex items-center gap-3 text-rose-600">
-              <div className="w-10 h-10 rounded-2xl bg-rose-50 dark:bg-rose-950/60 flex items-center justify-center shrink-0">
+        <div className="studio-modal-backdrop animate-in fade-in">
+          <div className="studio-modal-shell w-full max-w-md bg-[var(--carte)] text-[var(--texte)] rounded-[16px] p-5 sm:p-6 shadow-2xl border border-[var(--bord-fort)] space-y-4">
+            <div className="flex items-center gap-3 text-[var(--erreur)]">
+              <div className="w-10 h-10 rounded-[12px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
+                <h3 className="font-title text-base font-bold text-[var(--texte)] leading-tight">
                   Supprimer ce modèle ?
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-[var(--texte-doux)] mt-0.5">
                   « {modeleToDelete.nom} »
                 </p>
               </div>
             </div>
 
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p className="text-xs sm:text-sm text-[var(--texte-doux)] leading-relaxed">
               Cette action est irréversible. Le gabarit et les images enregistrés localement sur ton appareil seront définitivement supprimés.
             </p>
 
@@ -2016,7 +2032,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                 type="button"
                 disabled={deleteLoading}
                 onClick={() => setModeleToDelete(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-bold text-xs transition cursor-pointer min-h-[40px]"
+                className="px-4 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] font-bold text-xs transition cursor-pointer min-h-[44px]"
               >
                 Annuler
               </button>
@@ -2024,7 +2040,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                 type="button"
                 disabled={deleteLoading}
                 onClick={handleConfirmDelete}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition cursor-pointer min-h-[40px] flex items-center gap-1.5"
+                className="px-4 py-2 rounded-[12px] bg-[var(--erreur)] hover:opacity-90 text-white font-bold text-xs transition cursor-pointer min-h-[44px] flex items-center gap-1.5"
               >
                 {deleteLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Supprimer</span>

@@ -319,24 +319,24 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
   const isExtractValid = splitMode !== 'extract' || (selectedPages.size > 0 && !rangeError);
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden bg-slate-50 dark:bg-slate-900 select-none">
+    <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden bg-[var(--fond)] text-[var(--texte)] select-none">
       {/* Top Header */}
-      <header className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-4 py-3 flex items-center justify-between z-30">
-        <div className="flex items-center gap-2.5">
+      <header className="shrink-0 bg-[var(--fond-2)] border-b border-[var(--bord)] px-3 sm:px-4 py-3 flex items-center justify-between z-30">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={onBack}
-            className="p-2 -ml-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer"
+            className="p-2 -ml-1 text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] rounded-xl transition cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
             aria-label="Retour aux outils"
             title="Retour aux outils"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
+          <div className="min-w-0">
+            <h2 className="font-title text-base font-bold text-[var(--texte)] leading-tight truncate">
               Séparer un PDF
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-[var(--texte-doux)] truncate">
               Extrais des pages ou découpe ton document
             </p>
           </div>
@@ -347,7 +347,7 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
             type="button"
             onClick={handleReset}
             disabled={isProcessing}
-            className="text-xs font-semibold text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-40"
+            className="text-xs font-semibold text-[var(--texte-doux)] hover:text-[var(--danger-texte)] px-3 py-2 rounded-xl hover:bg-[var(--danger-fond)] transition cursor-pointer disabled:opacity-40 min-h-[44px] shrink-0"
           >
             Changer de fichier
           </button>
@@ -355,26 +355,26 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
       </header>
 
       {/* Corps déroulant */}
-      <div className="flex-1 overflow-y-auto p-3 sm:p-5 max-w-2xl mx-auto w-full space-y-4">
+      <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 max-w-2xl mx-auto w-full space-y-4">
         {/* Résultat final avec téléchargement */}
         {resultSummary ? (
-          <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-emerald-200 dark:border-emerald-800/60 shadow-xs text-center space-y-4 animate-in fade-in zoom-in-95">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto shadow-2xs">
+          <div className="bg-[var(--carte)] rounded-[16px] p-6 border border-[var(--ok)]/40 text-center space-y-4 animate-in fade-in zoom-in-95">
+            <div className="w-14 h-14 rounded-2xl bg-[var(--ok)]/15 text-[var(--ok)] border border-[var(--ok)]/30 flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-7 h-7" />
             </div>
             <div>
-              <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+              <h3 className="font-title text-base sm:text-lg font-bold text-[var(--texte)]">
                 Séparation terminée !
               </h3>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
+              <p className="text-xs sm:text-sm text-[var(--texte-doux)] mt-1">
                 {resultSummary.message}
               </p>
-              <p className="text-xs text-slate-400 mt-1 font-mono truncate max-w-xs mx-auto">
+              <p className="text-xs text-[var(--texte-tres-discret)] mt-1 font-mono truncate max-w-xs mx-auto">
                 {resultSummary.filename}
               </p>
             </div>
 
-            <p className="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/60 p-3 rounded-2xl border border-slate-200/60 dark:border-slate-800">
+            <p className="text-xs text-[var(--texte-doux)] bg-[var(--fond-2)] p-3 rounded-[12px] border border-[var(--bord)]">
               Le fichier a été téléchargé sur ton appareil. Tes documents restent toujours confidentiels sur ton appareil.
             </p>
 
@@ -382,7 +382,7 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
               <button
                 type="button"
                 onClick={handleReset}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-md shadow-blue-500/20 transition active:scale-95 cursor-pointer min-h-[44px]"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-semibold text-xs sm:text-sm transition active:scale-[0.98] cursor-pointer min-h-[44px]"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>Séparer un autre document</span>
@@ -392,21 +392,21 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
         ) : !selectedFile ? (
           /* Écran d'accueil de sélection de fichier */
           <div className="space-y-4">
-            <div className="bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-900/50 rounded-2xl p-3.5 text-xs text-blue-900 dark:text-blue-200 flex items-start gap-2.5">
-              <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+            <div className="bg-[var(--accent-doux)] border border-[var(--accent)]/30 rounded-[14px] p-3.5 text-xs text-[#bfdbfe] flex items-start gap-2.5">
+              <Sparkles className="w-4 h-4 text-[#93c5fd] shrink-0 mt-0.5" />
               <div className="leading-relaxed">
                 <strong>Traitement 100 % local et gratuit :</strong> aucune page n’est transmise à un serveur. Choisi le mode d’extraction qui te convient (pages sélectionnées, une page par fichier ou découpe par blocs).
               </div>
             </div>
 
             {generalError && (
-              <div className="bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-2xl p-3.5 text-xs text-red-700 dark:text-red-300 flex items-start gap-2.5 animate-in fade-in">
-                <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+              <div className="bg-[var(--danger-fond)] border border-[var(--danger-bordure)] rounded-[14px] p-3.5 text-xs text-[var(--danger-texte)] flex items-start gap-2.5 animate-in fade-in">
+                <AlertCircle className="w-4 h-4 text-[var(--erreur)] shrink-0 mt-0.5" />
                 <div className="leading-relaxed font-medium">{generalError}</div>
               </div>
             )}
 
-            <div className="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-3xl p-8 sm:p-10 text-center bg-white dark:bg-slate-800/80 hover:border-blue-400 transition-colors">
+            <div className="border-2 border-dashed border-[var(--bord-fort)] rounded-[16px] p-8 sm:p-10 text-center bg-[var(--carte)] hover:border-[var(--accent)] transition-colors">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -420,7 +420,7 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
               />
 
               <div className="flex flex-col items-center justify-center gap-3">
-                <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center shadow-xs">
+                <div className="w-14 h-14 rounded-2xl bg-[var(--accent-doux)] border border-[var(--accent)]/30 text-[#93c5fd] flex items-center justify-center">
                   {isAnalyzing ? (
                     <Loader2 className="w-7 h-7 animate-spin" />
                   ) : (
@@ -431,12 +431,12 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
                 <div>
                   <label
                     htmlFor="split-file-input"
-                    className="inline-flex items-center gap-2 px-5 py-3 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs sm:text-sm font-bold rounded-2xl shadow-md shadow-blue-500/20 transition cursor-pointer min-h-[44px]"
+                    className="inline-flex items-center gap-2 px-5 py-3 bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs sm:text-sm font-semibold rounded-[12px] transition cursor-pointer min-h-[44px]"
                   >
                     <Upload className="w-4 h-4" />
                     <span>Choisir un fichier PDF</span>
                   </label>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-2.5">
+                  <p className="text-xs text-[var(--texte-doux)] mt-2.5">
                     Un seul document PDF · 20 Mo maximum
                   </p>
                 </div>
@@ -447,23 +447,23 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
           /* Fichier sélectionné : options de découpe et miniatures */
           <div className="space-y-4">
             {generalError && (
-              <div className="bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-2xl p-3.5 text-xs text-red-700 dark:text-red-300 flex items-start gap-2.5 animate-in fade-in">
-                <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+              <div className="bg-[var(--danger-fond)] border border-[var(--danger-bordure)] rounded-[14px] p-3.5 text-xs text-[var(--danger-texte)] flex items-start gap-2.5 animate-in fade-in">
+                <AlertCircle className="w-4 h-4 text-[var(--erreur)] shrink-0 mt-0.5" />
                 <div className="leading-relaxed font-medium">{generalError}</div>
               </div>
             )}
 
             {/* Carte résumé du fichier chargé */}
-            <div className="bg-white dark:bg-slate-800 rounded-2xl p-3.5 border border-slate-200/90 dark:border-slate-700 flex items-center justify-between gap-3 shadow-2xs">
+            <div className="bg-[var(--carte)] rounded-[14px] p-3.5 border border-[var(--bord)] flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[var(--accent-doux)] border border-[var(--accent)]/30 text-[#93c5fd] flex items-center justify-center shrink-0">
                   <FileText className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
+                  <p className="text-xs sm:text-sm font-bold text-[var(--texte)] truncate">
                     {selectedFile.name}
                   </p>
-                  <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  <div className="flex items-center gap-2 text-[11px] text-[var(--texte-doux)] mt-0.5">
                     <span>{totalPages} page{totalPages > 1 ? 's' : ''}</span>
                     <span aria-hidden="true">·</span>
                     <span>{(selectedFile.size / (1024 * 1024)).toFixed(1)} Mo</span>
@@ -475,7 +475,7 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
                 type="button"
                 onClick={handleReset}
                 disabled={isProcessing}
-                className="text-xs font-semibold text-slate-500 hover:text-red-600 dark:text-slate-400 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
+                className="text-xs font-semibold text-[var(--texte-doux)] hover:text-[var(--danger-texte)] px-3 py-2 rounded-xl hover:bg-[var(--danger-fond)] transition cursor-pointer min-h-[40px]"
               >
                 Changer
               </button>
@@ -483,7 +483,7 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
 
             {/* Sélecteur des 3 modes de séparation */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label className="block text-xs font-semibold text-[var(--texte-doux)]">
                 Mode de séparation
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -491,17 +491,17 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
                   type="button"
                   onClick={() => setSplitMode('extract')}
                   disabled={isProcessing}
-                  className={`p-3 rounded-2xl border text-left transition cursor-pointer flex flex-col justify-between ${
+                  className={`p-3 rounded-[14px] border text-left transition cursor-pointer flex flex-col justify-between min-h-[44px] ${
                     splitMode === 'extract'
-                      ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 shadow-2xs'
-                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
+                      ? 'border-[var(--accent)] bg-[var(--accent-doux)] text-[var(--texte)]'
+                      : 'border-[var(--bord)] bg-[var(--carte)] text-[var(--texte-doux)] hover:border-[var(--bord-fort)]'
                   }`}
                 >
                   <div className="flex items-center gap-2 mb-1">
-                    <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                    <span className="text-xs font-bold leading-tight">Extraire des pages</span>
+                    <CheckSquare className="w-4 h-4 text-[#93c5fd]" />
+                    <span className="text-xs font-bold text-[var(--texte)] leading-tight">Extraire des pages</span>
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                  <p className="text-[11px] text-[var(--texte-doux)] leading-snug">
                     Un seul PDF avec les pages sélectionnées
                   </p>
                 </button>
@@ -510,17 +510,17 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
                   type="button"
                   onClick={() => setSplitMode('single_page')}
                   disabled={isProcessing}
-                  className={`p-3 rounded-2xl border text-left transition cursor-pointer flex flex-col justify-between ${
+                  className={`p-3 rounded-[14px] border text-left transition cursor-pointer flex flex-col justify-between min-h-[44px] ${
                     splitMode === 'single_page'
-                      ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 shadow-2xs'
-                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
+                      ? 'border-[var(--accent)] bg-[var(--accent-doux)] text-[var(--texte)]'
+                      : 'border-[var(--bord)] bg-[var(--carte)] text-[var(--texte-doux)] hover:border-[var(--bord-fort)]'
                   }`}
                 >
                   <div className="flex items-center gap-2 mb-1">
-                    <Archive className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                    <span className="text-xs font-bold leading-tight">Une page par fichier</span>
+                    <Archive className="w-4 h-4 text-[#93c5fd]" />
+                    <span className="text-xs font-bold text-[var(--texte)] leading-tight">Une page par fichier</span>
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                  <p className="text-[11px] text-[var(--texte-doux)] leading-snug">
                     Toutes les pages séparées dans un ZIP
                   </p>
                 </button>
@@ -529,17 +529,17 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
                   type="button"
                   onClick={() => setSplitMode('every_n')}
                   disabled={isProcessing}
-                  className={`p-3 rounded-2xl border text-left transition cursor-pointer flex flex-col justify-between ${
+                  className={`p-3 rounded-[14px] border text-left transition cursor-pointer flex flex-col justify-between min-h-[44px] ${
                     splitMode === 'every_n'
-                      ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 shadow-2xs'
-                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
+                      ? 'border-[var(--accent)] bg-[var(--accent-doux)] text-[var(--texte)]'
+                      : 'border-[var(--bord)] bg-[var(--carte)] text-[var(--texte-doux)] hover:border-[var(--bord-fort)]'
                   }`}
                 >
                   <div className="flex items-center gap-2 mb-1">
-                    <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                    <span className="text-xs font-bold leading-tight">Couper tous les N</span>
+                    <Layers className="w-4 h-4 text-[#93c5fd]" />
+                    <span className="text-xs font-bold text-[var(--texte)] leading-tight">Couper tous les N</span>
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                  <p className="text-[11px] text-[var(--texte-doux)] leading-snug">
                     Fichiers de N pages livrés dans un ZIP
                   </p>
                 </button>
@@ -548,28 +548,28 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
 
             {/* Réglage spécifique Mode 3 : Nombre de pages par fichier */}
             {splitMode === 'every_n' && (
-              <div className="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200/90 dark:border-slate-700 space-y-2">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <div className="bg-[var(--carte)] rounded-[14px] p-4 border border-[var(--bord)] space-y-2.5">
+                <label className="block text-xs font-semibold text-[var(--texte-doux)]">
                   Découper toutes les…
                 </label>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {[1, 2, 3, 5, 10].map((n) => (
                     <button
                       key={n}
                       type="button"
                       disabled={isProcessing}
                       onClick={() => setEveryNCount(n)}
-                      className={`px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                      className={`px-3 py-2 rounded-[10px] text-xs font-semibold transition cursor-pointer min-h-[40px] ${
                         everyNCount === n
-                          ? 'bg-blue-600 text-white shadow-xs'
-                          : 'bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200'
+                          ? 'bg-[var(--accent)] text-white'
+                          : 'bg-[var(--carte-2)] border border-[var(--bord-fort)] text-[var(--texte-doux)] hover:text-[var(--texte)]'
                       }`}
                     >
                       {n} page{n > 1 ? 's' : ''}
                     </button>
                   ))}
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-[var(--texte-doux)]">
                   Le document de {totalPages} pages sera découpé en {Math.ceil(totalPages / everyNCount)} fichier{Math.ceil(totalPages / everyNCount) > 1 ? 's' : ''}.
                 </p>
               </div>
@@ -577,9 +577,9 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
 
             {/* Réglage Mode 1 : Plage de pages + boutons Tout cocher / Décocher */}
             {splitMode === 'extract' && (
-              <div className="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200/90 dark:border-slate-700 space-y-2.5">
+              <div className="bg-[var(--carte)] rounded-[14px] p-4 border border-[var(--bord)] space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <label htmlFor="range-input" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <label htmlFor="range-input" className="block text-xs font-semibold text-[var(--texte-doux)]">
                     Plage de pages à extraire
                   </label>
                   <div className="flex items-center gap-2 text-xs">
@@ -587,16 +587,16 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
                       type="button"
                       onClick={handleSelectAllPages}
                       disabled={isProcessing}
-                      className="text-blue-600 hover:underline cursor-pointer"
+                      className="text-[#93c5fd] hover:underline cursor-pointer font-semibold"
                     >
                       Tout cocher
                     </button>
-                    <span className="text-slate-300">·</span>
+                    <span className="text-[var(--bord-fort)]">·</span>
                     <button
                       type="button"
                       onClick={handleDeselectAllPages}
                       disabled={isProcessing}
-                      className="text-slate-500 hover:underline cursor-pointer"
+                      className="text-[var(--texte-doux)] hover:underline cursor-pointer"
                     >
                       Tout décocher
                     </button>
@@ -610,18 +610,18 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
                   onChange={(e) => handleRangeInputChange(e.target.value)}
                   disabled={isProcessing}
                   placeholder="Ex : 1-3, 5, 8-"
-                  className={`w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600 transition ${
-                    rangeError ? 'border-red-400 focus:ring-red-500' : 'border-slate-200 dark:border-slate-700'
+                  className={`w-full px-3.5 py-2.5 bg-[var(--fond-2)] border rounded-[12px] text-base sm:text-sm text-[var(--texte)] focus:outline-none focus:ring-2 transition min-h-[44px] ${
+                    rangeError ? 'border-[var(--erreur)] focus:ring-[var(--erreur)]' : 'border-[var(--bord-fort)] focus:ring-[var(--accent)]'
                   }`}
                 />
 
                 {rangeError ? (
-                  <p className="text-[11px] font-semibold text-red-600 dark:text-red-400 flex items-center gap-1">
+                  <p className="text-[11px] font-semibold text-[var(--danger-texte)] flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{rangeError}</span>
                   </p>
                 ) : (
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[11px] text-[var(--texte-doux)]">
                     {selectedPages.size} page{selectedPages.size > 1 ? 's' : ''} sélectionnée{selectedPages.size > 1 ? 's' : ''} sur {totalPages}. Tu peux cocher les pages directement ci-dessous ou saisir une plage.
                   </p>
                 )}
@@ -630,14 +630,14 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
 
             {/* Grille de miniatures cochables */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between px-1 text-xs text-slate-500 dark:text-slate-400">
+              <div className="flex items-center justify-between px-1 text-xs text-[var(--texte-doux)]">
                 <span>Pages du document ({totalPages})</span>
                 {splitMode === 'extract' && (
                   <span>Clique pour sélectionner / désélectionner</span>
                 )}
               </div>
 
-              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5 max-h-[380px] overflow-y-auto p-1 bg-slate-100/60 dark:bg-slate-800/40 rounded-2xl border border-slate-200/70 dark:border-slate-700/60">
+              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5 max-h-[380px] overflow-y-auto p-2 bg-[var(--fond-2)] rounded-[14px] border border-[var(--bord)]">
                 {pageThumbnails.map((item) => {
                   const isChecked = selectedPages.has(item.pageNumber);
                   const isClickable = splitMode === 'extract' && !isProcessing;
@@ -648,35 +648,35 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
                       onClick={() => {
                         if (isClickable) handleTogglePage(item.pageNumber);
                       }}
-                      className={`relative group rounded-xl overflow-hidden border transition flex flex-col items-center bg-white dark:bg-slate-800 select-none ${
-                        isClickable ? 'cursor-pointer hover:border-blue-400' : 'cursor-default'
+                      className={`relative group rounded-xl overflow-hidden border transition flex flex-col items-center bg-[var(--carte)] select-none ${
+                        isClickable ? 'cursor-pointer hover:border-[var(--accent)]' : 'cursor-default'
                       } ${
                         splitMode === 'extract' && isChecked
-                          ? 'border-blue-600 ring-2 ring-blue-500/30'
-                          : 'border-slate-200 dark:border-slate-700'
+                          ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/35'
+                          : 'border-[var(--bord)]'
                       }`}
                     >
                       {/* En-tête miniature avec badge de numéro et case à cocher */}
-                      <div className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-700/70 flex items-center justify-between">
-                        <span className="text-[10px] font-bold text-slate-600 dark:text-slate-400">
+                      <div className="w-full px-2 py-1 bg-[var(--carte-2)] border-b border-[var(--bord)] flex items-center justify-between">
+                        <span className="text-[10px] font-bold text-[var(--texte-doux)]">
                           p. {item.pageNumber}
                         </span>
 
                         {splitMode === 'extract' && (
-                          <div className="shrink-0 text-blue-600 dark:text-blue-400">
+                          <div className="shrink-0 text-[#93c5fd]">
                             {isChecked ? (
-                              <CheckSquare className="w-3.5 h-3.5 fill-blue-600 text-white" />
+                              <CheckSquare className="w-3.5 h-3.5 fill-[var(--accent)] text-white" />
                             ) : (
-                              <Square className="w-3.5 h-3.5 text-slate-300 dark:text-slate-600" />
+                              <Square className="w-3.5 h-3.5 text-[var(--bord-fort)]" />
                             )}
                           </div>
                         )}
                       </div>
 
                       {/* Image de la miniature */}
-                      <div className="w-full aspect-3/4 flex items-center justify-center p-1 bg-slate-50 dark:bg-slate-900">
+                      <div className="w-full aspect-3/4 flex items-center justify-center p-1 bg-[var(--fond-2)]">
                         {item.isLoading ? (
-                          <div className="w-full h-full flex flex-col items-center justify-center text-slate-300 dark:text-slate-600 animate-pulse">
+                          <div className="w-full h-full flex flex-col items-center justify-center text-[var(--texte-tres-discret)] animate-pulse">
                             <Loader2 className="w-4 h-4 animate-spin mb-1" />
                             <span className="text-[9px]">Chargement</span>
                           </div>
@@ -688,7 +688,7 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
                             loading="lazy"
                           />
                         ) : (
-                          <FileText className="w-6 h-6 text-slate-300" />
+                          <FileText className="w-6 h-6 text-[var(--texte-tres-discret)]" />
                         )}
                       </div>
                     </div>
@@ -699,14 +699,14 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
 
             {/* Barre de progression pendant la découpe */}
             {isProcessing && progress && (
-              <div className="bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-900 rounded-2xl p-4 space-y-2">
-                <div className="flex items-center justify-between text-xs font-semibold text-blue-900 dark:text-blue-200">
+              <div className="bg-[var(--accent-doux)] border border-[var(--accent)]/35 rounded-[14px] p-4 space-y-2">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#bfdbfe]">
                   <span>{progress.message}</span>
                   <span>{progress.percent}%</span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-blue-200 dark:bg-blue-900/60 overflow-hidden">
+                <div className="w-full h-2 rounded-full bg-[var(--fond-2)] overflow-hidden">
                   <div
-                    className="h-full bg-blue-600 transition-all duration-200 ease-out"
+                    className="h-full bg-[var(--accent)] transition-all duration-200 ease-out"
                     style={{ width: `${progress.percent}%` }}
                   />
                 </div>
@@ -719,7 +719,7 @@ export const PdfSplitTool: React.FC<PdfSplitToolProps> = ({ onBack }) => {
                 type="button"
                 onClick={handleSplit}
                 disabled={!isExtractValid || isProcessing}
-                className="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 text-white font-bold rounded-2xl text-sm shadow-md shadow-blue-500/20 disabled:shadow-none transition flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed min-h-[46px]"
+                className="w-full py-3.5 px-4 bg-[var(--accent)] hover:bg-[var(--accent-survol)] disabled:bg-[var(--carte-2)] disabled:text-[var(--texte-tres-discret)] text-white font-semibold rounded-[12px] text-sm transition flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed min-h-[48px]"
               >
                 {isProcessing ? (
                   <>

@@ -122,7 +122,7 @@ export const PopupInstallation: React.FC<PopupInstallationProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col justify-end md:justify-center md:items-center bg-black/60 backdrop-blur-2xs p-0 md:p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex flex-col justify-end md:justify-center md:items-center bg-black/70 backdrop-blur-2xs p-0 md:p-4 animate-in fade-in duration-200"
       onClick={isIOS ? closeIOSGuide : closeLater}
       aria-hidden="false"
     >
@@ -134,20 +134,20 @@ export const PopupInstallation: React.FC<PopupInstallationProps> = ({
         data-install-dialog="true"
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="w-full md:max-w-[420px] bg-white dark:bg-slate-900 rounded-t-[24px] md:rounded-3xl shadow-2xl border-t md:border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 flex flex-col max-h-[90vh] overflow-y-auto overscroll-contain transition-all duration-300 motion-reduce:transition-none focus:outline-hidden"
+        className="w-full md:max-w-[420px] bg-[var(--carte)] text-[var(--texte)] rounded-t-[24px] md:rounded-[20px] shadow-2xl border-t md:border border-[var(--bord-fort)] p-5 sm:p-6 flex flex-col max-h-[90vh] overflow-y-auto overscroll-contain transition-all duration-300 motion-reduce:transition-none focus:outline-none"
       >
         {/* Poignée décorative sur téléphone */}
         <div
-          className="md:hidden w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-3 shrink-0"
+          className="md:hidden w-10 h-1.5 bg-[var(--bord-fort)] rounded-full mx-auto mb-3 shrink-0"
           aria-hidden="true"
         />
 
-        {/* Bouton de fermeture en haut à droite (mobile et desktop) */}
+        {/* Bouton de fermeture en haut à droite */}
         <div className="flex justify-end -mt-1 -mr-1 mb-1">
           <button
             type="button"
             onClick={isIOS ? closeIOSGuide : closeLater}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[12px] text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition cursor-pointer"
             aria-label="Fermer"
           >
             <X className="w-5 h-5" />
@@ -162,118 +162,112 @@ export const PopupInstallation: React.FC<PopupInstallationProps> = ({
 
           <h2
             id="pwa-install-title"
-            className="text-[22px] font-bold text-slate-900 dark:text-white leading-tight font-['Sora']"
+            className="text-[22px] font-bold text-[var(--texte)] leading-tight font-title"
           >
             Installe Visorax Studio
           </h2>
 
-          <p className="mt-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-sm">
+          <p className="mt-1.5 text-xs sm:text-sm text-[var(--texte-doux)] leading-relaxed max-w-sm">
             Ouvre l'app en un clic depuis ton écran d'accueil, en plein écran et plus rapidement.
           </p>
         </div>
 
         {/* Contenu selon la plateforme */}
         {isIOSSafari ? (
-          /* Mode d'emploi iOS Safari en 3 étapes illustrées */
           <div className="my-5 space-y-3">
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-800 flex items-start gap-3">
-              <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
+            <div className="p-3 rounded-[14px] bg-[var(--fond-2)] border border-[var(--bord)] flex items-start gap-3">
+              <div className="w-8 h-8 rounded-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center shrink-0 mt-0.5">
                 <Share2 className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-bold text-slate-900 dark:text-white">
+                <div className="text-xs font-bold text-[var(--texte)]">
                   1. Appuie sur le bouton Partager
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                <div className="text-[11px] text-[var(--texte-doux)] mt-0.5">
                   Dans la barre Safari au bas de ton écran (le carré avec une flèche vers le haut).
                 </div>
               </div>
             </div>
 
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-800 flex items-start gap-3">
-              <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
+            <div className="p-3 rounded-[14px] bg-[var(--fond-2)] border border-[var(--bord)] flex items-start gap-3">
+              <div className="w-8 h-8 rounded-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center shrink-0 mt-0.5">
                 <PlusSquare className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-bold text-slate-900 dark:text-white">
+                <div className="text-xs font-bold text-[var(--texte)]">
                   2. Fais défiler et choisis « Sur l'écran d'accueil »
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                <div className="text-[11px] text-[var(--texte-doux)] mt-0.5">
                   Dans le menu d'actions de partage de ton iPhone / iPad.
                 </div>
               </div>
             </div>
 
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-800 flex items-start gap-3">
-              <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
+            <div className="p-3 rounded-[14px] bg-[var(--fond-2)] border border-[var(--bord)] flex items-start gap-3">
+              <div className="w-8 h-8 rounded-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center shrink-0 mt-0.5">
                 <Check className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-bold text-slate-900 dark:text-white">
+                <div className="text-xs font-bold text-[var(--texte)]">
                   3. Appuie sur « Ajouter »
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                <div className="text-[11px] text-[var(--texte-doux)] mt-0.5">
                   En haut à droite de l'écran pour finaliser l'installation.
                 </div>
               </div>
             </div>
           </div>
         ) : isIOSOther ? (
-          /* iOS dans un autre navigateur que Safari (Chrome, Edge, etc.) */
-          <div className="my-5 p-4 rounded-2xl bg-blue-50/80 dark:bg-blue-950/50 border border-blue-200/80 dark:border-blue-900/60 flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
+          <div className="my-5 p-4 rounded-[14px] bg-[var(--accent-doux)] border border-[rgba(26,92,255,0.3)] flex items-start gap-3">
+            <div className="w-9 h-9 rounded-[12px] bg-[var(--accent)] text-white flex items-center justify-center shrink-0">
               <Compass className="w-5 h-5" />
             </div>
-            <div className="text-xs text-blue-950 dark:text-blue-200 leading-relaxed">
-              <p className="font-bold text-sm text-blue-900 dark:text-blue-100 mb-1">
+            <div className="text-xs text-[var(--texte)] leading-relaxed">
+              <p className="font-bold text-sm text-[var(--texte)] mb-1">
                 Installation sur iOS
               </p>
               Ouvre cette page dans <strong>Safari</strong> pour installer l'app sur ton écran d'accueil.
             </div>
           </div>
         ) : (
-          /* Chrome, Android, Edge, Samsung Internet, Desktop */
           <div className="my-4 space-y-2.5">
-            {/* Avantage 1 : Accès direct */}
-            <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-center gap-3">
-              <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 shadow-2xs">
+            <div className="p-3 rounded-[14px] bg-[var(--fond-2)] border border-[var(--bord)] flex items-center gap-3">
+              <div className="w-8 h-8 rounded-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center shrink-0">
                 <Zap className="w-4 h-4 fill-current" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-slate-900 dark:text-white">
+                <div className="text-xs font-bold text-[var(--texte)]">
                   Accès direct
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="text-[11px] text-[var(--texte-doux)]">
                   En un clic depuis ton écran d'accueil
                 </div>
               </div>
             </div>
 
-            {/* Avantage 2 : Plein écran */}
-            <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-center gap-3">
-              <div className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-950/80 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 shadow-2xs">
+            <div className="p-3 rounded-[14px] bg-[var(--fond-2)] border border-[var(--bord)] flex items-center gap-3">
+              <div className="w-8 h-8 rounded-[10px] bg-[rgba(139,92,246,0.16)] text-[#c4b5fd] flex items-center justify-center shrink-0">
                 <Maximize2 className="w-4 h-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-slate-900 dark:text-white">
+                <div className="text-xs font-bold text-[var(--texte)]">
                   Plein écran
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="text-[11px] text-[var(--texte-doux)]">
                   Sans la barre d'adresse du navigateur
                 </div>
               </div>
             </div>
 
-            {/* Avantage 3 : Plus rapide */}
-            <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-center gap-3">
-              <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-2xs">
+            <div className="p-3 rounded-[14px] bg-[var(--fond-2)] border border-[var(--bord)] flex items-center gap-3">
+              <div className="w-8 h-8 rounded-[10px] bg-[rgba(47,211,154,0.16)] text-[var(--ok)] flex items-center justify-center shrink-0">
                 <Gauge className="w-4 h-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-slate-900 dark:text-white">
+                <div className="text-xs font-bold text-[var(--texte)]">
                   Plus rapide
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="text-[11px] text-[var(--texte-doux)]">
                   Chargement immédiat et navigation fluide
                 </div>
               </div>
@@ -282,26 +276,27 @@ export const PopupInstallation: React.FC<PopupInstallationProps> = ({
         )}
 
         {/* Boutons d'action */}
-        <div className="mt-2 flex flex-col gap-2 shrink-0">
+        <div
+          className="mt-2 flex flex-col gap-2 shrink-0"
+          style={{ paddingBottom: 'max(0.25rem, env(safe-area-inset-bottom))' }}
+        >
           {isIOS ? (
-            /* Sur iOS : un seul bouton « J'ai compris » */
             <button
               ref={primaryButtonRef}
               type="button"
               onClick={closeIOSGuide}
-              className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs transition active:scale-98 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="w-full min-h-[44px] py-2.5 px-4 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition active:scale-98 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             >
               <span>J'ai compris</span>
             </button>
           ) : (
-            /* Sur Android / Chrome / Edge : bouton « Installer » et « Plus tard » */
             <>
               <button
                 ref={primaryButtonRef}
                 type="button"
                 onClick={handleInstallClick}
                 disabled={installing}
-                className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs transition active:scale-98 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                className="w-full min-h-[44px] py-2.5 px-4 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition active:scale-98 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
               >
                 <Download className="w-4 h-4" />
                 <span>{installing ? 'Installation…' : 'Installer'}</span>
@@ -310,7 +305,7 @@ export const PopupInstallation: React.FC<PopupInstallationProps> = ({
               <button
                 type="button"
                 onClick={closeLater}
-                className="w-full min-h-[44px] py-2 px-4 rounded-xl text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition active:scale-98 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                className="w-full min-h-[44px] py-2 px-4 rounded-[12px] text-xs sm:text-sm font-semibold text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition active:scale-98 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bord-fort)]"
               >
                 <span>Plus tard</span>
               </button>

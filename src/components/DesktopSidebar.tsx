@@ -1,16 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import {
-  MessageSquare,
+  Clapperboard,
+  FileText,
   Clock,
   Layers,
   User,
   Settings,
   LogOut,
   Coins,
-  FileText,
   ShieldCheck,
-  Plus,
-  Zap
+  Image as ImageIcon,
+  Zap,
+  HelpCircle
 } from 'lucide-react';
 import type { AppTab, UserProfile } from '../types';
 import { getSupabase } from '../services/supabase';
@@ -25,6 +26,7 @@ interface DesktopSidebarProps {
   onSignOut: () => void;
   onOpenCreateImage?: () => void;
   onOpenRecharge: () => void;
+  onOpenHelp?: () => void;
 }
 
 export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
@@ -34,7 +36,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   credits,
   onSignOut,
   onOpenCreateImage,
-  onOpenRecharge
+  onOpenRecharge,
+  onOpenHelp
 }) => {
   const [isAdmin, setIsAdmin] = useState(false);
 
@@ -64,40 +67,41 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
 
   const displayName = [user.prenoms, user.nom].filter(Boolean).join(' ') || user.email.split('@')[0];
 
-  const navItems = [
-    { tab: 'chat' as AppTab, label: 'Chat', icon: MessageSquare },
-    { tab: 'tools' as AppTab, label: 'Outils', icon: Layers },
-    { tab: 'history' as AppTab, label: 'Historique', icon: Clock },
-    { tab: 'profile' as AppTab, label: 'Mon profil', icon: User },
-    { tab: 'settings' as AppTab, label: 'Paramètres', icon: Settings },
+  const navItems: Array<{ tab: AppTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+    { tab: 'studio', label: 'Studio', icon: Clapperboard },
+    { tab: 'chat', label: 'Documents', icon: FileText },
+    { tab: 'tools', label: 'Outils', icon: Layers },
+    { tab: 'history', label: 'Historique', icon: Clock },
+    { tab: 'profile', label: 'Mon compte', icon: User },
+    { tab: 'settings', label: 'Paramètres', icon: Settings },
     ...(isAdmin ? [{ tab: 'admin' as AppTab, label: 'Admin', icon: ShieldCheck }] : [])
   ];
 
   return (
     <aside
-      className="hidden lg:flex flex-col w-60 shrink-0 border-r border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 h-full select-none z-20"
+      className="hidden lg:flex flex-col w-60 shrink-0 border-r border-[var(--bord)] bg-[var(--fond-2)] h-full select-none z-20"
       aria-label="Navigation principale"
     >
       {/* 1. Header de marque */}
-      <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
+      <div className="h-[52px] px-4 border-b border-[var(--bord)] flex items-center justify-between shrink-0">
         <button
           type="button"
-          onClick={() => onSelectTab('chat')}
-          className="flex items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-xl p-1 -m-1 cursor-pointer transition hover:opacity-90"
+          onClick={() => onSelectTab('studio')}
+          className="flex items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-[12px] p-1 -m-1 cursor-pointer transition hover:opacity-90"
         >
-          <VisoraxLogo variant="ligne" size={32} />
+          <VisoraxLogo variant="ligne" size={30} />
         </button>
       </div>
 
       {/* 2. Solde & Recharge */}
-      <div className="p-3 border-b border-slate-100 dark:border-slate-800 shrink-0">
-        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 space-y-2.5">
+      <div className="p-3 border-b border-[var(--bord)] shrink-0 space-y-2">
+        <div className="p-3 rounded-[16px] bg-[var(--carte)] border border-[var(--bord)] space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-semibold text-[var(--texte-doux)]">
               Solde
             </span>
-            <div className="flex items-center gap-1 text-xs font-extrabold text-slate-900 dark:text-white">
-              <Coins className="w-3.5 h-3.5 text-amber-500" />
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--texte)] tabular-nums">
+              <Coins className="w-3.5 h-3.5 text-[var(--alerte)]" />
               <span>{credits ?? 0} crédit{(credits ?? 0) > 1 ? 's' : ''}</span>
             </div>
           </div>
@@ -105,9 +109,9 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
           <button
             type="button"
             onClick={onOpenRecharge}
-            className="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs transition active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            className="w-full min-h-[40px] py-2 px-3 rounded-[14px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] active:bg-[var(--accent-actif)] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer"
           >
-            <Zap className="w-3.5 h-3.5 fill-current" />
+            <Zap className="w-3.5 h-3.5 fill-current text-[var(--alerte)]" />
             <span>Recharger</span>
           </button>
         </div>
@@ -116,9 +120,9 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
           <button
             type="button"
             onClick={onOpenCreateImage}
-            className="w-full mt-2.5 py-2 px-3 rounded-xl bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/80 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="w-full min-h-[40px] py-2 px-3 rounded-[14px] bg-[var(--carte)] hover:bg-[var(--carte-2)] text-[var(--texte)] border border-[var(--bord-fort)] text-xs font-semibold flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <ImageIcon className="w-3.5 h-3.5 text-[#8fb3ff]" />
             <span>Créer une image</span>
           </button>
         )}
@@ -134,45 +138,59 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
               key={item.tab}
               type="button"
               onClick={() => onSelectTab(item.tab)}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+              className={`w-full min-h-[44px] flex items-center gap-3 px-3 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
                 isActive
-                  ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 font-extrabold shadow-2xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                  ? 'bg-[var(--accent-doux)] text-[#8fb3ff] border border-[rgba(26,92,255,0.3)] font-bold'
+                  : 'text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte)] border border-transparent'
               }`}
             >
-              <Icon className={`w-4 h-4 ${isActive ? 'stroke-[2.4]' : 'stroke-[2]'}`} />
+              <Icon className={`w-4 h-4 shrink-0 ${item.tab === 'admin' ? 'text-[var(--erreur)]' : ''}`} />
               <span>{item.label}</span>
             </button>
           );
         })}
 
-        <div className="pt-2 mt-2 border-t border-slate-100 dark:border-slate-800">
+        <div className="pt-2 mt-2 border-t border-[var(--bord)] space-y-1">
+          {onOpenHelp && (
+            <button
+              type="button"
+              onClick={onOpenHelp}
+              className="w-full min-h-[44px] flex items-center gap-3 px-3 py-2.5 rounded-[12px] text-xs font-semibold text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte)] transition cursor-pointer whitespace-nowrap"
+            >
+              <HelpCircle className="w-4 h-4 text-[var(--ok)] shrink-0" />
+              <span>Aide / WhatsApp</span>
+            </button>
+          )}
           <PWAInstallButton variant="sidebar" />
         </div>
       </nav>
 
       {/* 4. Footer utilisateur */}
-      <div className="p-3 border-t border-slate-100 dark:border-slate-800 shrink-0 space-y-2">
-        <div className="flex items-center gap-2.5 px-2 py-1 min-w-0">
-          <div className="w-8 h-8 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+      <div className="p-3 border-t border-[var(--bord)] shrink-0 space-y-2">
+        <button
+          type="button"
+          onClick={() => onSelectTab('profile')}
+          className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[12px] hover:bg-[var(--carte)] transition min-w-0 text-left cursor-pointer"
+        >
+          <div className="w-8 h-8 rounded-full bg-[var(--accent)] text-white font-bold text-xs flex items-center justify-center shrink-0">
             {displayName.charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
-            <span className="block text-xs font-bold text-slate-900 dark:text-white truncate">
+            <span className="block text-xs font-bold text-[var(--texte)] truncate">
               {displayName}
             </span>
-            <span className="block text-[11px] text-slate-500 dark:text-slate-400 truncate">
+            <span className="block text-[11px] text-[var(--texte-doux)] truncate">
               {user.email}
             </span>
           </div>
-        </div>
+        </button>
 
         <button
           type="button"
           onClick={onSignOut}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+          className="w-full min-h-[40px] flex items-center gap-2 px-3 py-2 rounded-[12px] text-xs font-semibold text-[var(--erreur)] hover:bg-[rgba(255,93,108,0.12)] transition cursor-pointer"
         >
-          <LogOut className="w-4 h-4" />
+          <LogOut className="w-4 h-4 shrink-0" />
           <span>Déconnexion</span>
         </button>
       </div>

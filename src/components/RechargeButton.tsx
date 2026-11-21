@@ -12,8 +12,6 @@ interface RechargeButtonProps {
 }
 
 export const RechargeButton: React.FC<RechargeButtonProps> = ({
-  email,
-  credits = 0,
   className = '',
   variant = 'primary',
   children,
@@ -33,10 +31,10 @@ export const RechargeButton: React.FC<RechargeButtonProps> = ({
       <button
         type="button"
         onClick={handleClick}
-        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs shadow-2xs transition active:scale-95 cursor-pointer select-none min-h-[38px] ${className}`}
+        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[14px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] active:bg-[var(--accent-actif)] text-white font-bold text-xs transition active:scale-95 cursor-pointer select-none min-h-[40px] whitespace-nowrap ${className}`}
         title="Recharger mes crédits par Mobile Money"
       >
-        <Zap className="w-3.5 h-3.5 fill-current text-amber-300" />
+        <Zap className="w-3.5 h-3.5 fill-current text-[var(--alerte)] shrink-0" />
         <span>{children || 'Recharger'}</span>
       </button>
     );
@@ -47,10 +45,10 @@ export const RechargeButton: React.FC<RechargeButtonProps> = ({
       <button
         type="button"
         onClick={handleClick}
-        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer select-none min-h-[44px] ${className}`}
+        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[14px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] active:bg-[var(--accent-actif)] text-white text-xs font-semibold transition active:scale-95 cursor-pointer select-none min-h-[44px] whitespace-nowrap ${className}`}
         title="Recharger mes crédits par Mobile Money"
       >
-        <Zap className="w-3.5 h-3.5 fill-current text-amber-300" />
+        <Zap className="w-3.5 h-3.5 fill-current text-[var(--alerte)] shrink-0" />
         <span>{children || 'Recharger'}</span>
       </button>
     );
@@ -61,24 +59,23 @@ export const RechargeButton: React.FC<RechargeButtonProps> = ({
       <button
         type="button"
         onClick={handleClick}
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 active:bg-blue-800 text-white text-[11px] font-bold shadow-2xs transition active:scale-95 cursor-pointer select-none min-h-[44px] ${className}`}
+        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] active:bg-[var(--accent-actif)] text-white text-xs font-bold transition active:scale-95 cursor-pointer select-none min-h-[44px] whitespace-nowrap ${className}`}
         title="Recharger mes crédits par Mobile Money"
       >
-        <Zap className="w-3 h-3 fill-current text-amber-300" />
+        <Zap className="w-3 h-3 fill-current text-[var(--alerte)] shrink-0" />
         <span>{children || 'Recharger'}</span>
       </button>
     );
   }
 
-  // Variant 'primary' (full width or banner button)
   return (
     <button
       type="button"
       onClick={handleClick}
-      className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-bold shadow-sm transition active:scale-95 cursor-pointer select-none min-h-[44px] ${className}`}
+      className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[14px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] active:bg-[var(--accent-actif)] text-white text-sm font-bold transition active:scale-95 cursor-pointer select-none min-h-[44px] whitespace-nowrap ${className}`}
       title="Recharger mes crédits par Mobile Money"
     >
-      <ShieldCheck className="w-4 h-4 text-white/90" />
+      <ShieldCheck className="w-4 h-4 text-white/90 shrink-0" />
       <span>{children || 'Recharger mes crédits'}</span>
     </button>
   );

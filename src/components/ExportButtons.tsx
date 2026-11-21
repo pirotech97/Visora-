@@ -77,7 +77,7 @@ export const ExportButtons: React.FC<ExportButtonsProps> = ({
           type="button"
           onClick={handleExportDocx}
           disabled={Boolean(activeExport)}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-semibold shadow-xs transition active:scale-95 disabled:opacity-50 cursor-pointer"
+          className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-semibold transition active:scale-95 disabled:opacity-50 cursor-pointer"
           title="Télécharger en Word (.docx)"
         >
           {activeExport === 'docx' ? (
@@ -87,7 +87,7 @@ export const ExportButtons: React.FC<ExportButtonsProps> = ({
             </>
           ) : justExported === 'docx' ? (
             <>
-              <Check className="w-3.5 h-3.5 text-emerald-300" />
+              <Check className="w-3.5 h-3.5 text-[var(--ok)]" />
               <span>.docx prêt !</span>
             </>
           ) : (
@@ -103,22 +103,22 @@ export const ExportButtons: React.FC<ExportButtonsProps> = ({
           type="button"
           onClick={handleExportPdf}
           disabled={Boolean(activeExport)}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 text-xs font-semibold transition active:scale-95 disabled:opacity-50 cursor-pointer border border-slate-200"
+          className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[var(--carte-2)] hover:bg-[var(--bord)] text-[var(--texte)] text-xs font-semibold transition active:scale-95 disabled:opacity-50 cursor-pointer border border-[var(--bord-fort)]"
           title="Exporter en PDF"
         >
           {activeExport === 'pdf' ? (
             <>
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8fb3ff]" />
               <span>Préparation…</span>
             </>
           ) : justExported === 'pdf' ? (
             <>
-              <Check className="w-3.5 h-3.5 text-emerald-600" />
+              <Check className="w-3.5 h-3.5 text-[var(--ok)]" />
               <span>PDF prêt !</span>
             </>
           ) : (
             <>
-              <FileText className="w-3.5 h-3.5 text-red-500" />
+              <FileText className="w-3.5 h-3.5 text-[var(--erreur)]" />
               <span>PDF</span>
             </>
           )}
@@ -129,22 +129,22 @@ export const ExportButtons: React.FC<ExportButtonsProps> = ({
           type="button"
           onClick={handleExportImage}
           disabled={Boolean(activeExport)}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 text-xs font-semibold transition active:scale-95 disabled:opacity-50 cursor-pointer border border-slate-200"
+          className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[var(--carte-2)] hover:bg-[var(--bord)] text-[var(--texte)] text-xs font-semibold transition active:scale-95 disabled:opacity-50 cursor-pointer border border-[var(--bord-fort)]"
           title="Exporter en Image (PNG/ZIP)"
         >
           {activeExport === 'image' ? (
             <>
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8fb3ff]" />
               <span>Préparation…</span>
             </>
           ) : justExported === 'image' ? (
             <>
-              <Check className="w-3.5 h-3.5 text-emerald-600" />
+              <Check className="w-3.5 h-3.5 text-[var(--ok)]" />
               <span>Image prête !</span>
             </>
           ) : (
             <>
-              <ImageIcon className="w-3.5 h-3.5 text-emerald-600" />
+              <ImageIcon className="w-3.5 h-3.5 text-[var(--ok)]" />
               <span>Image</span>
             </>
           )}
@@ -160,7 +160,7 @@ export const ExportButtons: React.FC<ExportButtonsProps> = ({
         type="button"
         onClick={handleExportDocx}
         disabled={Boolean(activeExport)}
-        className="w-full flex items-center justify-center gap-2.5 py-3 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold rounded-2xl shadow-sm text-sm transition active:scale-[0.99] disabled:opacity-60 cursor-pointer min-h-[46px]"
+        className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-semibold rounded-[12px] text-sm transition active:scale-[0.99] disabled:opacity-60 cursor-pointer min-h-[44px]"
       >
         {activeExport === 'docx' ? (
           <>
@@ -169,7 +169,7 @@ export const ExportButtons: React.FC<ExportButtonsProps> = ({
           </>
         ) : justExported === 'docx' ? (
           <>
-            <Check className="w-4 h-4 text-emerald-300" />
+            <Check className="w-4 h-4 text-[var(--ok)]" />
             <span>Fichier .docx téléchargé !</span>
           </>
         ) : (
@@ -186,21 +186,21 @@ export const ExportButtons: React.FC<ExportButtonsProps> = ({
           type="button"
           onClick={handleExportPdf}
           disabled={Boolean(activeExport)}
-          className="flex items-center justify-center gap-2 py-2.5 px-3 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-semibold rounded-xl border border-slate-200 text-xs sm:text-sm transition active:scale-[0.99] disabled:opacity-50 cursor-pointer min-h-[42px]"
+          className="flex items-center justify-center gap-2 py-2.5 px-3 bg-[var(--carte-2)] hover:bg-[var(--bord)] text-[var(--texte)] font-semibold rounded-[12px] border border-[var(--bord-fort)] text-xs sm:text-sm transition active:scale-[0.99] disabled:opacity-50 cursor-pointer min-h-[44px]"
         >
           {activeExport === 'pdf' ? (
             <>
-              <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+              <Loader2 className="w-4 h-4 animate-spin text-[#8fb3ff]" />
               <span>Préparation…</span>
             </>
           ) : justExported === 'pdf' ? (
             <>
-              <Check className="w-4 h-4 text-emerald-600" />
+              <Check className="w-4 h-4 text-[var(--ok)]" />
               <span>PDF téléchargé !</span>
             </>
           ) : (
             <>
-              <FileText className="w-4 h-4 text-red-500" />
+              <FileText className="w-4 h-4 text-[var(--erreur)]" />
               <span>PDF</span>
             </>
           )}
@@ -210,21 +210,21 @@ export const ExportButtons: React.FC<ExportButtonsProps> = ({
           type="button"
           onClick={handleExportImage}
           disabled={Boolean(activeExport)}
-          className="flex items-center justify-center gap-2 py-2.5 px-3 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-semibold rounded-xl border border-slate-200 text-xs sm:text-sm transition active:scale-[0.99] disabled:opacity-50 cursor-pointer min-h-[42px]"
+          className="flex items-center justify-center gap-2 py-2.5 px-3 bg-[var(--carte-2)] hover:bg-[var(--bord)] text-[var(--texte)] font-semibold rounded-[12px] border border-[var(--bord-fort)] text-xs sm:text-sm transition active:scale-[0.99] disabled:opacity-50 cursor-pointer min-h-[44px]"
         >
           {activeExport === 'image' ? (
             <>
-              <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+              <Loader2 className="w-4 h-4 animate-spin text-[#8fb3ff]" />
               <span>Préparation…</span>
             </>
           ) : justExported === 'image' ? (
             <>
-              <Check className="w-4 h-4 text-emerald-600" />
+              <Check className="w-4 h-4 text-[var(--ok)]" />
               <span>Image téléchargée !</span>
             </>
           ) : (
             <>
-              <ImageIcon className="w-4 h-4 text-emerald-600" />
+              <ImageIcon className="w-4 h-4 text-[var(--ok)]" />
               <span>Image</span>
             </>
           )}

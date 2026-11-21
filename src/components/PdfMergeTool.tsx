@@ -187,24 +187,24 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden bg-slate-50 dark:bg-slate-900 select-none">
+    <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden bg-[var(--fond)] text-[var(--texte)] select-none">
       {/* Top Header */}
-      <header className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-4 py-3 flex items-center justify-between z-30">
-        <div className="flex items-center gap-2.5">
+      <header className="shrink-0 bg-[var(--fond-2)] border-b border-[var(--bord)] px-3 sm:px-4 py-3 flex items-center justify-between z-30">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={onBack}
-            className="p-2 -ml-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer"
+            className="p-2 -ml-1 text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] rounded-xl transition cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
             aria-label="Retour aux outils"
             title="Retour aux outils"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
+          <div className="min-w-0">
+            <h2 className="font-title text-base font-bold text-[var(--texte)] leading-tight truncate">
               Fusionner des PDF
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-[var(--texte-doux)] truncate">
               Combine plusieurs PDF ou images en un document unique
             </p>
           </div>
@@ -215,7 +215,7 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
             type="button"
             onClick={handleReset}
             disabled={isProcessing}
-            className="text-xs font-semibold text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-40"
+            className="text-xs font-semibold text-[var(--texte-doux)] hover:text-[var(--danger-texte)] px-3 py-2 rounded-xl hover:bg-[var(--danger-fond)] transition cursor-pointer disabled:opacity-40 min-h-[44px] shrink-0"
           >
             Tout effacer
           </button>
@@ -223,26 +223,26 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
       </header>
 
       {/* Corps déroulant */}
-      <div className="flex-1 overflow-y-auto p-3 sm:p-5 max-w-2xl mx-auto w-full space-y-4">
+      <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 max-w-2xl mx-auto w-full space-y-4">
         {/* Résumé de réussite si terminé */}
         {resultSummary ? (
-          <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-emerald-200 dark:border-emerald-800/60 shadow-xs text-center space-y-4 animate-in fade-in zoom-in-95">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto shadow-2xs">
+          <div className="bg-[var(--carte)] rounded-[16px] p-6 border border-[var(--ok)]/40 text-center space-y-4 animate-in fade-in zoom-in-95">
+            <div className="w-14 h-14 rounded-2xl bg-[var(--ok)]/15 text-[var(--ok)] border border-[var(--ok)]/30 flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-7 h-7" />
             </div>
             <div>
-              <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+              <h3 className="font-title text-base sm:text-lg font-bold text-[var(--texte)]">
                 Fusion réussie !
               </h3>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
-                Terminé : <strong className="text-emerald-700 dark:text-emerald-300">{resultSummary.totalPages} pages</strong> réunies dans le document.
+              <p className="text-xs sm:text-sm text-[var(--texte-doux)] mt-1">
+                Terminé : <strong className="text-[var(--ok)]">{resultSummary.totalPages} pages</strong> réunies dans le document.
               </p>
-              <p className="text-xs text-slate-400 mt-1 font-mono truncate max-w-xs mx-auto">
+              <p className="text-xs text-[var(--texte-tres-discret)] mt-1 font-mono truncate max-w-xs mx-auto">
                 {resultSummary.filename}
               </p>
             </div>
 
-            <p className="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/60 p-3 rounded-2xl border border-slate-200/60 dark:border-slate-800">
+            <p className="text-xs text-[var(--texte-doux)] bg-[var(--fond-2)] p-3 rounded-[12px] border border-[var(--bord)]">
               Le fichier a été téléchargé sur ton appareil. Tes données ne quittent jamais ton navigateur.
             </p>
 
@@ -250,7 +250,7 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
               <button
                 type="button"
                 onClick={handleReset}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-md shadow-blue-500/20 transition active:scale-95 cursor-pointer min-h-[44px]"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-semibold text-xs sm:text-sm transition active:scale-[0.98] cursor-pointer min-h-[44px]"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>Recommencer une fusion</span>
@@ -260,8 +260,8 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
         ) : (
           <>
             {/* Bannière de confidentialité & instructions discrètes */}
-            <div className="bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-900/50 rounded-2xl p-3 sm:p-3.5 text-xs text-blue-900 dark:text-blue-200 flex items-start gap-2.5">
-              <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+            <div className="bg-[var(--accent-doux)] border border-[var(--accent)]/30 rounded-[14px] p-3.5 text-xs text-[#bfdbfe] flex items-start gap-2.5">
+              <Sparkles className="w-4 h-4 text-[#93c5fd] shrink-0 mt-0.5" />
               <div className="leading-relaxed">
                 <strong>Traitement 100 % local et sécurisé :</strong> aucun fichier n’est envoyé sur un serveur. Les images sont automatiquement adaptées et centrées en page A4.
               </div>
@@ -269,8 +269,8 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
 
             {/* Message d'erreur s'il y a lieu */}
             {errorMsg && (
-              <div className="bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-2xl p-3.5 text-xs text-red-700 dark:text-red-300 flex items-start gap-2.5 animate-in fade-in">
-                <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+              <div className="bg-[var(--danger-fond)] border border-[var(--danger-bordure)] rounded-[14px] p-3.5 text-xs text-[var(--danger-texte)] flex items-start gap-2.5 animate-in fade-in">
+                <AlertCircle className="w-4 h-4 text-[var(--erreur)] shrink-0 mt-0.5" />
                 <div className="leading-relaxed font-medium">{errorMsg}</div>
               </div>
             )}
@@ -280,10 +280,10 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
-              className={`relative border-2 border-dashed rounded-3xl p-5 sm:p-6 text-center transition-all ${
+              className={`relative border-2 border-dashed rounded-[16px] p-5 sm:p-6 text-center transition-all ${
                 isDragging
-                  ? 'border-blue-600 bg-blue-50/80 dark:bg-blue-950/40 scale-[0.99]'
-                  : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:border-blue-400'
+                  ? 'border-[var(--accent)] bg-[var(--accent-doux)] scale-[0.99]'
+                  : 'border-[var(--bord-fort)] bg-[var(--carte)] hover:border-[var(--accent)]'
               }`}
             >
               <input
@@ -299,8 +299,8 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
                 disabled={isProcessing || isAnalyzing}
               />
 
-              <div className="flex flex-col items-center justify-center gap-2">
-                <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+              <div className="flex flex-col items-center justify-center gap-2.5">
+                <div className="w-12 h-12 rounded-2xl bg-[var(--accent-doux)] border border-[var(--accent)]/30 text-[#93c5fd] flex items-center justify-center">
                   {isAnalyzing ? (
                     <Loader2 className="w-6 h-6 animate-spin" />
                   ) : (
@@ -311,15 +311,15 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
                 <div>
                   <label
                     htmlFor="merge-file-input"
-                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs sm:text-sm font-bold rounded-xl shadow-xs transition cursor-pointer min-h-[44px]"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs sm:text-sm font-semibold rounded-[12px] transition cursor-pointer min-h-[44px]"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Ajouter des fichiers</span>
                   </label>
-                  <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-2">
+                  <p className="text-xs text-[var(--texte-doux)] mt-2.5">
                     Glisse-dépose tes fichiers ici (PDF, JPG, PNG, WebP)
                   </p>
-                  <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
+                  <p className="text-[11px] text-[var(--texte-tres-discret)] mt-0.5">
                     Maximum 10 fichiers · 20 Mo chacun · 200 pages au total
                   </p>
                 </div>
@@ -329,7 +329,7 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
             {/* Liste ordonnable des fichiers ajoutés */}
             {files.length > 0 && (
               <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 px-1">
+                <div className="flex items-center justify-between text-xs text-[var(--texte-doux)] px-1">
                   <span>
                     {files.length} fichier{files.length > 1 ? 's' : ''} · {totalPagesCount} page{totalPagesCount > 1 ? 's' : ''} au total
                   </span>
@@ -342,19 +342,19 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
                     return (
                       <div
                         key={item.id}
-                        className={`bg-white dark:bg-slate-800 rounded-2xl p-3 border shadow-2xs flex items-center gap-3 transition ${
+                        className={`rounded-[14px] p-3 border flex items-center gap-3 transition ${
                           isCorrupted
-                            ? 'border-red-300 dark:border-red-800/80 bg-red-50/40 dark:bg-red-950/20'
-                            : 'border-slate-200/90 dark:border-slate-700/80'
+                            ? 'border-[var(--danger-bordure)] bg-[var(--danger-fond)]'
+                            : 'bg-[var(--carte)] border-[var(--bord)]'
                         }`}
                       >
                         {/* Numéro d'ordre */}
-                        <div className="w-6 text-center text-xs font-bold text-slate-400 dark:text-slate-500 shrink-0">
+                        <div className="w-6 text-center text-xs font-bold text-[var(--texte-tres-discret)] shrink-0">
                           {index + 1}
                         </div>
 
                         {/* Miniature de la première page */}
-                        <div className="w-12 h-14 rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shrink-0 flex items-center justify-center">
+                        <div className="w-12 h-14 rounded-lg overflow-hidden bg-[var(--fond-2)] border border-[var(--bord)] shrink-0 flex items-center justify-center">
                           {item.thumbnailUrl ? (
                             <img
                               src={item.thumbnailUrl}
@@ -362,16 +362,16 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <FileText className="w-5 h-5 text-slate-400" />
+                            <FileText className="w-5 h-5 text-[var(--texte-tres-discret)]" />
                           )}
                         </div>
 
                         {/* Informations sur le fichier */}
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
+                          <p className="text-xs sm:text-sm font-bold text-[var(--texte)] truncate">
                             {item.name}
                           </p>
-                          <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          <div className="flex items-center gap-2 text-[11px] text-[var(--texte-doux)] mt-0.5">
                             <span>
                               {item.isImage ? 'Image' : `${item.pageCount} page${item.pageCount > 1 ? 's' : ''}`}
                             </span>
@@ -380,7 +380,7 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
                           </div>
 
                           {isCorrupted && (
-                            <p className="text-[11px] font-semibold text-red-600 dark:text-red-400 mt-1 flex items-center gap-1">
+                            <p className="text-[11px] font-semibold text-[var(--danger-texte)] mt-1 flex items-center gap-1">
                               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                               <span>{item.errorMessage || 'Ce fichier est protégé ou abîmé. Retire-le de la liste.'}</span>
                             </p>
@@ -393,7 +393,7 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
                             type="button"
                             onClick={() => handleMoveUp(index)}
                             disabled={index === 0 || isProcessing}
-                            className="w-9 h-9 min-w-[36px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 transition disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                            className="w-10 h-10 min-w-[40px] flex items-center justify-center rounded-xl text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
                             title="Monter"
                             aria-label="Déplacer vers le haut"
                           >
@@ -404,7 +404,7 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
                             type="button"
                             onClick={() => handleMoveDown(index)}
                             disabled={index === files.length - 1 || isProcessing}
-                            className="w-9 h-9 min-w-[36px] flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 transition disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                            className="w-10 h-10 min-w-[40px] flex items-center justify-center rounded-xl text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
                             title="Descendre"
                             aria-label="Déplacer vers le bas"
                           >
@@ -415,7 +415,7 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
                             type="button"
                             onClick={() => handleRemove(item.id)}
                             disabled={isProcessing}
-                            className="w-9 h-9 min-w-[36px] flex items-center justify-center rounded-xl text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/50 transition cursor-pointer"
+                            className="w-10 h-10 min-w-[40px] flex items-center justify-center rounded-xl text-[var(--erreur)] hover:bg-[var(--danger-fond)] transition cursor-pointer"
                             title="Retirer"
                             aria-label="Retirer ce fichier"
                           >
@@ -428,8 +428,8 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
                 </div>
 
                 {/* Champ du nom de fichier final */}
-                <div className="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200/90 dark:border-slate-700 space-y-2">
-                  <label htmlFor="final-filename" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <div className="bg-[var(--carte)] rounded-[14px] p-4 border border-[var(--bord)] space-y-2">
+                  <label htmlFor="final-filename" className="block text-xs font-semibold text-[var(--texte-doux)]">
                     Nom du fichier final
                   </label>
                   <div className="flex items-center gap-2">
@@ -439,7 +439,7 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
                       value={outputFilename}
                       onChange={(e) => setOutputFilename(e.target.value)}
                       disabled={isProcessing}
-                      className="flex-1 px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600 transition"
+                      className="flex-1 px-3.5 py-2.5 bg-[var(--fond-2)] border border-[var(--bord-fort)] rounded-[12px] text-base sm:text-sm text-[var(--texte)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition min-h-[44px]"
                       placeholder="visora-fusion.pdf"
                     />
                   </div>
@@ -447,14 +447,14 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
 
                 {/* Progression pendant la fusion */}
                 {isProcessing && progress && (
-                  <div className="bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-900 rounded-2xl p-4 space-y-2">
-                    <div className="flex items-center justify-between text-xs font-semibold text-blue-900 dark:text-blue-200">
+                  <div className="bg-[var(--accent-doux)] border border-[var(--accent)]/35 rounded-[14px] p-4 space-y-2">
+                    <div className="flex items-center justify-between text-xs font-semibold text-[#bfdbfe]">
                       <span>{progress.message}</span>
                       <span>{progress.percent}%</span>
                     </div>
-                    <div className="w-full h-2 rounded-full bg-blue-200 dark:bg-blue-900/60 overflow-hidden">
+                    <div className="w-full h-2 rounded-full bg-[var(--fond-2)] overflow-hidden">
                       <div
-                        className="h-full bg-blue-600 transition-all duration-200 ease-out"
+                        className="h-full bg-[var(--accent)] transition-all duration-200 ease-out"
                         style={{ width: `${progress.percent}%` }}
                       />
                     </div>
@@ -467,7 +467,7 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
                     type="button"
                     onClick={handleMerge}
                     disabled={!canMerge}
-                    className="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 text-white font-bold rounded-2xl text-sm shadow-md shadow-blue-500/20 disabled:shadow-none transition flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed min-h-[46px]"
+                    className="w-full py-3.5 px-4 bg-[var(--accent)] hover:bg-[var(--accent-survol)] disabled:bg-[var(--carte-2)] disabled:text-[var(--texte-tres-discret)] text-white font-semibold rounded-[12px] text-sm transition flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed min-h-[48px]"
                   >
                     {isProcessing ? (
                       <>
@@ -483,7 +483,7 @@ export const PdfMergeTool: React.FC<PdfMergeToolProps> = ({ onBack }) => {
                   </button>
 
                   {files.length < 2 && (
-                    <p className="text-[11px] text-slate-400 text-center mt-2">
+                    <p className="text-xs text-[var(--texte-doux)] text-center mt-2">
                       Ajoute au moins 2 fichiers pour lancer la fusion.
                     </p>
                   )}

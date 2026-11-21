@@ -1,0 +1,3038 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  Menu,
+  X,
+  Video,
+  Mic,
+  Music,
+  Settings,
+  ArrowUp,
+  Coins,
+  Loader2,
+  AlertCircle,
+  Download,
+  RefreshCw,
+  Trash2,
+  Upload,
+  Plus,
+  Sparkles,
+  Volume2,
+  Check,
+  Clapperboard
+} from 'lucide-react';
+import type {
+  UserProfile,
+  MediaOptionsResponse,
+  EditeurPartie,
+  StudioHistoryItem,
+  AudioRepliqueInput,
+  MediaGeneratePayload,
+  MotionProjectRecord
+} from '../types';
+import {
+  fetchMediaOptions,
+  uploadMediaSourceToStorage,
+  uploadEditorFrameToStorage,
+  invokeVideoEditorAction,
+  fetchEditorProjectStatus,
+  invokeGenerateMedia,
+  fetchMediaStatus,
+  downloadMediaFile,
+  fetchStudioVideoProjects,
+  fetchStudioProjectMedias,
+  fetchStudioSingleMedias,
+  deleteStudioVideoProject,
+  deleteStudioMedia,
+  fetchMotionProjects,
+  insertMotionProject,
+  renameMotionProject,
+  deleteMotionProject
+} from '../services/supabase';
+import {
+  StudioSidebar,
+  type StudioFilterType
+} from './studio/StudioSidebar';
+import {
+  StudioSettingsPanel,
+  type VideoSettingsState,
+  type AudioSettingsState,
+  type MusiqueSettingsState
+} from './studio/StudioSettingsPanel';
+import {
+  RegeneratePartModal,
+  RemoveLastPartModal,
+  RegenerateMediaConfirmModal,
+  DeleteCreationModal
+} from './studio/StudioModals';
+import {
+  STUDIO_PROMPT_IDEAS,
+  calculateVideoDurationCost,
+  getSingleMediaDisplayPrompt,
+  getSingleMediaHistoryTitle,
+  captureLastFrameJpeg,
+  mergeVideoPartsWithFfmpeg
+} from './studio/studioUtils';
+import { MotionWorkspace } from './studio/MotionWorkspace';
+import {
+  PromptAssistantModal,
+  type AssistantMediaType
+} from './studio/PromptAssistantModal';
+
+interface MediaStudioProps {
+  isOpen?: boolean;
+  onClose?: () => void;
+  embedded?: boolean;
+  user: UserProfile;
+  credits: number | null;
+  onCreditsChange: (newCredits: number) => void;
+  onOpenRecharge: () => void;
+  initialTab?: 'video' | 'audio' | 'musique' | 'motion';
+  tabSwitchRequest?: {
+    token: number;
+    tab: 'video' | 'audio' | 'musique' | 'motion';
+  } | null;
+  onConsumeTabSwitchRequest?: () => void;
+  reeditMotionProject?: { token: number; project: MotionProjectRecord } | null;
+  onConsumeReeditMotionProject?: () => void;
+  externalMobileDrawerOpen?: boolean;
+  onExternalMobileDrawerOpenChange?: (open: boolean) => void;
+}
+
+type ActiveConversation =
+  | {
+      kind: 'project';
+      id: string;
+      title: string;
+      parts: EditeurPartie[];
+      termine: boolean;
+      meta: {
+        modele: string;
+        resolution: string;
+        format: string;
+        son: boolean;
+      } | null;
+      isLoading: boolean;
+    }
+  | {
+      kind: 'media';
+      id: string;
+      type: 'audio' | 'musique' | 'video';
+      displayPrompt: string;
+      statut: 'en_cours' | 'termine' | 'echec' | string;
+      url?: string;
+      url_2?: string;
+      error?: string;
+      cout?: number | null;
+      options?: any;
+      isLoading: boolean;
+    };
+
+const getLastConvStorageKey = (userId: string) =>
+  `visorax_studio_last_conv_${userId}`;
+
+export const MediaStudio: React.FC<MediaStudioProps> = ({
+  isOpen = true,
+  onClose = () => {},
+  embedded = false,
+  user,
+  credits,
+  onCreditsChange,
+  onOpenRecharge,
+  initialTab = 'video',
+  tabSwitchRequest,
+  onConsumeTabSwitchRequest,
+  reeditMotionProject,
+  onConsumeReeditMotionProject,
+  externalMobileDrawerOpen,
+  onExternalMobileDrawerOpenChange
+}) => {
+  // Options & tarifs serveur
+  const [options, setOptions] = useState<MediaOptionsResponse | null>(null);
+  const [loadingOptions, setLoadingOptions] = useState(false);
+  const [optionsError, setOptionsError] = useState<string | null>(null);
+
+  // Sidebar historique
+  const [historyItems, setHistoryItems] = useState<StudioHistoryItem[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [historyFilter, setHistoryFilter] = useState<StudioFilterType>('all');
+  const [internalMobileDrawerOpen, setInternalMobileDrawerOpen] = useState(false);
+  const mobileDrawerOpen =
+    externalMobileDrawerOpen !== undefined ? externalMobileDrawerOpen : internalMobileDrawerOpen;
+  const setMobileDrawerOpen = useCallback(
+    (next: boolean) => {
+      if (externalMobileDrawerOpen !== undefined) {
+        onExternalMobileDrawerOpenChange?.(next);
+      } else {
+        setInternalMobileDrawerOpen(next);
+      }
+    },
+    [externalMobileDrawerOpen, onExternalMobileDrawerOpenChange]
+  );
+
+  // Projets Motion sauvegardés (table `projets_motion`)
+  const [motionProjects, setMotionProjects] = useState<MotionProjectRecord[]>([]);
+  const [loadingMotionProjects, setLoadingMotionProjects] = useState(false);
+  const [loadingMoreMotionProjects, setLoadingMoreMotionProjects] = useState(false);
+  const [hasMoreMotionProjects, setHasMoreMotionProjects] = useState(false);
+  const [motionProjectsError, setMotionProjectsError] = useState<string | null>(null);
+  const [motionHomeSubTab, setMotionHomeSubTab] = useState<'modeles' | 'projets'>('modeles');
+  const [motionReeditRequest, setMotionReeditRequest] = useState<{
+    token: number;
+    project: MotionProjectRecord;
+  } | null>(null);
+
+  // Assistant de prompt (100 % navigateur)
+  const [isPromptAssistantOpen, setIsPromptAssistantOpen] = useState(false);
+
+  // Conversation active (null = écran d'accueil)
+  const [activeConv, setActiveConv] = useState<ActiveConversation | null>(null);
+
+  // Sélecteur de création & zone de saisie
+  const [creationType, setCreationType] = useState<'video' | 'audio' | 'musique' | 'motion'>(
+    initialTab
+  );
+  const [composerText, setComposerText] = useState('');
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+
+  // Réglages Vidéo
+  const [videoSettings, setVideoSettings] = useState<VideoSettingsState>({
+    modele: 'rapide',
+    duree: 5,
+    resolution: '720p',
+    format: '16:9',
+    son: true,
+    imageDepartFile: null,
+    imageDepartPreview: null
+  });
+
+  // Réglages Voix
+  const [audioSettings, setAudioSettings] = useState<AudioSettingsState>({
+    mode: 'narration',
+    voix: '',
+    voix2: '',
+    accent: '',
+    style: '',
+    rythme: '',
+    accent2: '',
+    style2: '',
+    rythme2: '',
+    scene: ''
+  });
+  const [dialogueRepliques, setDialogueRepliques] = useState<
+    Array<{ id: string; locuteur: 1 | 2; texte: string }>
+  >([
+    { id: 'rep_1', locuteur: 1, texte: '' },
+    { id: 'rep_2', locuteur: 2, texte: '' }
+  ]);
+  const [focusedReplicaId, setFocusedReplicaId] = useState<string | null>(null);
+
+  // Réglages Musique
+  const [musiqueSettings, setMusiqueSettings] = useState<MusiqueSettingsState>({
+    mode: 'simple',
+    instrumental: false,
+    titre: '',
+    style: ''
+  });
+
+  // États d'envoi / erreurs / capture dernière image
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [composerError, setComposerError] = useState<string | null>(null);
+  const [composerErrorInsufficient, setComposerErrorInsufficient] = useState(false);
+  const [extendStatusText, setExtendStatusText] = useState<string | null>(null);
+  const [frameCaptureFailed, setFrameCaptureFailed] = useState(false);
+  const [manualFrameFile, setManualFrameFile] = useState<File | null>(null);
+  const [manualFramePreview, setManualFramePreview] = useState<string | null>(null);
+
+  // Modales de confirmation
+  const [regenPartModalOpen, setRegenPartModalOpen] = useState(false);
+  const [regenPartPrompt, setRegenPartPrompt] = useState('');
+  const [removePartModalOpen, setRemovePartModalOpen] = useState(false);
+  const [regenMediaConfirmOpen, setRegenMediaConfirmOpen] = useState(false);
+  const [deleteTargetItem, setDeleteTargetItem] = useState<StudioHistoryItem | null>(null);
+  const [isDeletingItem, setIsDeletingItem] = useState(false);
+
+  // Fusion ffmpeg pour vidéo multi-parties
+  const [isMergingDownload, setIsMergingDownload] = useState(false);
+  const [mergeProgressLabel, setMergeProgressLabel] = useState('');
+  const [mergeFailed, setMergeFailed] = useState(false);
+
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const manualFrameInputRef = useRef<HTMLInputElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const pollTimerRef = useRef<number | null>(null);
+  const activeConvRef = useRef<ActiveConversation | null>(null);
+  const refreshedUrlsGuardRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    activeConvRef.current = activeConv;
+  }, [activeConv]);
+
+  // Touche Échap pour fermer proprement réglages / tiroir / studio
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (isPromptAssistantOpen) {
+        setIsPromptAssistantOpen(false);
+      } else if (regenPartModalOpen) {
+        if (!isSubmitting) setRegenPartModalOpen(false);
+      } else if (removePartModalOpen) {
+        if (!isSubmitting) setRemovePartModalOpen(false);
+      } else if (regenMediaConfirmOpen) {
+        if (!isSubmitting) setRegenMediaConfirmOpen(false);
+      } else if (deleteTargetItem) {
+        if (!isDeletingItem) setDeleteTargetItem(null);
+      } else if (isSettingsOpen) {
+        setIsSettingsOpen(false);
+      } else if (mobileDrawerOpen) {
+        setMobileDrawerOpen(false);
+      } else if (!embedded && !isSubmitting && !isMergingDownload) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    isOpen,
+    embedded,
+    isPromptAssistantOpen,
+    regenPartModalOpen,
+    removePartModalOpen,
+    regenMediaConfirmOpen,
+    deleteTargetItem,
+    isSettingsOpen,
+    mobileDrawerOpen,
+    setMobileDrawerOpen,
+    isSubmitting,
+    isDeletingItem,
+    isMergingDownload,
+    onClose
+  ]);
+
+  // Persistance localStorage de la dernière conversation consultée
+  const saveLastConversation = useCallback(
+    (kind: 'project' | 'media', id: string) => {
+      if (!user?.id) return;
+      try {
+        localStorage.setItem(
+          getLastConvStorageKey(user.id),
+          JSON.stringify({ kind, id })
+        );
+      } catch {
+        // ignore quota
+      }
+    },
+    [user?.id]
+  );
+
+  const clearLastConversation = useCallback(() => {
+    if (!user?.id) return;
+    try {
+      localStorage.removeItem(getLastConvStorageKey(user.id));
+    } catch {
+      // ignore
+    }
+  }, [user?.id]);
+
+  // Nettoyage des blob URLs
+  useEffect(() => {
+    return () => {
+      if (videoSettings.imageDepartPreview?.startsWith('blob:')) {
+        URL.revokeObjectURL(videoSettings.imageDepartPreview);
+      }
+      if (manualFramePreview?.startsWith('blob:')) {
+        URL.revokeObjectURL(manualFramePreview);
+      }
+    };
+  }, [videoSettings.imageDepartPreview, manualFramePreview]);
+
+  // Scroll automatique vers le bas de la conversation
+  const scrollToBottom = useCallback((smooth = true) => {
+    requestAnimationFrame(() => {
+      messagesEndRef.current?.scrollIntoView({
+        behavior: smooth ? 'smooth' : 'auto',
+        block: 'end'
+      });
+    });
+  }, []);
+
+  // Synchronisation d'un projet vidéo (statut_projet + prompts en base)
+  const syncVideoProject = useCallback(
+    async (projetId: string, existingPrompts?: Map<string, { prompt?: string; scene_num: number; cout?: number }>) => {
+      const [statusRes, dbMedias] = await Promise.all([
+        fetchEditorProjectStatus(projetId),
+        existingPrompts
+          ? Promise.resolve(null)
+          : fetchStudioProjectMedias(projetId)
+      ]);
+
+      if (statusRes.error) {
+        if (statusRes.status === 404 || statusRes.status === 400) {
+          clearLastConversation();
+        }
+        return null;
+      }
+
+      if (typeof statusRes.credits_restants === 'number') {
+        onCreditsChange(statusRes.credits_restants);
+      }
+
+      const promptByMediaId = new Map<string, { prompt?: string | null; scene_num: number; cout?: number | null }>();
+      const promptByNum = new Map<number, { prompt?: string | null; cout?: number | null }>();
+
+      if (dbMedias) {
+        for (const row of dbMedias) {
+          promptByMediaId.set(row.id, row);
+          if (typeof row.scene_num === 'number') {
+            promptByNum.set(row.scene_num, row);
+          }
+        }
+      } else if (existingPrompts) {
+        existingPrompts.forEach((v, k) => promptByMediaId.set(k, v));
+      }
+
+      const mergedParts: EditeurPartie[] = (statusRes.parties || []).map((sc) => {
+        const match = promptByMediaId.get(sc.media_id) || promptByNum.get(sc.num);
+        return {
+          ...sc,
+          prompt: sc.prompt || match?.prompt || undefined,
+          cout: sc.cout ?? (match?.cout ?? undefined)
+        };
+      });
+
+      const isDone =
+        Boolean(statusRes.termine) &&
+        !mergedParts.some((p) => p.statut === 'en_cours');
+
+      const current = activeConvRef.current;
+      if (current?.kind === 'project' && current.id === projetId) {
+        setActiveConv((prev) => {
+          if (!prev || prev.kind !== 'project' || prev.id !== projetId) return prev;
+          const prevPartsMap = new Map(prev.parts.map((p) => [p.media_id, p]));
+          const finalParts = mergedParts.map((mp) => {
+            const old = prevPartsMap.get(mp.media_id);
+            return {
+              ...mp,
+              prompt: mp.prompt || old?.prompt,
+              duree: mp.duree ?? old?.duree,
+              cout: mp.cout ?? old?.cout
+            };
+          });
+          return {
+            ...prev,
+            parts: finalParts,
+            termine: isDone,
+            meta:
+              statusRes.modele || statusRes.resolution || statusRes.format || typeof statusRes.son === 'boolean'
+                ? {
+                    modele: statusRes.modele || prev.meta?.modele || 'rapide',
+                    resolution: statusRes.resolution || prev.meta?.resolution || '720p',
+                    format: statusRes.format || prev.meta?.format || '16:9',
+                    son:
+                      typeof statusRes.son === 'boolean'
+                        ? statusRes.son
+                        : prev.meta?.son ?? true
+                  }
+                : prev.meta,
+            isLoading: false
+          };
+        });
+      }
+
+      setHistoryItems((prev) =>
+        prev.map((it) =>
+          it.kind === 'project' && it.id === projetId
+            ? { ...it, statut: isDone ? 'termine' : 'en_cours' }
+            : it
+        )
+      );
+
+      return { parts: mergedParts, termine: isDone };
+    },
+    [clearLastConversation, onCreditsChange]
+  );
+
+  // Ouvrir un projet vidéo multi-parties depuis l'historique ou localStorage
+  const openVideoProject = useCallback(
+    async (item: { id: string; title: string; modele?: string | null }) => {
+      if (pollTimerRef.current) {
+        window.clearTimeout(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
+      setCreationType('video');
+      setComposerError(null);
+      setComposerErrorInsufficient(false);
+      setFrameCaptureFailed(false);
+      setManualFrameFile(null);
+      setManualFramePreview(null);
+      setMergeFailed(false);
+      setIsSettingsOpen(false);
+      saveLastConversation('project', item.id);
+
+      setActiveConv({
+        kind: 'project',
+        id: item.id,
+        title: item.title,
+        parts: [],
+        termine: false,
+        meta: item.modele
+          ? {
+              modele: item.modele,
+              resolution: '720p',
+              format: '16:9',
+              son: true
+            }
+          : null,
+        isLoading: true
+      });
+
+      const res = await syncVideoProject(item.id);
+      if (!res) {
+        setActiveConv((prev) =>
+          prev && prev.kind === 'project' && prev.id === item.id
+            ? { ...prev, termine: true, isLoading: false }
+            : prev
+        );
+      } else {
+        scrollToBottom(false);
+      }
+    },
+    [saveLastConversation, syncVideoProject, scrollToBottom]
+  );
+
+  // Ouvrir un média unique (voix, musique ou ancienne vidéo)
+  const openSingleMedia = useCallback(
+    async (item: StudioHistoryItem) => {
+      if (item.kind === 'motion' || item.type === 'motion') {
+        return;
+      }
+      const singleMediaType: 'audio' | 'musique' | 'video' =
+        item.type === 'audio' || item.type === 'musique' ? item.type : 'video';
+
+      if (pollTimerRef.current) {
+        window.clearTimeout(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
+      if (singleMediaType === 'audio' || singleMediaType === 'musique') {
+        setCreationType(singleMediaType);
+      } else {
+        setCreationType('video');
+      }
+      setComposerError(null);
+      setComposerErrorInsufficient(false);
+      setFrameCaptureFailed(false);
+      setIsSettingsOpen(false);
+      saveLastConversation('media', item.id);
+
+      const displayPrompt = getSingleMediaDisplayPrompt({
+        type: singleMediaType,
+        prompt: item.prompt,
+        options: item.options
+      });
+
+      setActiveConv({
+        kind: 'media',
+        id: item.id,
+        type: singleMediaType,
+        displayPrompt: displayPrompt || item.title,
+        statut: item.statut || 'en_cours',
+        cout: item.cout,
+        options: item.options,
+        isLoading: true
+      });
+
+      try {
+        const res = await fetchMediaStatus(item.id);
+        if (typeof res.credits_restants === 'number') {
+          onCreditsChange(res.credits_restants);
+        }
+        setActiveConv((prev) => {
+          if (!prev || prev.kind !== 'media' || prev.id !== item.id) return prev;
+          return {
+            ...prev,
+            statut: res.statut,
+            url: res.url,
+            url_2: res.url_2,
+            error: res.error,
+            isLoading: false
+          };
+        });
+        setHistoryItems((prev) =>
+          prev.map((h) =>
+            h.kind === 'media' && h.id === item.id
+              ? { ...h, statut: res.statut }
+              : h
+          )
+        );
+        scrollToBottom(false);
+      } catch {
+        setActiveConv((prev) =>
+          prev && prev.kind === 'media' && prev.id === item.id
+            ? { ...prev, isLoading: false }
+            : prev
+        );
+      }
+    },
+    [saveLastConversation, onCreditsChange, scrollToBottom]
+  );
+
+  // Chargement initial : options + historique + projets Motion + restauration localStorage
+  const reloadMotionProjects = useCallback(async () => {
+    setLoadingMotionProjects(true);
+    setMotionProjectsError(null);
+    const res = await fetchMotionProjects(0, 20);
+    setLoadingMotionProjects(false);
+    if (res.error) {
+      setMotionProjectsError(res.error);
+    } else {
+      setMotionProjects(res.data);
+      setHasMoreMotionProjects(res.hasMore);
+    }
+  }, []);
+
+  const loadMoreMotionProjects = useCallback(async () => {
+    if (loadingMoreMotionProjects || !hasMoreMotionProjects) return;
+    setLoadingMoreMotionProjects(true);
+    const res = await fetchMotionProjects(motionProjects.length, 20);
+    setLoadingMoreMotionProjects(false);
+    if (!res.error) {
+      setMotionProjects((prev) => {
+        const seen = new Set(prev.map((p) => p.id));
+        const next = res.data.filter((p) => !seen.has(p.id));
+        return [...prev, ...next];
+      });
+      setHasMoreMotionProjects(res.hasMore);
+    }
+  }, [loadingMoreMotionProjects, hasMoreMotionProjects, motionProjects.length]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    let cancelled = false;
+    setCreationType(reeditMotionProject ? 'motion' : initialTab);
+    setComposerError(null);
+    setComposerErrorInsufficient(false);
+
+    async function initStudio() {
+      setLoadingOptions(true);
+      setLoadingHistory(true);
+      setLoadingMotionProjects(true);
+      setOptionsError(null);
+      setMotionProjectsError(null);
+
+      const [optRes, projectsRows, mediasRows, motionRes] = await Promise.all([
+        fetchMediaOptions(false),
+        fetchStudioVideoProjects(user?.id),
+        fetchStudioSingleMedias(user?.id),
+        fetchMotionProjects(0, 20)
+      ]);
+
+      if (cancelled) return;
+
+      // Projets Motion
+      if (motionRes.error) {
+        setMotionProjectsError(motionRes.error);
+      } else {
+        setMotionProjects(motionRes.data);
+        setHasMoreMotionProjects(motionRes.hasMore);
+      }
+      setLoadingMotionProjects(false);
+
+      // Options & défauts
+      if (optRes.error || !optRes.data) {
+        setOptions(null);
+        setOptionsError('Tarifs indisponibles, réessaie.');
+      } else {
+        setOptions(optRes.data);
+        const videoModels = optRes.data.video || [];
+        if (videoModels.length > 0) {
+          const def = videoModels.find((m) => m.id === 'rapide') || videoModels[0];
+          setVideoSettings((prev) => {
+            const exists = videoModels.some((m) => m.id === prev.modele);
+            if (exists) return prev;
+            return {
+              ...prev,
+              modele: def.id,
+              resolution: def.resolution_defaut || def.resolutions[0] || '720p',
+              duree: def.durees[0] ?? 5,
+              format: def.formats[0] || '16:9'
+            };
+          });
+        }
+        const voices = optRes.data.audio?.voix || [];
+        if (voices.length > 0) {
+          setAudioSettings((prev) => ({
+            ...prev,
+            voix: prev.voix || voices[0],
+            voix2: prev.voix2 || voices[1] || voices[0]
+          }));
+        }
+      }
+      setLoadingOptions(false);
+
+      // Historique fusionné (hors Motion, combiné ensuite dynamiquement avec motionProjects)
+      const merged: StudioHistoryItem[] = [
+        ...projectsRows.map((p) => ({
+          kind: 'project' as const,
+          id: p.id,
+          type: 'video' as const,
+          title: (p.titre || 'Vidéo').trim(),
+          created_at: p.created_at,
+          modele: p.modele
+        })),
+        ...mediasRows.map((m) => ({
+          kind: 'media' as const,
+          id: m.id,
+          type: m.type,
+          title: getSingleMediaHistoryTitle(m),
+          created_at: m.created_at,
+          statut: m.statut,
+          prompt: m.prompt,
+          options: m.options,
+          cout: m.cout
+        }))
+      ].sort(
+        (a, b) =>
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
+
+      setHistoryItems(merged);
+      setLoadingHistory(false);
+
+      // Si une réédition Motion a été demandée à l'ouverture, rester sur Motion
+      if (reeditMotionProject) {
+        return;
+      }
+
+      // Restaurer la dernière conversation consultée depuis localStorage
+      try {
+        const raw = localStorage.getItem(getLastConvStorageKey(user.id));
+        if (raw) {
+          const parsed = JSON.parse(raw) as { kind?: 'project' | 'media'; id?: string };
+          if (parsed?.kind && parsed?.id) {
+            const found = merged.find(
+              (it) => it.kind === parsed.kind && it.id === parsed.id
+            );
+            if (found) {
+              if (found.kind === 'project') {
+                openVideoProject(found);
+              } else {
+                openSingleMedia(found);
+              }
+              return;
+            }
+          }
+          clearLastConversation();
+        }
+      } catch {
+        // ignore localStorage errors
+      }
+
+      setActiveConv(null);
+    }
+
+    initStudio();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, user?.id]);
+
+  // Bascule explicite de type demandée depuis l'extérieur (ex. menu + de Documents)
+  useEffect(() => {
+    if (!isOpen || !tabSwitchRequest) return;
+    setCreationType(tabSwitchRequest.tab);
+    setIsSettingsOpen(false);
+    setComposerError(null);
+    setComposerErrorInsufficient(false);
+    onConsumeTabSwitchRequest?.();
+  }, [isOpen, tabSwitchRequest?.token]);
+
+  // Transmettre toute demande externe de réédition Motion (depuis Historique)
+  useEffect(() => {
+    if (!isOpen || !reeditMotionProject) return;
+    setCreationType('motion');
+    setIsSettingsOpen(false);
+    setComposerError(null);
+    setMotionReeditRequest(reeditMotionProject);
+    onConsumeReeditMotionProject?.();
+  }, [isOpen, reeditMotionProject?.token]);
+
+  // Handlers CRUD pour « Mes projets Motion »
+  const handleMotionProjectSaved = useCallback(
+    (saved: MotionProjectRecord, _isNew: boolean) => {
+      setMotionProjects((prev) =>
+        [saved, ...prev.filter((p) => p.id !== saved.id)].slice(0, 100)
+      );
+    },
+    []
+  );
+
+  const handleDuplicateMotionProject = useCallback(
+    async (proj: MotionProjectRecord) => {
+      const suffix = ' (copie)';
+      const maxBase = 80 - suffix.length;
+      const base = (proj.nom || 'Projet').trim().slice(0, maxBase).trim();
+      const copyName = `${base}${suffix}`;
+      const res = await insertMotionProject({
+        modele: proj.modele,
+        nom: copyName,
+        format: proj.format,
+        duree: proj.duree,
+        config: proj.config
+      });
+      if (res.project) {
+        setMotionProjects((prev) => [res.project!, ...prev].slice(0, 100));
+      } else {
+        setMotionProjectsError(res.error || 'Duplication impossible.');
+      }
+    },
+    []
+  );
+
+  const handleRenameMotionProject = useCallback(
+    async (id: string, newName: string) => {
+      const res = await renameMotionProject(id, newName);
+      if (res.error || !res.nom) {
+        return { ok: false, error: res.error || 'Renommage impossible.' };
+      }
+      setMotionProjects((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, nom: res.nom! } : p))
+      );
+      return { ok: true };
+    },
+    []
+  );
+
+  const handleDeleteMotionProject = useCallback(async (id: string) => {
+    const res = await deleteMotionProject(id);
+    if (!res.ok) {
+      return { ok: false, error: res.error || 'Suppression impossible.' };
+    }
+    setMotionProjects((prev) => prev.filter((p) => p.id !== id));
+    return { ok: true };
+  }, []);
+
+  const triggerReeditMotionProject = useCallback((proj: MotionProjectRecord) => {
+    setCreationType('motion');
+    setIsSettingsOpen(false);
+    setComposerError(null);
+    setMotionReeditRequest({
+      token: Date.now() + Math.random(),
+      project: proj
+    });
+  }, []);
+
+  // Boucle de polling 5s tant que la conversation active est en cours
+  const isActiveGenerating = Boolean(
+    activeConv &&
+      (activeConv.kind === 'project'
+        ? !activeConv.termine || activeConv.parts.some((p) => p.statut === 'en_cours')
+        : activeConv.statut === 'en_cours')
+  );
+
+  useEffect(() => {
+    if (pollTimerRef.current) {
+      window.clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+
+    if (!isOpen || !activeConv || !isActiveGenerating) {
+      return;
+    }
+
+    let cancelled = false;
+    const targetKind = activeConv.kind;
+    const targetId = activeConv.id;
+
+    const schedule = () => {
+      pollTimerRef.current = window.setTimeout(async () => {
+        if (cancelled) return;
+        if (targetKind === 'project') {
+          const res = await syncVideoProject(targetId);
+          if (!cancelled && res && !res.termine) {
+            schedule();
+          }
+        } else {
+          try {
+            const res = await fetchMediaStatus(targetId);
+            if (cancelled) return;
+            if (typeof res.credits_restants === 'number') {
+              onCreditsChange(res.credits_restants);
+            }
+            setActiveConv((prev) => {
+              if (!prev || prev.kind !== 'media' || prev.id !== targetId) return prev;
+              return {
+                ...prev,
+                statut: res.statut,
+                url: res.url,
+                url_2: res.url_2,
+                error: res.error
+              };
+            });
+            setHistoryItems((prev) =>
+              prev.map((h) =>
+                h.kind === 'media' && h.id === targetId
+                  ? { ...h, statut: res.statut }
+                  : h
+              )
+            );
+            if (res.statut === 'en_cours') {
+              schedule();
+            }
+          } catch {
+            if (!cancelled) schedule();
+          }
+        }
+      }, 5000);
+    };
+
+    schedule();
+
+    return () => {
+      cancelled = true;
+      if (pollTimerRef.current) {
+        window.clearTimeout(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
+    };
+  }, [isOpen, activeConv?.kind, activeConv?.id, isActiveGenerating, syncVideoProject, onCreditsChange]);
+
+  // Ajustement auto de la hauteur du textarea
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      const nextH = Math.min(Math.max(textareaRef.current.scrollHeight, 44), 140);
+      textareaRef.current.style.height = `${nextH}px`;
+    }
+  }, [composerText]);
+
+  // Nouvelle création
+  const handleNewCreation = (forcedType?: 'video' | 'audio' | 'musique' | 'motion') => {
+    if (pollTimerRef.current) {
+      window.clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+    clearLastConversation();
+    setActiveConv(null);
+    if (forcedType) {
+      setCreationType(forcedType);
+    } else if (creationType === 'motion') {
+      setCreationType('video');
+    }
+    setComposerText('');
+    setComposerError(null);
+    setComposerErrorInsufficient(false);
+    setFrameCaptureFailed(false);
+    setManualFrameFile(null);
+    setManualFramePreview(null);
+    setMergeFailed(false);
+    setExtendStatusText(null);
+  };
+
+  // Sélection modèle vidéo (nouvelle vidéo)
+  const handleSelectVideoModel = (modelId: string) => {
+    const model = options?.video?.find((m) => m.id === modelId);
+    if (!model) {
+      setVideoSettings((prev) => ({ ...prev, modele: modelId }));
+      return;
+    }
+    setVideoSettings((prev) => ({
+      ...prev,
+      modele: model.id,
+      resolution: model.resolutions.includes(prev.resolution)
+        ? prev.resolution
+        : model.resolution_defaut || model.resolutions[0] || '720p',
+      duree: model.durees.some((d) => String(d) === String(prev.duree))
+        ? prev.duree
+        : model.durees[0] ?? 5,
+      format: model.formats.includes(prev.format)
+        ? prev.format
+        : model.formats[0] || '16:9'
+    }));
+  };
+
+  // Image de départ pour nouvelle vidéo
+  const handleSelectImageDepart = (file: File) => {
+    if (file.size > 15 * 1024 * 1024) {
+      setComposerError("L'image de départ dépasse 15 Mo.");
+      return;
+    }
+    if (videoSettings.imageDepartPreview?.startsWith('blob:')) {
+      URL.revokeObjectURL(videoSettings.imageDepartPreview);
+    }
+    setVideoSettings((prev) => ({
+      ...prev,
+      imageDepartFile: file,
+      imageDepartPreview: URL.createObjectURL(file)
+    }));
+  };
+
+  const handleRemoveImageDepart = () => {
+    if (videoSettings.imageDepartPreview?.startsWith('blob:')) {
+      URL.revokeObjectURL(videoSettings.imageDepartPreview);
+    }
+    setVideoSettings((prev) => ({
+      ...prev,
+      imageDepartFile: null,
+      imageDepartPreview: null
+    }));
+  };
+
+  // Image manuelle si la capture automatique de dernière image échoue
+  const handleSelectManualFrame = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 15 * 1024 * 1024) {
+      setComposerError("L'image choisie dépasse 15 Mo.");
+      return;
+    }
+    if (manualFramePreview?.startsWith('blob:')) {
+      URL.revokeObjectURL(manualFramePreview);
+    }
+    setManualFrameFile(file);
+    setManualFramePreview(URL.createObjectURL(file));
+    setFrameCaptureFailed(false);
+    setComposerError(null);
+  };
+
+  // Insertion d'une balise d'émotion (Voix)
+  const handleInsertEmotionTag = (tag: string) => {
+    if (audioSettings.mode === 'narration') {
+      const el = textareaRef.current;
+      if (!el) {
+        setComposerText((prev) => (prev ? `${prev} ${tag} ` : `${tag} `));
+        return;
+      }
+      const start = el.selectionStart ?? composerText.length;
+      const end = el.selectionEnd ?? composerText.length;
+      const before = composerText.slice(0, start);
+      const after = composerText.slice(end);
+      const padBefore = before.length > 0 && !before.endsWith(' ') ? ' ' : '';
+      const padAfter = after.length > 0 && !after.startsWith(' ') ? ' ' : ' ';
+      const inserted = `${padBefore}${tag}${padAfter}`;
+      setComposerText(before + inserted + after);
+      requestAnimationFrame(() => {
+        el.focus();
+        const pos = start + inserted.length;
+        el.setSelectionRange(pos, pos);
+      });
+    } else {
+      const targetId = focusedReplicaId || dialogueRepliques[0]?.id;
+      if (!targetId) return;
+      setDialogueRepliques((prev) =>
+        prev.map((r) =>
+          r.id === targetId
+            ? { ...r, texte: r.texte ? `${r.texte} ${tag} ` : `${tag} ` }
+            : r
+        )
+      );
+    }
+  };
+
+  // ===========================================================================
+  // CALCUL COÛT ACTUEL & VALIDATION
+  // ===========================================================================
+  const isVideoProjectOpen = activeConv?.kind === 'project';
+  const partiesMax = options?.editeur?.parties_max ?? 8;
+  const videoPartsCount = isVideoProjectOpen ? activeConv.parts.length : 0;
+  const isVideoMaxReached = isVideoProjectOpen && videoPartsCount >= partiesMax;
+
+  const currentVideoModel =
+    isVideoProjectOpen && activeConv.meta
+      ? options?.video?.find((m) => m.id === activeConv.meta?.modele) || options?.video?.[0]
+      : options?.video?.find((m) => m.id === videoSettings.modele) || options?.video?.[0];
+
+  const currentCost: number | null = (() => {
+    if (creationType === 'motion') return null;
+    if (!options) return null;
+    if (creationType === 'video') {
+      const res = isVideoProjectOpen && activeConv.meta ? activeConv.meta.resolution : videoSettings.resolution;
+      const son = isVideoProjectOpen && activeConv.meta ? activeConv.meta.son : videoSettings.son;
+      return calculateVideoDurationCost(currentVideoModel, res, videoSettings.duree, son);
+    }
+    if (creationType === 'audio') {
+      const len =
+        audioSettings.mode === 'narration'
+          ? composerText.length
+          : dialogueRepliques.reduce((sum, r) => sum + r.texte.length, 0);
+      if (len === 0) return 0;
+      return Math.ceil(len / 1000) * (options.audio?.credits_par_1000_caracteres ?? 0);
+    }
+    return options.musique?.cout ?? 0;
+  })();
+
+  const currentBalance = credits ?? 0;
+  const isBalanceInsufficient =
+    currentCost !== null && currentCost > 0 && currentBalance < currentCost;
+
+  const maxCharsForInput: number | undefined = (() => {
+    if (creationType === 'motion') return undefined;
+    if (!options) return undefined;
+    if (creationType === 'video') return options.editeur?.prompt_caracteres_max ?? 2500;
+    if (creationType === 'audio') return options.audio?.caracteres_max;
+    return musiqueSettings.mode === 'simple'
+      ? options.musique?.description_max
+      : options.musique?.paroles_max;
+  })();
+
+  const currentCharCount =
+    creationType === 'audio' && audioSettings.mode === 'dialogue'
+      ? dialogueRepliques.reduce((s, r) => s + r.texte.length, 0)
+      : composerText.length;
+
+  const canSend = (() => {
+    if (creationType === 'motion') return false;
+    if (!options || loadingOptions || optionsError) return false;
+    if (isSubmitting || isActiveGenerating || isMergingDownload) return false;
+    if (isBalanceInsufficient || currentCost === null) return false;
+
+    if (creationType === 'video') {
+      if (isVideoProjectOpen) {
+        if (isVideoMaxReached) return false;
+        const last = activeConv.parts[activeConv.parts.length - 1];
+        if (!last || last.statut !== 'termine' || !last.url) return false;
+      }
+      const trimmed = composerText.trim();
+      return (
+        trimmed.length >= 5 &&
+        (!maxCharsForInput || composerText.length <= maxCharsForInput)
+      );
+    }
+
+    if (creationType === 'audio') {
+      if (audioSettings.mode === 'narration') {
+        return (
+          composerText.trim().length > 0 &&
+          Boolean(audioSettings.voix) &&
+          (!maxCharsForInput || composerText.length <= maxCharsForInput)
+        );
+      }
+      return (
+        dialogueRepliques.length > 0 &&
+        dialogueRepliques.every((r) => r.texte.trim().length > 0) &&
+        Boolean(audioSettings.voix) &&
+        Boolean(audioSettings.voix2) &&
+        (!maxCharsForInput || currentCharCount <= maxCharsForInput)
+      );
+    }
+
+    // Musique
+    if (musiqueSettings.mode === 'simple') {
+      return (
+        composerText.trim().length >= 5 &&
+        (!maxCharsForInput || composerText.length <= maxCharsForInput)
+      );
+    }
+    return (
+      composerText.trim().length >= 10 &&
+      (!maxCharsForInput || composerText.length <= maxCharsForInput)
+    );
+  })();
+
+  // ===========================================================================
+  // ENVOI PRINCIPAL (VIDÉO PARTIE 1 / VIDÉO SUITE / VOIX / MUSIQUE)
+  // ===========================================================================
+  const handleSend = async () => {
+    if (creationType === 'motion') return;
+    if (isSubmitting || isActiveGenerating || !options) return;
+
+    // Si musique avec paroles sans style, ouvrir les réglages avec message clair
+    if (
+      creationType === 'musique' &&
+      musiqueSettings.mode === 'paroles' &&
+      musiqueSettings.style.trim().length === 0
+    ) {
+      setIsSettingsOpen(true);
+      setComposerError('Indique un style musical dans les réglages ⚙️.');
+      return;
+    }
+
+    if (!canSend) return;
+
+    setComposerError(null);
+    setComposerErrorInsufficient(false);
+    setIsSettingsOpen(false);
+    setIsSubmitting(true);
+
+    try {
+      // -----------------------------------------------------------------------
+      // A) VIDÉO : CRÉATION PARTIE 1 OU SUITE (PROLONGER)
+      // -----------------------------------------------------------------------
+      if (creationType === 'video') {
+        const trimmed = composerText.trim();
+
+        if (!isVideoProjectOpen) {
+          // 1. Nouvelle vidéo (editeur_creer)
+          let imageDepartPath: string | undefined;
+          if (videoSettings.imageDepartFile) {
+            const uploaded = await uploadMediaSourceToStorage(
+              user.id,
+              videoSettings.imageDepartFile
+            );
+            if (!uploaded) {
+              setComposerError("Impossible d'envoyer l'image de départ. Réessaie.");
+              setIsSubmitting(false);
+              return;
+            }
+            imageDepartPath = uploaded;
+          }
+
+          const res = await invokeVideoEditorAction({
+            action: 'editeur_creer',
+            prompt: trimmed,
+            modele: videoSettings.modele,
+            duree: Number(videoSettings.duree),
+            resolution: videoSettings.resolution,
+            format: videoSettings.format,
+            son: Boolean(videoSettings.son),
+            ...(imageDepartPath ? { image_depart: imageDepartPath } : {})
+          });
+
+          if (typeof res.credits_restants === 'number') {
+            onCreditsChange(res.credits_restants);
+          }
+
+          if (res.error) {
+            setComposerError(res.error);
+            setComposerErrorInsufficient(Boolean(res.isInsufficientCredits));
+            setIsSubmitting(false);
+            return;
+          }
+
+          const newProjetId = res.data?.projet_id || res.data?.id;
+          if (!newProjetId) {
+            setComposerError('Réponse incomplète du serveur.');
+            setIsSubmitting(false);
+            return;
+          }
+
+          const nowIso = new Date().toISOString();
+          const meta = {
+            modele: videoSettings.modele,
+            resolution: videoSettings.resolution,
+            format: videoSettings.format,
+            son: Boolean(videoSettings.son)
+          };
+
+          const newItem: StudioHistoryItem = {
+            kind: 'project',
+            id: newProjetId,
+            type: 'video',
+            title: trimmed,
+            created_at: nowIso,
+            statut: 'en_cours',
+            modele: meta.modele
+          };
+
+          setHistoryItems((prev) => [newItem, ...prev.filter((i) => !(i.kind === 'project' && i.id === newProjetId))]);
+          saveLastConversation('project', newProjetId);
+          setComposerText('');
+          handleRemoveImageDepart();
+
+          setActiveConv({
+            kind: 'project',
+            id: newProjetId,
+            title: trimmed,
+            parts: [
+              {
+                media_id: res.data?.media_id || `part_1_${Date.now()}`,
+                num: res.data?.partie || 1,
+                statut: 'en_cours',
+                prompt: trimmed,
+                duree: Number(videoSettings.duree),
+                cout: res.data?.cout ?? currentCost ?? undefined
+              }
+            ],
+            termine: false,
+            meta,
+            isLoading: false
+          });
+          scrollToBottom();
+          await syncVideoProject(newProjetId);
+        } else {
+          // 2. Suite d'une vidéo existante (editeur_prolonger)
+          const lastPart = activeConv.parts[activeConv.parts.length - 1];
+          if (!lastPart?.url) {
+            setComposerError('Vidéo de la dernière partie indisponible.');
+            setIsSubmitting(false);
+            return;
+          }
+
+          let framePath: string | null = null;
+          if (manualFrameFile) {
+            setExtendStatusText("Envoi de l'image de départ…");
+            framePath = await uploadEditorFrameToStorage(user.id, manualFrameFile);
+            if (!framePath) {
+              setComposerError("Impossible d'envoyer l'image choisie. Réessaie.");
+              setExtendStatusText(null);
+              setIsSubmitting(false);
+              return;
+            }
+          } else {
+            setExtendStatusText('Capture de la dernière image…');
+            try {
+              const jpegBlob = await captureLastFrameJpeg(lastPart.url);
+              setExtendStatusText('Préparation de la suite…');
+              framePath = await uploadEditorFrameToStorage(user.id, jpegBlob);
+              if (!framePath) {
+                setFrameCaptureFailed(true);
+                setExtendStatusText(null);
+                setIsSubmitting(false);
+                return;
+              }
+            } catch {
+              setFrameCaptureFailed(true);
+              setExtendStatusText(null);
+              setIsSubmitting(false);
+              return;
+            }
+          }
+
+          setExtendStatusText('Lancement de la suite…');
+          const res = await invokeVideoEditorAction({
+            action: 'editeur_prolonger',
+            projet_id: activeConv.id,
+            prompt: trimmed,
+            image_depart: framePath,
+            duree: Number(videoSettings.duree)
+          });
+
+          if (typeof res.credits_restants === 'number') {
+            onCreditsChange(res.credits_restants);
+          }
+
+          if (res.error) {
+            setComposerError(res.error);
+            setComposerErrorInsufficient(Boolean(res.isInsufficientCredits));
+            setExtendStatusText(null);
+            setIsSubmitting(false);
+            return;
+          }
+
+          const nextNum = res.data?.partie || activeConv.parts.length + 1;
+          const newPart: EditeurPartie = {
+            media_id: res.data?.media_id || `part_${nextNum}_${Date.now()}`,
+            num: nextNum,
+            statut: 'en_cours',
+            prompt: trimmed,
+            duree: Number(videoSettings.duree),
+            cout: res.data?.cout ?? currentCost ?? undefined
+          };
+
+          setComposerText('');
+          setExtendStatusText(null);
+          setFrameCaptureFailed(false);
+          setManualFrameFile(null);
+          if (manualFramePreview?.startsWith('blob:')) {
+            URL.revokeObjectURL(manualFramePreview);
+          }
+          setManualFramePreview(null);
+          setMergeFailed(false);
+
+          setActiveConv((prev) => {
+            if (!prev || prev.kind !== 'project' || prev.id !== activeConv.id) return prev;
+            return {
+              ...prev,
+              parts: [...prev.parts, newPart],
+              termine: false
+            };
+          });
+          setHistoryItems((prev) =>
+            prev.map((h) =>
+              h.kind === 'project' && h.id === activeConv.id
+                ? { ...h, statut: 'en_cours' }
+                : h
+            )
+          );
+          scrollToBottom();
+          await syncVideoProject(activeConv.id);
+        }
+        return;
+      }
+
+      // -----------------------------------------------------------------------
+      // B) VOIX (AUDIO)
+      // -----------------------------------------------------------------------
+      if (creationType === 'audio') {
+        let payload: MediaGeneratePayload;
+        let displayPrompt = '';
+
+        if (audioSettings.mode === 'narration') {
+          const txt = composerText.trim();
+          displayPrompt = txt;
+          payload = {
+            type: 'audio',
+            mode: 'narration',
+            texte: txt,
+            voix: audioSettings.voix,
+            ...(audioSettings.accent.trim() ? { accent: audioSettings.accent.trim() } : {}),
+            ...(audioSettings.style.trim() ? { style: audioSettings.style.trim() } : {}),
+            ...(audioSettings.rythme.trim() ? { rythme: audioSettings.rythme.trim() } : {}),
+            ...(audioSettings.scene.trim() ? { scene: audioSettings.scene.trim() } : {})
+          };
+        } else {
+          const cleanReps: AudioRepliqueInput[] = dialogueRepliques
+            .filter((r) => r.texte.trim().length > 0)
+            .map((r) => ({ locuteur: r.locuteur, texte: r.texte.trim() }));
+          displayPrompt = cleanReps
+            .map((r) => `Voix ${r.locuteur} : ${r.texte}`)
+            .join('\n');
+          payload = {
+            type: 'audio',
+            mode: 'dialogue',
+            repliques: cleanReps,
+            voix: audioSettings.voix,
+            voix_2: audioSettings.voix2,
+            ...(audioSettings.accent.trim() ? { accent: audioSettings.accent.trim() } : {}),
+            ...(audioSettings.style.trim() ? { style: audioSettings.style.trim() } : {}),
+            ...(audioSettings.rythme.trim() ? { rythme: audioSettings.rythme.trim() } : {}),
+            ...(audioSettings.accent2.trim() ? { accent_2: audioSettings.accent2.trim() } : {}),
+            ...(audioSettings.style2.trim() ? { style_2: audioSettings.style2.trim() } : {}),
+            ...(audioSettings.rythme2.trim() ? { rythme_2: audioSettings.rythme2.trim() } : {}),
+            ...(audioSettings.scene.trim() ? { scene: audioSettings.scene.trim() } : {})
+          };
+        }
+
+        const res = await invokeGenerateMedia(payload);
+        if (typeof res.credits_restants === 'number') {
+          onCreditsChange(res.credits_restants);
+        }
+        if (res.error) {
+          setComposerError(res.error);
+          setComposerErrorInsufficient(Boolean(res.isInsufficientCredits));
+          setIsSubmitting(false);
+          return;
+        }
+
+        const mediaId = res.media_id || `audio_${Date.now()}`;
+        const nowIso = new Date().toISOString();
+        const titlePreview = displayPrompt.replace(/\s+/g, ' ').trim();
+
+        const newItem: StudioHistoryItem = {
+          kind: 'media',
+          id: mediaId,
+          type: 'audio',
+          title: titlePreview || 'Voix générée',
+          created_at: nowIso,
+          statut: 'en_cours',
+          prompt: displayPrompt,
+          options: payload,
+          cout: res.cout ?? currentCost
+        };
+
+        setHistoryItems((prev) => [newItem, ...prev]);
+        saveLastConversation('media', mediaId);
+        setComposerText('');
+        if (audioSettings.mode === 'dialogue') {
+          setDialogueRepliques([
+            { id: 'rep_1_' + Date.now(), locuteur: 1, texte: '' },
+            { id: 'rep_2_' + Date.now(), locuteur: 2, texte: '' }
+          ]);
+        }
+
+        setActiveConv({
+          kind: 'media',
+          id: mediaId,
+          type: 'audio',
+          displayPrompt,
+          statut: 'en_cours',
+          cout: res.cout ?? currentCost,
+          options: payload,
+          isLoading: false
+        });
+        scrollToBottom();
+        return;
+      }
+
+      // -----------------------------------------------------------------------
+      // C) MUSIQUE
+      // -----------------------------------------------------------------------
+      const txt = composerText.trim();
+      const payload: MediaGeneratePayload =
+        musiqueSettings.mode === 'simple'
+          ? {
+              type: 'musique',
+              mode: 'simple',
+              description: txt,
+              instrumental: Boolean(musiqueSettings.instrumental)
+            }
+          : {
+              type: 'musique',
+              mode: 'paroles',
+              ...(musiqueSettings.titre.trim() ? { titre: musiqueSettings.titre.trim() } : {}),
+              style: musiqueSettings.style.trim(),
+              paroles: txt
+            };
+
+      const res = await invokeGenerateMedia(payload);
+      if (typeof res.credits_restants === 'number') {
+        onCreditsChange(res.credits_restants);
+      }
+      if (res.error) {
+        setComposerError(res.error);
+        setComposerErrorInsufficient(Boolean(res.isInsufficientCredits));
+        setIsSubmitting(false);
+        return;
+      }
+
+      const mediaId = res.media_id || `musique_${Date.now()}`;
+      const nowIso = new Date().toISOString();
+      const titlePreview =
+        musiqueSettings.mode === 'paroles' && musiqueSettings.titre.trim()
+          ? musiqueSettings.titre.trim()
+          : txt.replace(/\s+/g, ' ').trim();
+
+      const newItem: StudioHistoryItem = {
+        kind: 'media',
+        id: mediaId,
+        type: 'musique',
+        title: titlePreview || 'Musique générée',
+        created_at: nowIso,
+        statut: 'en_cours',
+        prompt: txt,
+        options: payload,
+        cout: res.cout ?? currentCost
+      };
+
+      setHistoryItems((prev) => [newItem, ...prev]);
+      saveLastConversation('media', mediaId);
+      setComposerText('');
+
+      setActiveConv({
+        kind: 'media',
+        id: mediaId,
+        type: 'musique',
+        displayPrompt: txt,
+        statut: 'en_cours',
+        cout: res.cout ?? currentCost,
+        options: payload,
+        isLoading: false
+      });
+      scrollToBottom();
+    } catch {
+      setComposerError('Une erreur imprévue est survenue. Réessaie.');
+    } finally {
+      setExtendStatusText(null);
+      setIsSubmitting(false);
+    }
+  };
+
+  // ===========================================================================
+  // ACTIONS SUR CONVERSATION VIDÉO : RÉGÉNÉRER / RETIRER / TÉLÉCHARGER
+  // ===========================================================================
+  const lastVideoPart =
+    activeConv?.kind === 'project' && activeConv.parts.length > 0
+      ? activeConv.parts[activeConv.parts.length - 1]
+      : null;
+
+  const lastPartRegenCost =
+    activeConv?.kind === 'project' && lastVideoPart
+      ? calculateVideoDurationCost(
+          currentVideoModel,
+          activeConv.meta?.resolution || videoSettings.resolution,
+          lastVideoPart.duree ?? currentVideoModel?.durees[0] ?? 5,
+          activeConv.meta?.son ?? videoSettings.son
+        ) ??
+        lastVideoPart.cout ??
+        null
+      : null;
+
+  const handleOpenRegenPartModal = () => {
+    if (!lastVideoPart || isActiveGenerating || isSubmitting) return;
+    setComposerError(null);
+    setRegenPartPrompt(lastVideoPart.prompt || '');
+    setRegenPartModalOpen(true);
+  };
+
+  const handleConfirmRegeneratePart = async () => {
+    if (activeConv?.kind !== 'project' || !lastVideoPart || isSubmitting) return;
+    const orig = (lastVideoPart.prompt || '').trim();
+    const next = regenPartPrompt.trim();
+    if (next.length > 0 && next.length < 5) return;
+
+    setComposerError(null);
+    setComposerErrorInsufficient(false);
+    setIsSubmitting(true);
+
+    try {
+      const payload: Record<string, any> = {
+        action: 'editeur_regenerer',
+        projet_id: activeConv.id
+      };
+      if (next && next !== orig) {
+        payload.prompt = next;
+      }
+
+      const res = await invokeVideoEditorAction(payload);
+      if (typeof res.credits_restants === 'number') {
+        onCreditsChange(res.credits_restants);
+      }
+      if (res.error) {
+        setRegenPartModalOpen(false);
+        setComposerError(res.error);
+        setComposerErrorInsufficient(Boolean(res.isInsufficientCredits));
+        setIsSubmitting(false);
+        return;
+      }
+
+      setRegenPartModalOpen(false);
+      setMergeFailed(false);
+      setActiveConv((prev) => {
+        if (!prev || prev.kind !== 'project' || prev.id !== activeConv.id) return prev;
+        return {
+          ...prev,
+          termine: false,
+          parts: prev.parts.map((p, idx) =>
+            idx === prev.parts.length - 1
+              ? {
+                  ...p,
+                  statut: 'en_cours',
+                  error: undefined,
+                  url: undefined,
+                  prompt: next || p.prompt
+                }
+              : p
+          )
+        };
+      });
+      await syncVideoProject(activeConv.id);
+    } catch {
+      setRegenPartModalOpen(false);
+      setComposerError('Impossible de lancer la régénération. Réessaie.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleConfirmRemoveLastPart = async () => {
+    if (
+      activeConv?.kind !== 'project' ||
+      activeConv.parts.length < 2 ||
+      isSubmitting
+    ) {
+      return;
+    }
+
+    setComposerError(null);
+    setIsSubmitting(true);
+    try {
+      const res = await invokeVideoEditorAction({
+        action: 'editeur_annuler_derniere',
+        projet_id: activeConv.id
+      });
+      if (typeof res.credits_restants === 'number') {
+        onCreditsChange(res.credits_restants);
+      }
+      if (res.error) {
+        setRemovePartModalOpen(false);
+        setComposerError(res.error);
+        setIsSubmitting(false);
+        return;
+      }
+      setRemovePartModalOpen(false);
+      setMergeFailed(false);
+      setActiveConv((prev) => {
+        if (!prev || prev.kind !== 'project' || prev.id !== activeConv.id) return prev;
+        return {
+          ...prev,
+          parts: prev.parts.slice(0, -1),
+          termine: true
+        };
+      });
+      await syncVideoProject(activeConv.id);
+    } catch {
+      setRemovePartModalOpen(false);
+      setComposerError('Impossible de retirer la dernière partie.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDownloadCompleteVideo = async () => {
+    if (activeConv?.kind !== 'project' || isMergingDownload) return;
+    const completed = activeConv.parts.filter(
+      (p): p is EditeurPartie & { url: string } =>
+        p.statut === 'termine' && Boolean(p.url)
+    );
+    if (completed.length === 0) return;
+
+    if (completed.length === 1) {
+      await downloadMediaFile(completed[0].url, `visorax-partie-${completed[0].num}.mp4`);
+      return;
+    }
+
+    setMergeFailed(false);
+    setIsMergingDownload(true);
+    setMergeProgressLabel('Préparation de la vidéo…');
+    try {
+      await mergeVideoPartsWithFfmpeg(completed, setMergeProgressLabel);
+    } catch (err) {
+      console.warn('Fusion ffmpeg échouée:', err);
+      setMergeFailed(true);
+    } finally {
+      setIsMergingDownload(false);
+      setMergeProgressLabel('');
+    }
+  };
+
+  // ===========================================================================
+  // RÉGÉNÉRER VOIX OU MUSIQUE (CRÉE UNE NOUVELLE CRÉATION)
+  // ===========================================================================
+  const getRegenMediaCost = (): number | null => {
+    if (activeConv?.kind !== 'media' || !options) return null;
+    if (activeConv.type === 'musique') {
+      return options.musique?.cout ?? activeConv.cout ?? null;
+    }
+    if (activeConv.type === 'audio') {
+      const opts = activeConv.options || {};
+      const len =
+        opts.mode === 'dialogue' && Array.isArray(opts.repliques)
+          ? opts.repliques.reduce((s: number, r: any) => s + (r.texte?.length || 0), 0)
+          : (opts.texte || activeConv.displayPrompt || '').length;
+      if (len > 0 && options.audio?.credits_par_1000_caracteres) {
+        return Math.ceil(len / 1000) * options.audio.credits_par_1000_caracteres;
+      }
+      return activeConv.cout ?? null;
+    }
+    return null;
+  };
+
+  const handleConfirmRegenMedia = async () => {
+    if (activeConv?.kind !== 'media' || isSubmitting || !options) return;
+    if (activeConv.type === 'video') return;
+
+    const opts = activeConv.options || {};
+    let payload: MediaGeneratePayload;
+
+    if (activeConv.type === 'audio') {
+      if (opts.mode === 'dialogue' && Array.isArray(opts.repliques) && opts.repliques.length > 0) {
+        payload = {
+          type: 'audio',
+          mode: 'dialogue',
+          repliques: opts.repliques,
+          voix: opts.voix || options.audio.voix[0] || '',
+          voix_2: opts.voix_2 || options.audio.voix[1] || options.audio.voix[0] || '',
+          ...(opts.accent ? { accent: opts.accent } : {}),
+          ...(opts.style ? { style: opts.style } : {}),
+          ...(opts.rythme ? { rythme: opts.rythme } : {}),
+          ...(opts.accent_2 ? { accent_2: opts.accent_2 } : {}),
+          ...(opts.style_2 ? { style_2: opts.style_2 } : {}),
+          ...(opts.rythme_2 ? { rythme_2: opts.rythme_2 } : {}),
+          ...(opts.scene ? { scene: opts.scene } : {})
+        };
+      } else {
+        payload = {
+          type: 'audio',
+          mode: 'narration',
+          texte: opts.texte || activeConv.displayPrompt,
+          voix: opts.voix || options.audio.voix[0] || '',
+          ...(opts.accent ? { accent: opts.accent } : {}),
+          ...(opts.style ? { style: opts.style } : {}),
+          ...(opts.rythme ? { rythme: opts.rythme } : {}),
+          ...(opts.scene ? { scene: opts.scene } : {})
+        };
+      }
+    } else {
+      if (opts.mode === 'paroles') {
+        payload = {
+          type: 'musique',
+          mode: 'paroles',
+          ...(opts.titre ? { titre: opts.titre } : {}),
+          style: opts.style || 'Pop',
+          paroles: opts.paroles || activeConv.displayPrompt
+        };
+      } else {
+        payload = {
+          type: 'musique',
+          mode: 'simple',
+          description: opts.description || activeConv.displayPrompt,
+          instrumental: Boolean(opts.instrumental)
+        };
+      }
+    }
+
+    setIsSubmitting(true);
+    setComposerError(null);
+    setComposerErrorInsufficient(false);
+
+    try {
+      const res = await invokeGenerateMedia(payload);
+      if (typeof res.credits_restants === 'number') {
+        onCreditsChange(res.credits_restants);
+      }
+      setRegenMediaConfirmOpen(false);
+      if (res.error) {
+        setComposerError(res.error);
+        setComposerErrorInsufficient(Boolean(res.isInsufficientCredits));
+        return;
+      }
+
+      const newId = res.media_id || `${activeConv.type}_${Date.now()}`;
+      const newCost = res.cout ?? getRegenMediaCost();
+      const newItem: StudioHistoryItem = {
+        kind: 'media',
+        id: newId,
+        type: activeConv.type,
+        title:
+          (activeConv.type === 'musique' && opts.titre) ||
+          activeConv.displayPrompt.replace(/\s+/g, ' ').trim(),
+        created_at: new Date().toISOString(),
+        statut: 'en_cours',
+        prompt: activeConv.displayPrompt,
+        options: payload,
+        cout: newCost
+      };
+
+      setHistoryItems((prev) => [newItem, ...prev]);
+      saveLastConversation('media', newId);
+      setActiveConv({
+        kind: 'media',
+        id: newId,
+        type: activeConv.type,
+        displayPrompt: activeConv.displayPrompt,
+        statut: 'en_cours',
+        cout: newCost,
+        options: payload,
+        isLoading: false
+      });
+      scrollToBottom();
+    } catch {
+      setRegenMediaConfirmOpen(false);
+      setComposerError('Impossible de régénérer cette création.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // ===========================================================================
+  // SUPPRESSION HISTORIQUE
+  // ===========================================================================
+  const handleConfirmDeleteItem = async () => {
+    if (!deleteTargetItem || isDeletingItem) return;
+    setIsDeletingItem(true);
+
+    const target = deleteTargetItem;
+    const res =
+      target.kind === 'motion'
+        ? await handleDeleteMotionProject(target.id)
+        : target.kind === 'project'
+        ? await deleteStudioVideoProject(target.id, user.id)
+        : await deleteStudioMedia(target.id, user.id);
+
+    setIsDeletingItem(false);
+    if (!res.ok) {
+      setDeleteTargetItem(null);
+      setComposerError(res.error || 'Suppression impossible.');
+      return;
+    }
+
+    if (target.kind !== 'motion') {
+      setHistoryItems((prev) =>
+        prev.filter((i) => !(i.kind === target.kind && i.id === target.id))
+      );
+      if (activeConv?.kind === target.kind && activeConv.id === target.id) {
+        handleNewCreation();
+      }
+    }
+    setDeleteTargetItem(null);
+  };
+
+  // ===========================================================================
+  // RAFRAÎCHISSEMENT LIENS EXPIRÉS (<video>/<audio> onError)
+  // ===========================================================================
+  const handleRefreshExpiredMedia = async (key: string) => {
+    if (refreshedUrlsGuardRef.current.has(key)) return;
+    refreshedUrlsGuardRef.current.add(key);
+
+    if (activeConv?.kind === 'project') {
+      await syncVideoProject(activeConv.id);
+    } else if (activeConv?.kind === 'media') {
+      try {
+        const res = await fetchMediaStatus(activeConv.id);
+        setActiveConv((prev) =>
+          prev && prev.kind === 'media' && prev.id === activeConv.id
+            ? { ...prev, url: res.url, url_2: res.url_2 }
+            : prev
+        );
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  // Gestion touche Entrée sur le textarea (Entrée envoie, Shift+Entrée nouvelle ligne)
+  const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (canSend) handleSend();
+    }
+  };
+
+  if (!isOpen) return null;
+
+  //Libellé contextuel au-dessus de l'entrée
+  const contextLabel = (() => {
+    if (creationType === 'motion') {
+      return 'Motion · Gratuit (navigateur)';
+    }
+    if (creationType === 'video') {
+      if (isVideoProjectOpen) {
+        if (isVideoMaxReached) return `Maximum atteint (${partiesMax} parties)`;
+        return `Suite de la vidéo — partie ${videoPartsCount + 1}`;
+      }
+      return 'Nouvelle vidéo';
+    }
+    if (creationType === 'audio') {
+      return audioSettings.mode === 'dialogue' ? 'Voix · Dialogue' : 'Voix · Narration';
+    }
+    return musiqueSettings.mode === 'paroles'
+      ? 'Musique · Avec paroles'
+      : 'Musique · Simple';
+  })();
+
+  const activeKey = activeConv ? `${activeConv.kind}:${activeConv.id}` : null;
+  const activeGeneratingKey = isActiveGenerating && activeConv
+    ? `${activeConv.kind}:${activeConv.id}`
+    : null;
+
+  const completedVideoParts =
+    activeConv?.kind === 'project'
+      ? activeConv.parts.filter(
+          (p): p is EditeurPartie & { url: string } =>
+            p.statut === 'termine' && Boolean(p.url)
+        )
+      : [];
+
+  const headerSubtitle =
+    activeConv && creationType !== 'motion'
+      ? activeConv.kind === 'project'
+        ? activeConv.title
+        : activeConv.displayPrompt
+      : "Que veux-tu créer aujourd'hui ?";
+
+  const studioTypeTabs = (
+    <div className="studio-types">
+      {(
+        [
+          { id: 'video', label: 'Vidéo', icon: Video },
+          { id: 'audio', label: 'Voix', icon: Mic },
+          { id: 'musique', label: 'Musique', icon: Music },
+          { id: 'motion', label: 'Motion', icon: Clapperboard }
+        ] as const
+      ).map((tab) => {
+        const Icon = tab.icon;
+        const isSelected = creationType === tab.id;
+        const isDisabled =
+          isVideoProjectOpen && tab.id !== 'video' && tab.id !== 'motion';
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            disabled={isDisabled || isSubmitting || isActiveGenerating}
+            onClick={() => {
+              setCreationType(tab.id);
+              setIsSettingsOpen(false);
+              setComposerError(null);
+              setComposerErrorInsufficient(false);
+            }}
+            title={
+              isDisabled
+                ? 'Clique sur Nouvelle création pour créer une voix ou une musique'
+                : undefined
+            }
+            className={`min-h-[40px] px-3.5 rounded-[12px] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+              isSelected
+                ? 'bg-[var(--accent)] border-[var(--accent)] text-white shadow-2xs'
+                : 'bg-[var(--carte)] border-[var(--bord)] text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)]'
+            }`}
+          >
+            <Icon className="w-4 h-4 shrink-0" />
+            <span>{tab.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  return (
+    <div
+      className={
+        embedded
+          ? 'studio-app studio-embedded flex-1 min-h-0 bg-[var(--fond)] text-[var(--texte)] select-none'
+          : 'studio-app fixed inset-0 z-50 bg-[var(--fond)] text-[var(--texte)] select-none'
+      }
+    >
+      {/* ===================================================================== */}
+      {/* EN-TÊTE STUDIO (masqué quand intégré sous le header commun AppHeader) */}
+      {/* ===================================================================== */}
+      {!embedded && (
+      <header className="studio-entete bg-[var(--fond-2)] border-b border-[var(--bord)] z-20">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => setMobileDrawerOpen(true)}
+            className="min-[900px]:hidden min-w-[44px] min-h-[44px] -ml-1 flex items-center justify-center rounded-[12px] text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition cursor-pointer shrink-0"
+            aria-label="Ouvrir l'historique"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className="w-9 h-9 rounded-[12px] bg-[var(--accent-doux)] border border-[rgba(26,92,255,0.3)] text-[#8fb3ff] flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div className="studio-entete-titre">
+              <h1 className="font-title text-sm sm:text-base font-bold text-[var(--texte)] leading-tight">
+                Studio Visorax
+              </h1>
+              <p className="text-[11px] text-[var(--texte-doux)] leading-tight mt-0.5">
+                {headerSubtitle}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenRecharge}
+            className="min-h-[44px] px-3 py-1.5 rounded-full bg-[var(--carte)] hover:bg-[var(--carte-2)] border border-[var(--bord-fort)] text-xs font-bold text-[var(--texte)] flex items-center gap-1.5 transition cursor-pointer"
+            title="Recharger mes crédits"
+          >
+            <Coins className="w-3.5 h-3.5 text-[var(--alerte)] shrink-0" />
+            <span>{credits ?? 0}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isSubmitting || isMergingDownload}
+            onClick={onClose}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[12px] text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition cursor-pointer disabled:opacity-40"
+            aria-label="Fermer le studio"
+            title="Fermer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      </header>
+      )}
+
+      {/* ===================================================================== */}
+      {/* CORPS PRINCIPAL : SIDEBAR GAUCHE + ZONE DE CONVERSATION DROITE        */}
+      {/* ===================================================================== */}
+      <div className="studio-body">
+        <StudioSidebar
+          items={[
+            ...historyItems,
+            ...motionProjects.map((mp) => ({
+              kind: 'motion' as const,
+              id: mp.id,
+              type: 'motion' as const,
+              title: mp.nom,
+              created_at: mp.created_at,
+              modele: mp.modele,
+              motionProject: mp
+            }))
+          ].sort(
+            (a, b) =>
+              new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+          )}
+          isLoading={loadingHistory}
+          activeKey={activeKey}
+          filter={historyFilter}
+          onFilterChange={setHistoryFilter}
+          onSelectItem={(item) => {
+            if (item.kind === 'motion' && item.motionProject) {
+              triggerReeditMotionProject(item.motionProject);
+            } else if (item.kind === 'project') {
+              openVideoProject(item);
+            } else {
+              openSingleMedia(item);
+            }
+          }}
+          onNewCreation={() => handleNewCreation()}
+          onRequestDelete={(item) => setDeleteTargetItem(item)}
+          activeGeneratingKey={activeGeneratingKey}
+          mobileOpen={mobileDrawerOpen}
+          onCloseMobile={() => setMobileDrawerOpen(false)}
+          loadingMotionProjects={loadingMotionProjects}
+          loadingMoreMotionProjects={loadingMoreMotionProjects}
+          hasMoreMotionProjects={hasMoreMotionProjects}
+          motionProjectsError={motionProjectsError}
+          onRetryMotionProjects={reloadMotionProjects}
+          onLoadMoreMotionProjects={loadMoreMotionProjects}
+          onDuplicateMotion={handleDuplicateMotionProject}
+          onRenameMotion={handleRenameMotionProject}
+          onOpenMotionProjectsGrid={() => {
+            setCreationType('motion');
+            setMotionHomeSubTab('projets');
+            setMotionReeditRequest(null);
+            reloadMotionProjects();
+          }}
+        />
+
+        {/* Colonne droite : sélecteur de type (en haut si embedded) + zone défilante + barre de saisie */}
+        <main className="studio-main bg-[var(--fond)]">
+          {embedded && (
+            <div className="shrink-0 bg-[var(--fond-2)] border-b border-[var(--bord)] px-3 py-1.5">
+              <div className="max-w-3xl mx-auto w-full flex flex-col gap-1">
+                {studioTypeTabs}
+                {creationType !== 'motion' && (isVideoProjectOpen || activeConv) && (
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--texte-doux)] min-w-0 px-0.5">
+                    <span className="truncate">{contextLabel}</span>
+                    {isVideoProjectOpen && (
+                      <button
+                        type="button"
+                        onClick={() => handleNewCreation()}
+                        className="text-[#8fb3ff] hover:underline cursor-pointer shrink-0 font-bold"
+                      >
+                        + Nouvelle
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="studio-zone">
+            {creationType === 'motion' ? (
+              <MotionWorkspace
+                userId={user.id}
+                homeSubTab={motionHomeSubTab}
+                onChangeHomeSubTab={setMotionHomeSubTab}
+                motionProjects={motionProjects}
+                loadingMotionProjects={loadingMotionProjects}
+                loadingMoreMotionProjects={loadingMoreMotionProjects}
+                hasMoreMotionProjects={hasMoreMotionProjects}
+                motionProjectsError={motionProjectsError}
+                onReloadMotionProjects={reloadMotionProjects}
+                onLoadMoreMotionProjects={loadMoreMotionProjects}
+                onProjectSaved={handleMotionProjectSaved}
+                onDuplicateMotionProject={handleDuplicateMotionProject}
+                onRenameMotionProject={handleRenameMotionProject}
+                onDeleteMotionProject={handleDeleteMotionProject}
+                projectToReedit={motionReeditRequest}
+                onConsumeProjectToReedit={() => setMotionReeditRequest(null)}
+              />
+            ) : (
+            <div className="px-3 sm:px-6 py-4 sm:py-6">
+              <div className="max-w-3xl mx-auto w-full space-y-5">
+              {/* Chargement d'une conversation existante */}
+              {activeConv?.isLoading && (
+                <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-400 text-xs">
+                  <Loader2 className="w-6 h-6 animate-spin text-blue-400" />
+                  <span>Chargement de la création…</span>
+                </div>
+              )}
+
+              {/* ÉCRAN D'ACCUEIL (AUCUNE CONVERSATION OUVERTE) */}
+              {!activeConv && (
+                <div className="py-6 sm:py-12 flex flex-col items-center justify-center text-center space-y-6">
+                  <div className="space-y-2 max-w-md">
+                    <div className="w-12 h-12 mx-auto rounded-2xl bg-blue-600/20 border border-blue-500/30 text-blue-400 flex items-center justify-center">
+                      <Sparkles className="w-6 h-6" />
+                    </div>
+                    <h2 className="font-title text-2xl sm:text-3xl font-extrabold text-white">
+                      Qu'est-ce qu'on crée ?
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                      Choisis Vidéo, Voix, Musique ou Motion ci-dessous, règle tes options avec ⚙️ et lance ta création.
+                    </p>
+                  </div>
+
+                  {/* 3 idées de prompts cliquables */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full text-left">
+                    {STUDIO_PROMPT_IDEAS.map((idea) => (
+                      <button
+                        key={idea.id}
+                        type="button"
+                        onClick={() => {
+                          setCreationType(idea.type);
+                          if (idea.type === 'audio') {
+                            setAudioSettings((prev) => ({ ...prev, mode: 'narration' }));
+                          } else if (idea.type === 'musique') {
+                            setMusiqueSettings((prev) => ({ ...prev, mode: 'simple' }));
+                          }
+                          setComposerText(idea.prompt);
+                          setComposerError(null);
+                          requestAnimationFrame(() => textareaRef.current?.focus());
+                        }}
+                        className="p-3.5 rounded-2xl bg-[var(--carte)] hover:bg-[var(--carte-2)] border border-[var(--bord)] hover:border-blue-500/50 transition cursor-pointer flex flex-col justify-between gap-2 min-h-[104px]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide ${
+                              idea.type === 'video'
+                                ? 'bg-blue-500/20 text-blue-300'
+                                : idea.type === 'audio'
+                                ? 'bg-teal-500/20 text-teal-300'
+                                : 'bg-purple-500/20 text-purple-300'
+                            }`}
+                          >
+                            {idea.badge}
+                          </span>
+                        </div>
+                        <div>
+                          <p className="text-xs font-bold text-white leading-snug">
+                            {idea.title}
+                          </p>
+                          <p className="text-[11px] text-slate-400 mt-1 line-clamp-2 leading-relaxed">
+                            {idea.prompt}
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* ============================================================= */}
+              {/* CONVERSATION VIDÉO MULTI-PARTIES (1..8)                       */}
+              {/* ============================================================= */}
+              {activeConv?.kind === 'project' && !activeConv.isLoading && (
+                <div className="space-y-6">
+                  {activeConv.parts.map((part, idx) => {
+                    const isLastPart = idx === activeConv.parts.length - 1;
+                    return (
+                      <div key={part.media_id || `part_${part.num}`} className="space-y-3">
+                        {/* Bulle droite : demande utilisateur */}
+                        <div className="flex justify-end">
+                          <div className="max-w-[88%] sm:max-w-[78%] rounded-2xl rounded-tr-sm bg-blue-600 text-white px-4 py-3 shadow-md space-y-1.5 select-text">
+                            <div className="flex items-center gap-2 text-[11px] font-bold text-blue-100">
+                              <span className="px-2 py-0.5 rounded-md bg-blue-700/70">
+                                Partie {part.num}
+                              </span>
+                              {part.duree && (
+                                <span className="opacity-90">{part.duree} s</span>
+                              )}
+                            </div>
+                            <p className="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap break-words">
+                              {part.prompt || `Partie ${part.num}`}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Bulle gauche : résultat */}
+                        <div className="flex justify-start">
+                          <div className="w-full max-w-[94%] sm:max-w-[82%] rounded-2xl rounded-tl-sm bg-[var(--carte)] border border-[var(--bord)] p-3 sm:p-4 shadow-md space-y-3">
+                            {part.statut === 'en_cours' && (
+                              <div className="py-6 px-3 flex flex-col items-center justify-center text-center gap-3">
+                                <div className="w-11 h-11 rounded-full bg-blue-500/15 border border-blue-500/30 flex items-center justify-center">
+                                  <Loader2 className="w-5 h-5 animate-spin text-blue-400" />
+                                </div>
+                                <div className="space-y-1">
+                                  <p className="text-xs sm:text-sm font-bold text-white">
+                                    Génération de la partie {part.num}…
+                                  </p>
+                                  <p className="text-[11px] sm:text-xs text-slate-300 max-w-md leading-relaxed">
+                                    Génération en cours… ça peut prendre quelques minutes, tu peux rester sur cette page.
+                                  </p>
+                                </div>
+                              </div>
+                            )}
+
+                            {part.statut === 'echec' && (
+                              <div className="p-3 rounded-xl bg-red-950/50 border border-red-700/50 text-xs text-red-200 flex items-start gap-2.5">
+                                <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                                <div className="space-y-1">
+                                  <p className="font-bold">
+                                    La génération a échoué, tes crédits ont été rendus.
+                                  </p>
+                                  {part.error && (
+                                    <p className="text-[11px] text-red-300">
+                                      {part.error}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+
+                            {part.statut === 'termine' && part.url && (
+                              <div className="rounded-xl overflow-hidden bg-black border border-[var(--bord)]">
+                                <video
+                                  key={part.url}
+                                  src={part.url}
+                                  controls
+                                  playsInline
+                                  preload="metadata"
+                                  onError={() =>
+                                    handleRefreshExpiredMedia(`part_${part.media_id}`)
+                                  }
+                                  className="w-full max-h-[55dvh] object-contain"
+                                />
+                              </div>
+                            )}
+
+                            {/* Boutons sous une partie antérieure terminée */}
+                            {!isLastPart && part.statut === 'termine' && part.url && (
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    downloadMediaFile(
+                                      part.url!,
+                                      `visorax-partie-${part.num}.mp4`
+                                    )
+                                  }
+                                  className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--carte-2)] hover:bg-[var(--bord-fort)] border border-[var(--bord)] text-xs font-semibold text-slate-200 flex items-center gap-2 transition cursor-pointer"
+                                >
+                                  <Download className="w-3.5 h-3.5 text-blue-400" />
+                                  <span>Télécharger cette partie</span>
+                                </button>
+                              </div>
+                            )}
+
+                            {/* Boutons sous la DERNIÈRE partie */}
+                            {isLastPart && part.statut !== 'en_cours' && (
+                              <div className="space-y-2.5">
+                                <div className="flex flex-wrap gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={isActiveGenerating || isSubmitting || isMergingDownload}
+                                    onClick={handleOpenRegenPartModal}
+                                    className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--carte-2)] hover:bg-[var(--bord-fort)] border border-[var(--bord)] text-xs font-bold text-slate-100 flex items-center gap-2 transition cursor-pointer disabled:opacity-40"
+                                  >
+                                    <RefreshCw className="w-3.5 h-3.5 text-blue-400" />
+                                    <span>Régénérer</span>
+                                  </button>
+
+                                  {completedVideoParts.length > 0 && (
+                                    <button
+                                      type="button"
+                                      disabled={isMergingDownload}
+                                      onClick={handleDownloadCompleteVideo}
+                                      className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-xs font-bold text-white flex items-center gap-2 transition cursor-pointer disabled:opacity-50"
+                                    >
+                                      {isMergingDownload ? (
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                      ) : (
+                                        <Download className="w-3.5 h-3.5" />
+                                      )}
+                                      <span>
+                                        {isMergingDownload
+                                          ? mergeProgressLabel || 'Préparation de la vidéo…'
+                                          : completedVideoParts.length > 1
+                                          ? 'Télécharger la vidéo complète'
+                                          : 'Télécharger'}
+                                      </span>
+                                    </button>
+                                  )}
+
+                                  {activeConv.parts.length >= 2 && (
+                                    <button
+                                      type="button"
+                                      disabled={isActiveGenerating || isSubmitting || isMergingDownload}
+                                      onClick={() => setRemovePartModalOpen(true)}
+                                      className="min-h-[44px] px-3.5 py-2 rounded-xl bg-red-950/40 hover:bg-red-900/50 border border-red-700/40 text-xs font-bold text-red-200 flex items-center gap-2 transition cursor-pointer disabled:opacity-40"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5 text-red-400" />
+                                      <span>Retirer cette partie</span>
+                                    </button>
+                                  )}
+                                </div>
+
+                                {/* Secours si la fusion ffmpeg échoue */}
+                                {mergeFailed && completedVideoParts.length > 1 && (
+                                  <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-700/50 space-y-2 text-xs text-amber-200">
+                                    <p className="font-semibold">
+                                      La fusion n'a pas fonctionné sur cet appareil. Télécharge les parties une par une :
+                                    </p>
+                                    <div className="flex flex-wrap gap-2">
+                                      {completedVideoParts.map((cp) => (
+                                        <button
+                                          key={`dl_${cp.num}`}
+                                          type="button"
+                                          onClick={() =>
+                                            downloadMediaFile(
+                                              cp.url,
+                                              `visorax-partie-${cp.num}.mp4`
+                                            )
+                                          }
+                                          className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--carte-2)] hover:bg-[var(--bord-fort)] border border-[var(--bord)] text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer"
+                                        >
+                                          <Download className="w-3.5 h-3.5 text-amber-300" />
+                                          <span>Partie {cp.num}</span>
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* ============================================================= */}
+              {/* CONVERSATION MÉDIA UNIQUE (VOIX, MUSIQUE, ANCIENNE VIDÉO)     */}
+              {/* ============================================================= */}
+              {activeConv?.kind === 'media' && !activeConv.isLoading && (
+                <div className="space-y-4">
+                  {/* Bulle droite : prompt utilisateur */}
+                  <div className="flex justify-end">
+                    <div className="max-w-[88%] sm:max-w-[78%] rounded-2xl rounded-tr-sm bg-blue-600 text-white px-4 py-3 shadow-md space-y-1.5 select-text">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-blue-100">
+                        <span className="px-2 py-0.5 rounded-md bg-blue-700/70">
+                          {activeConv.type === 'audio'
+                            ? activeConv.options?.mode === 'dialogue'
+                              ? 'Voix · Dialogue'
+                              : 'Voix · Narration'
+                            : activeConv.type === 'musique'
+                            ? activeConv.options?.mode === 'paroles'
+                              ? 'Musique · Avec paroles'
+                              : 'Musique · Simple'
+                            : 'Vidéo (archive)'}
+                        </span>
+                        {activeConv.type === 'musique' && activeConv.options?.titre && (
+                          <span className="opacity-95">« {activeConv.options.titre} »</span>
+                        )}
+                      </div>
+                      <p className="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap break-words">
+                        {activeConv.displayPrompt}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Bulle gauche : résultat */}
+                  <div className="flex justify-start">
+                    <div className="w-full max-w-[94%] sm:max-w-[82%] rounded-2xl rounded-tl-sm bg-[var(--carte)] border border-[var(--bord)] p-3.5 sm:p-4 shadow-md space-y-3">
+                      {activeConv.statut === 'en_cours' && (
+                        <div className="py-5 px-3 flex flex-col items-center justify-center text-center gap-3">
+                          <div className="w-11 h-11 rounded-full bg-blue-500/15 border border-blue-500/30 flex items-center justify-center">
+                            <Loader2 className="w-5 h-5 animate-spin text-blue-400" />
+                          </div>
+                          <p className="text-xs sm:text-sm font-semibold text-slate-200">
+                            Génération en cours… ça peut prendre un moment, tu peux rester sur cette page.
+                          </p>
+                        </div>
+                      )}
+
+                      {activeConv.statut === 'echec' && (
+                        <div className="p-3 rounded-xl bg-red-950/50 border border-red-700/50 text-xs text-red-200 flex items-start gap-2.5">
+                          <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                          <div className="space-y-1">
+                            <p className="font-bold">
+                              La génération a échoué, tes crédits ont été rendus.
+                            </p>
+                            {activeConv.error && (
+                              <p className="text-[11px] text-red-300">{activeConv.error}</p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {activeConv.statut === 'termine' && (
+                        <>
+                          {/* Ancienne vidéo unique */}
+                          {activeConv.type === 'video' && activeConv.url && (
+                            <div className="space-y-3">
+                              <div className="rounded-xl overflow-hidden bg-black border border-[var(--bord)]">
+                                <video
+                                  key={activeConv.url}
+                                  src={activeConv.url}
+                                  controls
+                                  playsInline
+                                  preload="metadata"
+                                  onError={() =>
+                                    handleRefreshExpiredMedia(`media_${activeConv.id}`)
+                                  }
+                                  className="w-full max-h-[55dvh] object-contain"
+                                />
+                              </div>
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    downloadMediaFile(
+                                      activeConv.url!,
+                                      `visorax-video-${activeConv.id.slice(0, 6)}.mp4`
+                                    )
+                                  }
+                                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-xs font-bold text-white flex items-center gap-2 transition cursor-pointer"
+                                >
+                                  <Download className="w-4 h-4" />
+                                  <span>Télécharger</span>
+                                </button>
+                                <span className="text-[11px] text-slate-400">
+                                  Ancienne vidéo (lecture seule)
+                                </span>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Voix (.wav) */}
+                          {activeConv.type === 'audio' && activeConv.url && (
+                            <div className="space-y-3">
+                              <div className="p-3 rounded-xl bg-[var(--fond)] border border-[var(--bord)] flex items-center gap-3">
+                                <div className="w-9 h-9 rounded-xl bg-teal-500/20 border border-teal-500/30 text-teal-300 flex items-center justify-center shrink-0">
+                                  <Volume2 className="w-4 h-4" />
+                                </div>
+                                <audio
+                                  key={activeConv.url}
+                                  src={activeConv.url}
+                                  controls
+                                  onError={() =>
+                                    handleRefreshExpiredMedia(`media_${activeConv.id}`)
+                                  }
+                                  className="w-full h-10"
+                                />
+                              </div>
+
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  disabled={isSubmitting}
+                                  onClick={() => setRegenMediaConfirmOpen(true)}
+                                  className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--carte-2)] hover:bg-[var(--bord-fort)] border border-[var(--bord)] text-xs font-bold text-slate-100 flex items-center gap-2 transition cursor-pointer disabled:opacity-40"
+                                >
+                                  <RefreshCw className="w-3.5 h-3.5 text-teal-400" />
+                                  <span>Régénérer</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    downloadMediaFile(
+                                      activeConv.url!,
+                                      `visorax-voix-${activeConv.id.slice(0, 6)}.wav`
+                                    )
+                                  }
+                                  className="min-h-[44px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-xs font-bold text-white flex items-center gap-2 transition cursor-pointer"
+                                >
+                                  <Download className="w-4 h-4" />
+                                  <span>Télécharger</span>
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Musique : Version 1 et Version 2 (.mp3) */}
+                          {activeConv.type === 'musique' && (
+                            <div className="space-y-3">
+                              {activeConv.url && (
+                                <div className="p-3 rounded-xl bg-[var(--fond)] border border-[var(--bord)] space-y-2">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-xs font-bold text-purple-300">
+                                      Version 1
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        downloadMediaFile(
+                                          activeConv.url!,
+                                          `visorax-musique-v1-${activeConv.id.slice(0, 6)}.mp3`
+                                        )
+                                      }
+                                      className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--carte-2)] hover:bg-[var(--bord-fort)] border border-[var(--bord)] text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer"
+                                    >
+                                      <Download className="w-3.5 h-3.5 text-purple-400" />
+                                      <span>Télécharger</span>
+                                    </button>
+                                  </div>
+                                  <audio
+                                    key={activeConv.url}
+                                    src={activeConv.url}
+                                    controls
+                                    onError={() =>
+                                      handleRefreshExpiredMedia(`media_v1_${activeConv.id}`)
+                                    }
+                                    className="w-full h-10"
+                                  />
+                                </div>
+                              )}
+
+                              {activeConv.url_2 && (
+                                <div className="p-3 rounded-xl bg-[var(--fond)] border border-[var(--bord)] space-y-2">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-xs font-bold text-purple-300">
+                                      Version 2
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        downloadMediaFile(
+                                          activeConv.url_2!,
+                                          `visorax-musique-v2-${activeConv.id.slice(0, 6)}.mp3`
+                                        )
+                                      }
+                                      className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--carte-2)] hover:bg-[var(--bord-fort)] border border-[var(--bord)] text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer"
+                                    >
+                                      <Download className="w-3.5 h-3.5 text-purple-400" />
+                                      <span>Télécharger</span>
+                                    </button>
+                                  </div>
+                                  <audio
+                                    key={activeConv.url_2}
+                                    src={activeConv.url_2}
+                                    controls
+                                    onError={() =>
+                                      handleRefreshExpiredMedia(`media_v2_${activeConv.id}`)
+                                    }
+                                    className="w-full h-10"
+                                  />
+                                </div>
+                              )}
+
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  disabled={isSubmitting}
+                                  onClick={() => setRegenMediaConfirmOpen(true)}
+                                  className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--carte-2)] hover:bg-[var(--bord-fort)] border border-[var(--bord)] text-xs font-bold text-slate-100 flex items-center gap-2 transition cursor-pointer disabled:opacity-40"
+                                >
+                                  <RefreshCw className="w-3.5 h-3.5 text-purple-400" />
+                                  <span>Régénérer</span>
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div ref={messagesEndRef} />
+              </div>
+            </div>
+            )}
+          </div>
+
+          {/* ================================================================= */}
+          {/* ZONE DE SAISIE FIXE EN BAS (masquée pour Motion si intégré)       */}
+          {/* ================================================================= */}
+          {(!embedded || creationType !== 'motion') && (
+          <div className="studio-saisie">
+            <div className="max-w-3xl mx-auto w-full min-w-0">
+              {/* Panneau réglages ⚙️ (plein écran mobile / centré 640px desktop) */}
+              {creationType !== 'motion' && (
+              <StudioSettingsPanel
+                isOpen={isSettingsOpen}
+                onClose={() => setIsSettingsOpen(false)}
+                activeType={creationType}
+                options={options}
+                isBusy={isSubmitting || isActiveGenerating}
+                isVideoLocked={isVideoProjectOpen}
+                lockedVideoMeta={
+                  activeConv?.kind === 'project' ? activeConv.meta : null
+                }
+                videoSettings={videoSettings}
+                onChangeVideoSettings={setVideoSettings}
+                onSelectVideoModel={handleSelectVideoModel}
+                onSelectImageDepart={handleSelectImageDepart}
+                onRemoveImageDepart={handleRemoveImageDepart}
+                audioSettings={audioSettings}
+                onChangeAudioSettings={setAudioSettings}
+                onInsertEmotionTag={handleInsertEmotionTag}
+                musiqueSettings={musiqueSettings}
+                onChangeMusiqueSettings={setMusiqueSettings}
+              />
+              )}
+
+              {/* Secours si capture de la dernière image échoue */}
+              {creationType !== 'motion' && frameCaptureFailed && isVideoProjectOpen && (
+                <div className="mb-2 p-3 rounded-[14px] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--avertissement-texte)]">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-[var(--alerte)] shrink-0 mt-0.5" />
+                    <span>
+                      Impossible de prendre la dernière image de la vidéo. Choisis une image de départ pour continuer :
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <input
+                      ref={manualFrameInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={handleSelectManualFrame}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => manualFrameInputRef.current?.click()}
+                      className="min-h-[44px] px-3 py-1.5 rounded-[12px] bg-[var(--alerte)] hover:brightness-110 text-[#06101f] font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Choisir une image</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Aperçu image manuelle prête pour la suite */}
+              {creationType !== 'motion' && manualFramePreview && isVideoProjectOpen && (
+                <div className="mb-2 p-2 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)] flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <img
+                      src={manualFramePreview}
+                      alt="Image de départ"
+                      className="w-9 h-9 rounded-lg object-cover border border-[var(--bord)] shrink-0"
+                    />
+                    <span className="text-xs text-[var(--ok)] font-semibold flex items-center gap-1 truncate">
+                      <Check className="w-3.5 h-3.5 shrink-0" />
+                      Image de départ prête pour la suite
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (manualFramePreview.startsWith('blob:')) {
+                        URL.revokeObjectURL(manualFramePreview);
+                      }
+                      setManualFrameFile(null);
+                      setManualFramePreview(null);
+                    }}
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-[var(--texte-doux)] hover:text-[var(--erreur)] cursor-pointer shrink-0"
+                    aria-label="Retirer l'image"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
+              {/* Erreur serveur / options */}
+              {creationType !== 'motion' && (optionsError || composerError) && (
+                <div className="mb-2 p-2.5 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-xs text-[var(--danger-texte)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-[var(--erreur)] shrink-0 mt-0.5" />
+                    <span>{composerError || optionsError}</span>
+                  </div>
+                  {composerErrorInsufficient && (
+                    <button
+                      type="button"
+                      onClick={onOpenRecharge}
+                      className="min-h-[44px] px-3 py-1.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                    >
+                      <Coins className="w-3.5 h-3.5 text-[var(--alerte)]" />
+                      <span>Recharger</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Progression capture/envoi suite */}
+              {creationType !== 'motion' && extendStatusText && (
+                <div className="mb-2 px-3 py-2 rounded-[14px] bg-[var(--accent-doux)] border border-[rgba(26,92,255,0.35)] text-xs text-[#bfd4ff] flex items-center gap-2">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8fb3ff] shrink-0" />
+                  <span>{extendStatusText}</span>
+                </div>
+              )}
+
+              {/* Sélecteur de types (affiché ici uniquement en mode autonome !) */}
+              {!embedded && (
+                <div className={creationType === 'motion' ? '' : 'mb-2 space-y-1.5'}>
+                  {studioTypeTabs}
+
+                  {creationType !== 'motion' && (
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--texte-doux)] min-w-0">
+                      <span className="truncate">{contextLabel}</span>
+                      {isVideoProjectOpen && (
+                        <button
+                          type="button"
+                          onClick={() => handleNewCreation()}
+                          className="min-h-[44px] px-2 flex items-center text-[#8fb3ff] hover:underline cursor-pointer shrink-0"
+                        >
+                          + Nouvelle
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Zone de saisie principale (masquée quand Motion est actif) */}
+              {creationType !== 'motion' && (
+              <div className="rounded-[16px] bg-[var(--carte)] border border-[var(--bord)] p-2 sm:p-2.5 space-y-1.5">
+                {isActiveGenerating ? (
+                  <div className="min-h-[48px] px-2 py-2 flex items-center justify-center gap-2 text-xs font-semibold text-amber-300">
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                    <span>Attends la fin de la génération…</span>
+                  </div>
+                ) : isVideoMaxReached ? (
+                  <div className="min-h-[48px] px-2 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+                    <span>
+                      Cette vidéo a atteint le maximum de {partiesMax} parties.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleNewCreation('video')}
+                      className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-bold text-xs cursor-pointer"
+                    >
+                      Nouvelle vidéo
+                    </button>
+                  </div>
+                ) : creationType === 'audio' && audioSettings.mode === 'dialogue' ? (
+                  /* Compositeur Dialogue multi-répliques */
+                  <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
+                    {dialogueRepliques.map((rep, idx) => (
+                      <div key={rep.id} className="flex items-center gap-1.5 min-w-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDialogueRepliques((prev) =>
+                              prev.map((r) =>
+                                r.id === rep.id
+                                  ? { ...r, locuteur: r.locuteur === 1 ? 2 : 1 }
+                                  : r
+                              )
+                            )
+                          }
+                          className={`min-w-[44px] min-h-[44px] px-2.5 rounded-xl text-xs font-bold shrink-0 border cursor-pointer transition ${
+                            rep.locuteur === 1
+                              ? 'bg-teal-600/25 border-teal-500/40 text-teal-300'
+                              : 'bg-blue-600/25 border-blue-500/40 text-blue-300'
+                          }`}
+                          title="Changer de locuteur (1 / 2)"
+                        >
+                          V{rep.locuteur}
+                        </button>
+                        <input
+                          type="text"
+                          value={rep.texte}
+                          onFocus={() => setFocusedReplicaId(rep.id)}
+                          onChange={(e) =>
+                            setDialogueRepliques((prev) =>
+                              prev.map((r) =>
+                                r.id === rep.id ? { ...r, texte: e.target.value } : r
+                              )
+                            )
+                          }
+                          placeholder={`Réplique ${idx + 1}…`}
+                          className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl bg-[var(--fond)] border border-[var(--bord)] text-base text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        />
+                        {dialogueRepliques.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDialogueRepliques((prev) =>
+                                prev.filter((r) => r.id !== rep.id)
+                              )
+                            }
+                            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-950/30 cursor-pointer shrink-0"
+                            aria-label="Supprimer cette réplique"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    {(!options?.audio?.repliques_max ||
+                      dialogueRepliques.length < options.audio.repliques_max) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const lastLoc =
+                            dialogueRepliques[dialogueRepliques.length - 1]?.locuteur ?? 1;
+                          const nextLoc: 1 | 2 = lastLoc === 1 ? 2 : 1;
+                          const newId = `rep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+                          setDialogueRepliques((prev) => [
+                            ...prev,
+                            { id: newId, locuteur: nextLoc, texte: '' }
+                          ]);
+                          setFocusedReplicaId(newId);
+                        }}
+                        className="min-h-[44px] px-3 py-2 rounded-xl bg-[var(--fond)] hover:bg-[var(--carte-2)] border border-dashed border-[var(--bord)] text-xs font-semibold text-teal-300 flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>Ajouter une réplique</span>
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  /* Textarea standard (Vidéo, Voix Narration, Musique) */
+                  <textarea
+                    ref={textareaRef}
+                    rows={1}
+                    maxLength={maxCharsForInput}
+                    value={composerText}
+                    onChange={(e) => setComposerText(e.target.value)}
+                    onKeyDown={handleTextareaKeyDown}
+                    disabled={isSubmitting || loadingOptions}
+                    placeholder={
+                      creationType === 'video'
+                        ? isVideoProjectOpen
+                          ? 'Décris la suite de la vidéo (min. 5 caractères)…'
+                          : 'Décris la vidéo à créer (min. 5 caractères)…'
+                        : creationType === 'audio'
+                        ? 'Saisis le texte à transformer en voix…'
+                        : musiqueSettings.mode === 'paroles'
+                        ? 'Écris les paroles de la chanson (min. 10 caractères)…'
+                        : 'Décris le style et l’ambiance de ta musique…'
+                    }
+                    className="w-full min-w-0 min-h-[44px] max-h-[30dvh] px-3 py-2.5 rounded-xl bg-[var(--fond)] border border-[var(--bord)] text-base text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none leading-relaxed"
+                  />
+                )}
+
+                {/* Alerte style musical manquant */}
+                {creationType === 'musique' &&
+                  musiqueSettings.mode === 'paroles' &&
+                  musiqueSettings.style.trim().length === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setIsSettingsOpen(true)}
+                      className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-purple-950/50 border border-purple-700/40 text-xs font-semibold text-purple-200 flex items-center justify-between gap-2 cursor-pointer hover:bg-purple-950/70 transition"
+                    >
+                      <span className="truncate">Style musical requis pour générer avec paroles</span>
+                      <span className="underline shrink-0">Ouvrir ⚙️</span>
+                    </button>
+                  )}
+
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--bord)]/60 min-w-0">
+                  <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setIsSettingsOpen((v) => !v)}
+                      disabled={loadingOptions || isActiveGenerating}
+                      className={`min-w-[44px] min-h-[44px] px-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-40 shrink-0 ${
+                        isSettingsOpen
+                          ? 'bg-[var(--accent)] border-[var(--accent)] text-white'
+                          : 'bg-[var(--fond)] border-[var(--bord)] text-slate-200 hover:bg-[var(--carte-2)]'
+                      }`}
+                      aria-label="Réglages"
+                      title="Réglages"
+                    >
+                      <Settings className="w-4 h-4" />
+                      <span className="hidden sm:inline">Réglages</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsPromptAssistantOpen(true)}
+                      disabled={isActiveGenerating}
+                      className="min-h-[44px] px-2.5 sm:px-3 rounded-xl border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-40 shrink-0"
+                      aria-label="Assistant de prompt"
+                      title="Assistant de prompt"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                      <span>Assistant</span>
+                    </button>
+
+                    <span className="text-[11px] font-mono text-slate-400 truncate hidden min-[420px]:inline">
+                      {maxCharsForInput
+                        ? `${currentCharCount}/${maxCharsForInput}`
+                        : `${currentCharCount} car.`}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {currentCost !== null && (
+                      <span
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 ${
+                          isBalanceInsufficient
+                            ? 'bg-red-950/60 text-red-300 border border-red-700/50'
+                            : 'bg-[var(--fond)] text-amber-300 border border-[var(--bord)]'
+                        }`}
+                      >
+                        <Coins className="w-3.5 h-3.5" />
+                        <span>{currentCost} cr</span>
+                      </span>
+                    )}
+
+                    {isBalanceInsufficient && (
+                      <button
+                        type="button"
+                        onClick={onOpenRecharge}
+                        className="min-h-[44px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                      >
+                        <span>Recharger</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={!canSend}
+                      onClick={handleSend}
+                      className="min-w-[44px] min-h-[44px] px-3.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-survol)] disabled:bg-slate-700 disabled:text-slate-400 text-white font-bold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:cursor-not-allowed"
+                      aria-label="Envoyer"
+                      title="Envoyer"
+                    >
+                      {isSubmitting ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <ArrowUp className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+              )}
+            </div>
+          </div>
+          )}
+        </main>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* MODALES DE CONFIRMATION                                               */}
+      {/* ===================================================================== */}
+      <RegeneratePartModal
+        isOpen={regenPartModalOpen}
+        partNum={lastVideoPart?.num || 1}
+        cost={lastPartRegenCost}
+        promptValue={regenPartPrompt}
+        maxChars={options?.editeur?.prompt_caracteres_max ?? 2500}
+        isSubmitting={isSubmitting}
+        onChangePrompt={setRegenPartPrompt}
+        onCancel={() => setRegenPartModalOpen(false)}
+        onConfirm={handleConfirmRegeneratePart}
+      />
+
+      <RemoveLastPartModal
+        isOpen={removePartModalOpen}
+        partNum={lastVideoPart?.num || 2}
+        isSubmitting={isSubmitting}
+        onCancel={() => setRemovePartModalOpen(false)}
+        onConfirm={handleConfirmRemoveLastPart}
+      />
+
+      <RegenerateMediaConfirmModal
+        isOpen={regenMediaConfirmOpen}
+        typeLabel={
+          activeConv?.kind === 'media' && activeConv.type === 'musique'
+            ? 'cette musique'
+            : 'cette voix'
+        }
+        cost={getRegenMediaCost()}
+        isSubmitting={isSubmitting}
+        onCancel={() => setRegenMediaConfirmOpen(false)}
+        onConfirm={handleConfirmRegenMedia}
+      />
+
+      <DeleteCreationModal
+        item={deleteTargetItem}
+        isDeleting={isDeletingItem}
+        onCancel={() => setDeleteTargetItem(null)}
+        onConfirm={handleConfirmDeleteItem}
+      />
+
+      <PromptAssistantModal
+        isOpen={isPromptAssistantOpen}
+        initialType={
+          creationType === 'motion' ? 'video' : (creationType as AssistantMediaType)
+        }
+        isVideoTypeLocked={isVideoProjectOpen}
+        onClose={() => setIsPromptAssistantOpen(false)}
+        onApplyPrompt={(selectedType, promptText) => {
+          if (!isVideoProjectOpen) {
+            setCreationType(selectedType);
+          }
+          if (selectedType === 'audio') {
+            setAudioSettings((prev) => ({ ...prev, mode: 'narration' }));
+          } else if (selectedType === 'musique') {
+            setMusiqueSettings((prev) => ({ ...prev, mode: 'simple' }));
+          }
+          setComposerText(promptText);
+          setComposerError(null);
+          requestAnimationFrame(() => textareaRef.current?.focus());
+        }}
+      />
+    </div>
+  );
+};

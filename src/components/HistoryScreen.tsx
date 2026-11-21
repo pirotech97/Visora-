@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   FileText,
   Download,
@@ -9,7 +9,6 @@ import {
   Loader2,
   Eye,
   X,
-  FileCheck,
   Image as ImageIcon,
   Menu,
   Sparkles,
@@ -19,7 +18,13 @@ import {
   Music,
   CheckCircle2,
   RefreshCw,
-  Play
+  Play,
+  Clapperboard,
+  Layers,
+  Edit3,
+  Copy,
+  Pencil,
+  Check
 } from 'lucide-react';
 import type {
   DocumentSummary,
@@ -28,7 +33,8 @@ import type {
   DocxBlock,
   ImageHistoryRecord,
   AppTab,
-  MediaRecord
+  MediaRecord,
+  MotionProjectRecord
 } from '../types';
 import {
   fetchUserDocumentsSummary,
@@ -38,12 +44,15 @@ import {
   refreshImageSignedUrl,
   getImageFilename,
   downloadFreshImage,
-  downloadImageFile,
   fetchUserMedias,
   fetchMediaStatus,
   downloadMediaFile,
   deleteMediaRecord,
-  createMediaSignedUrl
+  createMediaSignedUrl,
+  fetchMotionProjects,
+  insertMotionProject,
+  renameMotionProject,
+  deleteMotionProject
 } from '../services/supabase';
 import { downloadDocx } from '../services/docxGenerator';
 import { downloadPdfFromDocument } from '../services/pdfGenerator';
@@ -51,8 +60,21 @@ import { downloadImagesFromDocument } from '../services/imageExporter';
 import { ExportButtons } from './ExportButtons';
 import { PWAInstallButton } from './PWAInstallButton';
 import { BottomNav } from './BottomNav';
+import { MotionProjectsPanel, MotionProjectThumbnail } from './studio/MotionProjectsPanel';
+import { formatRelativeFrenchDate } from './studio/studioUtils';
+import { MODELES_MOTION } from '../motion/modeles';
+
+export type HistoryFilterSection =
+  | 'tout'
+  | 'documents'
+  | 'videos'
+  | 'voix'
+  | 'musiques'
+  | 'motion'
+  | 'images';
 
 interface HistoryScreenProps {
+  embedded?: boolean;
   user: UserProfile;
   refreshTrigger: number;
   onGoToChat: () => void;
@@ -60,6 +82,7 @@ interface HistoryScreenProps {
   onTabChange?: (tab: AppTab) => void;
   onOpenMenu?: () => void;
   onOpenCreateImage?: () => void;
+  onReeditMotionProject?: (project: MotionProjectRecord) => void;
   images?: ImageHistoryRecord[];
   loadingImages?: boolean;
   imagesError?: string | null;
@@ -99,12 +122,14 @@ interface ImageHistoryCardProps {
   image: ImageHistoryRecord;
   onZoom: () => void;
   onUpdateSignedUrl?: (id: string, freshUrl: string) => void;
+  compactBadge?: boolean;
 }
 
 const ImageHistoryCard: React.FC<ImageHistoryCardProps> = ({
   image,
   onZoom,
-  onUpdateSignedUrl
+  onUpdateSignedUrl,
+  compactBadge = false
 }) => {
   const [imgSrc, setImgSrc] = useState(image.signedUrl || '');
   const [hasRetried, setHasRetried] = useState(false);
@@ -166,8 +191,7 @@ const ImageHistoryCard: React.FC<ImageHistoryCardProps> = ({
   const isPremium = image.modele === 'premium' || image.qualite === 'premium';
 
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 overflow-hidden shadow-2xs hover:shadow-xs transition flex flex-col group">
-      {/* Miniature cliquable pour agrandir */}
+    <div className="bg-[var(--carte)] rounded-[16px] border border-[var(--bord)] hover:border-[var(--bord-fort)] overflow-hidden transition flex flex-col group min-w-0">
       <div
         role="button"
         tabIndex={0}
@@ -178,13 +202,13 @@ const ImageHistoryCard: React.FC<ImageHistoryCardProps> = ({
             onZoom();
           }
         }}
-        className="aspect-square bg-slate-900 relative overflow-hidden cursor-pointer flex items-center justify-center select-none"
+        className="aspect-square bg-[var(--fond)] relative overflow-hidden cursor-pointer flex items-center justify-center select-none"
         title="Cliquer pour agrandir"
       >
         {isFailed ? (
-          <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center bg-slate-100 dark:bg-slate-800/80 text-slate-400">
-            <AlertCircle className="w-6 h-6 mb-1 text-slate-400" />
-            <span className="text-[11px] font-medium text-slate-500">Image indisponible</span>
+          <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center bg-[var(--fond-2)] text-[var(--texte-doux)]">
+            <AlertCircle className="w-6 h-6 mb-1 text-[var(--texte-tres-discret)]" />
+            <span className="text-[11px] font-medium">Image indisponible</span>
           </div>
         ) : imgSrc ? (
           <img
@@ -195,45 +219,55 @@ const ImageHistoryCard: React.FC<ImageHistoryCardProps> = ({
             loading="lazy"
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center bg-slate-900 text-slate-500">
+          <div className="w-full h-full flex flex-col items-center justify-center bg-[var(--fond)] text-[var(--texte-tres-discret)]">
             <ImageIcon className="w-7 h-7" />
           </div>
         )}
 
         {isRegenerating && (
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-2xs flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/55 backdrop-blur-2xs flex items-center justify-center">
             <Loader2 className="w-5 h-5 text-white animate-spin" />
           </div>
         )}
 
+        {compactBadge && (
+          <span className="absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[rgba(47,211,154,0.2)] border border-[rgba(47,211,154,0.4)] text-[var(--ok)] backdrop-blur-xs">
+            Image
+          </span>
+        )}
+
         {isPremium && (
-          <span className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-amber-500 text-white shadow-xs">
+          <span
+            className={`absolute ${compactBadge ? 'bottom-2 left-2' : 'top-2 left-2'} z-10 px-2 py-0.5 rounded-[8px] text-[10px] font-bold uppercase tracking-wider bg-[var(--alerte)] text-[#06101f]`}
+          >
             Premium
           </span>
         )}
 
         {image.mode && (
-          <span className="absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-black/60 text-white backdrop-blur-xs">
+          <span className="absolute top-2 right-2 z-10 px-2 py-0.5 rounded-[8px] text-[10px] font-semibold bg-black/65 text-white border border-white/10 backdrop-blur-xs">
             {image.mode}
           </span>
         )}
 
-        <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-          <div className="p-2 rounded-full bg-white/90 text-slate-900 shadow-sm">
+        <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
+          <div className="p-2.5 rounded-full bg-[var(--carte)]/95 text-[var(--texte)] border border-[var(--bord-fort)] shadow-md">
             <Eye className="w-4 h-4" />
           </div>
         </div>
       </div>
 
-      {/* Informations et bouton Télécharger */}
-      <div className="p-2.5 sm:p-3 flex-1 flex flex-col justify-between gap-2">
+      <div className="p-3 flex-1 flex flex-col justify-between gap-2.5">
         <div>
-          <div className="text-[11px] text-slate-400 dark:text-slate-500 flex items-center gap-1 mb-1">
-            <Clock className="w-3 h-3 shrink-0" />
-            <span className="truncate">{formatFrenchDate(image.created_at)}</span>
+          <div
+            className="text-[11px] text-[var(--texte-doux)] flex items-center gap-1 mb-1"
+            title={formatFrenchDate(image.created_at)}
+          >
+            <Clock className="w-3 h-3 shrink-0 text-[var(--texte-tres-discret)]" />
+            <span className="truncate">{formatRelativeFrenchDate(image.created_at)}</span>
           </div>
           {image.prompt && (
-            <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 line-clamp-1" title={image.prompt}>
+            <p className="text-xs font-semibold text-[var(--texte)] line-clamp-1" title={image.prompt}>
               {image.prompt}
             </p>
           )}
@@ -243,7 +277,7 @@ const ImageHistoryCard: React.FC<ImageHistoryCardProps> = ({
           type="button"
           onClick={handleDownload}
           disabled={isDownloading}
-          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer disabled:opacity-50 min-h-[40px]"
+          className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer disabled:opacity-50"
           title="Télécharger l'image"
         >
           {isDownloading ? (
@@ -258,14 +292,21 @@ const ImageHistoryCard: React.FC<ImageHistoryCardProps> = ({
   );
 };
 
+type UnifiedItem =
+  | { kind: 'document'; id: string; created_at: string; doc: DocumentSummary }
+  | { kind: 'media'; id: string; created_at: string; media: MediaRecord }
+  | { kind: 'motion'; id: string; created_at: string; project: MotionProjectRecord }
+  | { kind: 'image'; id: string; created_at: string; image: ImageHistoryRecord };
+
 export const HistoryScreen: React.FC<HistoryScreenProps> = ({
+  embedded = false,
   user,
   refreshTrigger,
   onGoToChat,
-  activeTab,
   onTabChange,
   onOpenMenu,
   onOpenCreateImage,
+  onReeditMotionProject,
   images: imagesProp,
   loadingImages: loadingImagesProp,
   imagesError: imagesErrorProp,
@@ -276,14 +317,12 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
-  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [rowExportState, setRowExportState] = useState<{ docId: string; type: 'docx' | 'pdf' | 'image' } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDeleteDoc, setConfirmDeleteDoc] = useState<DocumentSummary | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Section switcher: Documents, Images ou Médias
-  const [section, setSection] = useState<'documents' | 'images' | 'medias'>('documents');
+  const [section, setSection] = useState<HistoryFilterSection>('tout');
   const [internalImages, setInternalImages] = useState<ImageHistoryRecord[]>([]);
   const [internalLoadingImages, setInternalLoadingImages] = useState(false);
   const [internalImagesError, setInternalImagesError] = useState<string | null>(null);
@@ -297,6 +336,22 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   const [mediaPlayers, setMediaPlayers] = useState<
     Record<string, { loading: boolean; url?: string; url_2?: string; error?: string }>
   >({});
+
+  // Projets Motion
+  const [motionProjects, setMotionProjects] = useState<MotionProjectRecord[]>([]);
+  const [loadingMotionProjects, setLoadingMotionProjects] = useState(false);
+  const [loadingMoreMotionProjects, setLoadingMoreMotionProjects] = useState(false);
+  const [hasMoreMotionProjects, setHasMoreMotionProjects] = useState(false);
+  const [motionProjectsError, setMotionProjectsError] = useState<string | null>(null);
+
+  // Actions Motion inline pour la vue unifiée "Tout"
+  const [renamingMotionId, setRenamingMotionId] = useState<string | null>(null);
+  const [renameMotionDraft, setRenameMotionDraft] = useState('');
+  const [renameMotionError, setRenameMotionError] = useState<string | null>(null);
+  const [isRenamingMotionId, setIsRenamingMotionId] = useState<string | null>(null);
+  const [duplicatingMotionId, setDuplicatingMotionId] = useState<string | null>(null);
+  const [confirmDeleteMotion, setConfirmDeleteMotion] = useState<MotionProjectRecord | null>(null);
+  const [isDeletingMotionId, setIsDeletingMotionId] = useState<string | null>(null);
 
   const images = imagesProp !== undefined ? imagesProp : internalImages;
   const loadingImages = loadingImagesProp !== undefined ? loadingImagesProp : internalLoadingImages;
@@ -366,13 +421,120 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     }
   };
 
+  const loadMotionProjects = async () => {
+    setLoadingMotionProjects(true);
+    setMotionProjectsError(null);
+    const res = await fetchMotionProjects(0, 20);
+    setLoadingMotionProjects(false);
+    if (res.error) {
+      setMotionProjectsError(res.error);
+    } else {
+      setMotionProjects(res.data);
+      setHasMoreMotionProjects(res.hasMore);
+    }
+  };
+
+  const loadAllSources = async () => {
+    await Promise.all([
+      loadInitialDocs(),
+      loadImages(),
+      loadMedias(),
+      loadMotionProjects()
+    ]);
+  };
+
+  const handleLoadMoreMotion = async () => {
+    if (loadingMoreMotionProjects || !hasMoreMotionProjects) return;
+    setLoadingMoreMotionProjects(true);
+    const res = await fetchMotionProjects(motionProjects.length, 20);
+    setLoadingMoreMotionProjects(false);
+    if (!res.error) {
+      setMotionProjects((prev) => {
+        const seen = new Set(prev.map((p) => p.id));
+        return [...prev, ...res.data.filter((p) => !seen.has(p.id))];
+      });
+      setHasMoreMotionProjects(res.hasMore);
+    }
+  };
+
+  const handleDuplicateMotion = async (proj: MotionProjectRecord) => {
+    const suffix = ' (copie)';
+    const maxBase = 80 - suffix.length;
+    const base = (proj.nom || 'Projet').trim().slice(0, maxBase).trim();
+    setDuplicatingMotionId(proj.id);
+    try {
+      const res = await insertMotionProject({
+        modele: proj.modele,
+        nom: `${base}${suffix}`,
+        format: proj.format,
+        duree: proj.duree,
+        config: proj.config
+      });
+      if (res.project) {
+        setMotionProjects((prev) => [res.project!, ...prev].slice(0, 100));
+      } else if (res.error) {
+        setErrorMsg(res.error);
+      }
+    } finally {
+      setDuplicatingMotionId(null);
+    }
+  };
+
+  const handleRenameMotion = async (id: string, newName: string) => {
+    const res = await renameMotionProject(id, newName);
+    if (res.error || !res.nom) {
+      return { ok: false, error: res.error || 'Renommage impossible.' };
+    }
+    setMotionProjects((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, nom: res.nom! } : p))
+    );
+    return { ok: true };
+  };
+
+  const handleDeleteMotion = async (id: string) => {
+    const res = await deleteMotionProject(id);
+    if (!res.ok) {
+      return { ok: false, error: res.error || 'Suppression impossible.' };
+    }
+    setMotionProjects((prev) => prev.filter((p) => p.id !== id));
+    return { ok: true };
+  };
+
+  const handleConfirmInlineRenameMotion = async (projId: string) => {
+    const clean = renameMotionDraft.replace(/\s+/g, ' ').trim();
+    if (!clean || clean.length > 80) {
+      setRenameMotionError('Entre 1 et 80 caractères.');
+      return;
+    }
+    setIsRenamingMotionId(projId);
+    setRenameMotionError(null);
+    const res = await handleRenameMotion(projId, clean);
+    setIsRenamingMotionId(null);
+    if (!res.ok) {
+      setRenameMotionError(res.error || 'Renommage impossible.');
+      return;
+    }
+    setRenamingMotionId(null);
+  };
+
+  const handleConfirmDeleteMotion = async () => {
+    if (!confirmDeleteMotion || isDeletingMotionId) return;
+    setIsDeletingMotionId(confirmDeleteMotion.id);
+    const res = await handleDeleteMotion(confirmDeleteMotion.id);
+    setIsDeletingMotionId(null);
+    if (!res.ok) {
+      setErrorMsg(res.error || 'Suppression impossible.');
+    }
+    setConfirmDeleteMotion(null);
+  };
+
   useEffect(() => {
     loadInitialDocs();
     loadImages();
     loadMedias();
+    loadMotionProjects();
   }, [user.id, refreshTrigger]);
 
-  // Fermer le zoom modal avec la touche Échap
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && selectedZoomImage) {
@@ -502,7 +664,6 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     }
     setActiveMediaPlayId(m.id);
 
-    // Si on a déjà les URLs en cache local de lecture, pas besoin de réinterroger
     if (mediaPlayers[m.id]?.url) return;
 
     setMediaPlayers((prev) => ({
@@ -556,6 +717,627 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     }
   };
 
+  const videoMedias = useMemo(() => medias.filter((m) => m.type === 'video'), [medias]);
+  const voiceMedias = useMemo(
+    () => medias.filter((m) => m.type === 'audio' || (m.type !== 'video' && m.type !== 'musique')),
+    [medias]
+  );
+  const musicMedias = useMemo(() => medias.filter((m) => m.type === 'musique'), [medias]);
+
+  const unifiedItems = useMemo<UnifiedItem[]>(() => {
+    const items: UnifiedItem[] = [
+      ...documents.map((doc) => ({
+        kind: 'document' as const,
+        id: `doc-${doc.id}`,
+        created_at: doc.created_at,
+        doc
+      })),
+      ...medias.map((media) => ({
+        kind: 'media' as const,
+        id: `media-${media.id}`,
+        created_at: media.created_at,
+        media
+      })),
+      ...motionProjects.map((project) => ({
+        kind: 'motion' as const,
+        id: `motion-${project.id}`,
+        created_at: project.created_at,
+        project
+      })),
+      ...images.map((image) => ({
+        kind: 'image' as const,
+        id: `img-${image.id}`,
+        created_at: image.created_at,
+        image
+      }))
+    ];
+
+    items.sort((a, b) => {
+      const ta = new Date(a.created_at || 0).getTime() || 0;
+      const tb = new Date(b.created_at || 0).getTime() || 0;
+      return tb - ta;
+    });
+    return items;
+  }, [documents, medias, motionProjects, images]);
+
+  const isAnyLoading = loading || loadingMedias || loadingImages || loadingMotionProjects;
+
+  const filterPills: {
+    id: HistoryFilterSection;
+    label: string;
+    icon: React.ReactNode;
+    onSelect?: () => void;
+  }[] = [
+    {
+      id: 'tout',
+      label: 'Tout',
+      icon: <Layers className="w-3.5 h-3.5 shrink-0" />
+    },
+    {
+      id: 'documents',
+      label: 'Documents',
+      icon: <FileText className="w-3.5 h-3.5 shrink-0" />
+    },
+    {
+      id: 'videos',
+      label: 'Vidéos',
+      icon: <Video className="w-3.5 h-3.5 shrink-0" />,
+      onSelect: () => loadMedias()
+    },
+    {
+      id: 'voix',
+      label: 'Voix',
+      icon: <Mic className="w-3.5 h-3.5 shrink-0" />,
+      onSelect: () => loadMedias()
+    },
+    {
+      id: 'musiques',
+      label: 'Musiques',
+      icon: <Music className="w-3.5 h-3.5 shrink-0" />,
+      onSelect: () => loadMedias()
+    },
+    {
+      id: 'motion',
+      label: 'Motion',
+      icon: <Clapperboard className="w-3.5 h-3.5 shrink-0" />,
+      onSelect: () => loadMotionProjects()
+    },
+    {
+      id: 'images',
+      label: 'Images',
+      icon: <ImageIcon className="w-3.5 h-3.5 shrink-0" />,
+      onSelect: () => loadImages()
+    }
+  ];
+
+  const renderDocumentCard = (doc: DocumentSummary, showTypeBadge = false) => {
+    const isFinished = doc.statut === 'termine';
+    const isError = doc.statut === 'erreur';
+    const isPending = doc.statut === 'en_cours';
+
+    return (
+      <div
+        key={`doc-${doc.id}`}
+        className="bg-[var(--carte)] rounded-[16px] p-4 border border-[var(--bord)] hover:border-[var(--bord-fort)] transition flex flex-col justify-between gap-3 min-w-0"
+      >
+        <div className="min-w-0 space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <div className="w-8 h-8 rounded-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center shrink-0">
+                <FileText className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {showTypeBadge && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-doux)] text-[#8fb3ff] border border-[rgba(26,92,255,0.3)]">
+                      Document
+                    </span>
+                  )}
+                  <h4
+                    className="text-sm font-bold text-[var(--texte)] truncate"
+                    title={doc.nom_fichier}
+                  >
+                    {doc.nom_fichier}
+                  </h4>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 mt-1">
+                  <span
+                    className="flex items-center gap-1 text-[11px] text-[var(--texte-doux)]"
+                    title={formatFrenchDate(doc.created_at)}
+                  >
+                    <Clock className="w-3 h-3 text-[var(--texte-tres-discret)]" />
+                    {formatRelativeFrenchDate(doc.created_at)}
+                  </span>
+
+                  {isFinished && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[rgba(47,211,154,0.14)] text-[var(--ok)] border border-[rgba(47,211,154,0.3)]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--ok)]" />
+                      Terminé
+                    </span>
+                  )}
+
+                  {isPending && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--avertissement-fond)] text-[var(--avertissement-texte)] border border-[var(--avertissement-bordure)]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--alerte)] animate-pulse" />
+                      En cours
+                    </span>
+                  )}
+
+                  {isError && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--danger-fond)] text-[var(--danger-texte)] border border-[var(--danger-bordure)]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--erreur)]" />
+                      Erreur
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {isError && (
+            <p className="text-xs font-medium text-[var(--danger-texte)] flex items-center gap-1.5">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[var(--erreur)]" />
+              <span>La lecture a échoué</span>
+            </p>
+          )}
+        </div>
+
+        <div className="pt-2.5 border-t border-[var(--bord)] flex flex-wrap items-center justify-end gap-2">
+          {isFinished && (
+            <>
+              <button
+                type="button"
+                onClick={() => handleOpenPreview(doc)}
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-semibold transition active:scale-95 cursor-pointer"
+                title="Aperçu rapide du texte extrait"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>Aperçu</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleExportRow(doc, 'docx')}
+                disabled={Boolean(rowExportState)}
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 disabled:opacity-50 cursor-pointer"
+              >
+                {rowExportState?.docId === doc.id && rowExportState.type === 'docx' ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Préparation…</span>
+                  </>
+                ) : (
+                  <>
+                    <Download className="w-3.5 h-3.5" />
+                    <span>.docx</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleExportRow(doc, 'pdf')}
+                disabled={Boolean(rowExportState)}
+                className="min-h-[44px] inline-flex items-center gap-1 px-3 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-semibold transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                title="Exporter en PDF"
+              >
+                {rowExportState?.docId === doc.id && rowExportState.type === 'pdf' ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8fb3ff]" />
+                ) : (
+                  <FileText className="w-3.5 h-3.5 text-[var(--erreur)]" />
+                )}
+                <span>PDF</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleExportRow(doc, 'image')}
+                disabled={Boolean(rowExportState)}
+                className="min-h-[44px] inline-flex items-center gap-1 px-3 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-semibold transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                title="Exporter en Image (PNG)"
+              >
+                {rowExportState?.docId === doc.id && rowExportState.type === 'image' ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8fb3ff]" />
+                ) : (
+                  <ImageIcon className="w-3.5 h-3.5 text-[var(--ok)]" />
+                )}
+                <span>Image</span>
+              </button>
+            </>
+          )}
+
+          {(isFinished || isError) && (
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteDoc(doc)}
+              disabled={deletingId === doc.id}
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--danger-fond)] hover:brightness-110 border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs font-semibold transition active:scale-95 disabled:opacity-50 cursor-pointer"
+              title="Supprimer ce document"
+            >
+              {deletingId === doc.id ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="w-3.5 h-3.5" />
+              )}
+              <span>Supprimer</span>
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const renderMediaCard = (m: MediaRecord, showTypeBadge = false) => {
+    const rawPrompt = m.description || m.titre || m.prompt || m.texte || m.paroles || m.style || '';
+    const promptSnippet = rawPrompt.slice(0, 120);
+    const isTermine = m.statut === 'termine';
+    const isPlaying = activeMediaPlayId === m.id;
+    const freshData = mediaPlayers[m.id];
+    const freshUrl = freshData?.url || m.url;
+    const freshUrl2 = freshData?.url_2 || m.url_2;
+
+    const typeLabel =
+      m.type === 'video' ? 'Vidéo' : m.type === 'musique' ? 'Musique' : 'Voix';
+    const typeBadgeClass =
+      m.type === 'video'
+        ? 'bg-[rgba(139,92,246,0.16)] text-[#c4b5fd] border-[rgba(139,92,246,0.35)]'
+        : m.type === 'musique'
+        ? 'bg-[rgba(255,176,32,0.15)] text-[var(--alerte)] border-[rgba(255,176,32,0.35)]'
+        : 'bg-[rgba(56,189,248,0.15)] text-[#7dd3fc] border-[rgba(56,189,248,0.35)]';
+
+    return (
+      <div
+        key={`media-${m.id}`}
+        className="bg-[var(--carte)] rounded-[16px] p-4 border border-[var(--bord)] hover:border-[var(--bord-fort)] transition space-y-3 min-w-0"
+      >
+        <div
+          className={`flex items-start justify-between gap-2 ${isTermine ? 'cursor-pointer select-none' : ''}`}
+          onClick={() => {
+            if (isTermine) {
+              handleTogglePlayMedia(m);
+            }
+          }}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center shrink-0">
+              {m.type === 'video' ? (
+                <Video className="w-4 h-4" />
+              ) : m.type === 'musique' ? (
+                <Music className="w-4 h-4" />
+              ) : (
+                <Mic className="w-4 h-4" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {showTypeBadge ? (
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${typeBadgeClass}`}
+                  >
+                    {typeLabel}
+                  </span>
+                ) : (
+                  <span className="text-xs font-bold text-[var(--texte)] truncate">
+                    {typeLabel}
+                  </span>
+                )}
+                {typeof m.cout === 'number' && (
+                  <span className="text-[10px] font-bold text-[var(--alerte)] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] px-1.5 py-0.5 rounded-md">
+                    {m.cout} cr
+                  </span>
+                )}
+              </div>
+              <span
+                className="text-[11px] text-[var(--texte-doux)] block mt-0.5"
+                title={formatFrenchDate(m.created_at)}
+              >
+                {formatRelativeFrenchDate(m.created_at)}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+            {isTermine ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[rgba(47,211,154,0.14)] text-[var(--ok)] border border-[rgba(47,211,154,0.3)]">
+                <CheckCircle2 className="w-3 h-3" />
+                <span>Terminé</span>
+              </span>
+            ) : m.statut === 'echec' || m.statut === 'erreur' ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--danger-fond)] text-[var(--danger-texte)] border border-[var(--danger-bordure)]">
+                <AlertCircle className="w-3 h-3" />
+                <span>Échec</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-doux)] text-[#8fb3ff] border border-[rgba(26,92,255,0.3)]">
+                <Loader2 className="w-3 h-3 animate-spin" />
+                <span>En cours</span>
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteMedia(m)}
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[10px] text-[var(--texte-doux)] hover:text-[var(--danger-texte)] hover:bg-[var(--danger-fond)] transition cursor-pointer"
+              title="Supprimer"
+              aria-label="Supprimer cette création"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {promptSnippet && (
+          <p className="text-xs text-[var(--texte-doux)] italic line-clamp-2 leading-relaxed">
+            « {promptSnippet} »
+          </p>
+        )}
+
+        {isTermine && isPlaying && (
+          <div className="pt-2.5 border-t border-[var(--bord)] space-y-3">
+            {freshData?.loading ? (
+              <div className="py-4 flex items-center justify-center gap-2 text-xs text-[var(--texte-doux)]">
+                <Loader2 className="w-4 h-4 animate-spin text-[var(--accent)]" />
+                <span>Chargement du lecteur…</span>
+              </div>
+            ) : freshData?.error ? (
+              <p className="text-xs text-[var(--danger-texte)] py-1">{freshData.error}</p>
+            ) : m.type === 'video' ? (
+              <div className="space-y-2.5">
+                {freshUrl ? (
+                  <video
+                    controls
+                    playsInline
+                    src={freshUrl}
+                    className="w-full rounded-[12px] bg-black max-h-[340px]"
+                  />
+                ) : (
+                  <p className="text-xs text-[var(--texte-doux)]">Vidéo indisponible</p>
+                )}
+                {freshUrl && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => downloadMediaFile(freshUrl, 'visora-video.mp4')}
+                      className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white rounded-[12px] text-xs font-bold transition active:scale-95 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Télécharger (.mp4)</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : m.type === 'musique' ? (
+              <div className="space-y-2.5">
+                <div className="bg-[var(--fond-2)] rounded-[12px] p-3 border border-[var(--bord)] space-y-2">
+                  <div className="flex items-center justify-between text-xs font-semibold text-[var(--texte)]">
+                    <span>Version 1</span>
+                    {freshUrl && (
+                      <button
+                        type="button"
+                        onClick={() => downloadMediaFile(freshUrl, 'visora-musique-1.mp3')}
+                        className="inline-flex items-center gap-1 text-xs text-[#8fb3ff] hover:underline cursor-pointer min-h-[32px]"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Télécharger .mp3</span>
+                      </button>
+                    )}
+                  </div>
+                  {freshUrl ? (
+                    <audio controls src={freshUrl} className="w-full h-10" />
+                  ) : (
+                    <p className="text-xs text-[var(--texte-doux)]">Audio 1 indisponible</p>
+                  )}
+                </div>
+
+                {freshUrl2 && (
+                  <div className="bg-[var(--fond-2)] rounded-[12px] p-3 border border-[var(--bord)] space-y-2">
+                    <div className="flex items-center justify-between text-xs font-semibold text-[var(--texte)]">
+                      <span>Version 2</span>
+                      <button
+                        type="button"
+                        onClick={() => downloadMediaFile(freshUrl2, 'visora-musique-2.mp3')}
+                        className="inline-flex items-center gap-1 text-xs text-[#8fb3ff] hover:underline cursor-pointer min-h-[32px]"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Télécharger .mp3</span>
+                      </button>
+                    </div>
+                    <audio controls src={freshUrl2} className="w-full h-10" />
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {freshUrl ? (
+                  <audio controls src={freshUrl} className="w-full h-10" />
+                ) : (
+                  <p className="text-xs text-[var(--texte-doux)]">Audio indisponible</p>
+                )}
+                {freshUrl && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => downloadMediaFile(freshUrl, 'visora-voix.wav')}
+                      className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white rounded-[12px] text-xs font-bold transition active:scale-95 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Télécharger (.wav)</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {isTermine && (
+          <div className="flex items-center justify-between pt-2 border-t border-[var(--bord)]">
+            <button
+              type="button"
+              onClick={() => handleTogglePlayMedia(m)}
+              className={`min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[12px] text-xs font-bold transition active:scale-95 cursor-pointer ${
+                isPlaying
+                  ? 'bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)]'
+                  : 'bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white'
+              }`}
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>{isPlaying ? 'Masquer' : 'Lire'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteMedia(m)}
+              className="min-h-[44px] px-3 py-2 rounded-[12px] inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--danger-texte)] hover:bg-[var(--danger-fond)] transition cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Supprimer</span>
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderUnifiedMotionCard = (proj: MotionProjectRecord) => {
+    const modeleDef = MODELES_MOTION.find((m) => m.id === proj.modele);
+    const isRenaming = renamingMotionId === proj.id;
+    const isBusyRename = isRenamingMotionId === proj.id;
+    const isBusyDuplicate = duplicatingMotionId === proj.id;
+
+    return (
+      <article
+        key={`motion-${proj.id}`}
+        className="bg-[var(--carte)] rounded-[16px] p-4 border border-[var(--bord)] hover:border-[var(--bord-fort)] transition flex flex-col justify-between gap-3 min-w-0"
+      >
+        <div className="flex items-start gap-3 min-w-0">
+          <MotionProjectThumbnail project={proj} compact />
+
+          <div className="min-w-0 flex-1 space-y-1">
+            {isRenaming ? (
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={renameMotionDraft}
+                    disabled={isBusyRename}
+                    onChange={(e) => setRenameMotionDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleConfirmInlineRenameMotion(proj.id);
+                      } else if (e.key === 'Escape') {
+                        setRenamingMotionId(null);
+                      }
+                    }}
+                    autoFocus
+                    className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-[12px] border text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--fond)] border-[var(--bord-fort)] text-[var(--texte)]"
+                  />
+                  <button
+                    type="button"
+                    disabled={isBusyRename}
+                    onClick={() => handleConfirmInlineRenameMotion(proj.id)}
+                    className="min-w-[44px] min-h-[44px] rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50"
+                    aria-label="Valider le nouveau nom"
+                  >
+                    {isBusyRename ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isBusyRename}
+                    onClick={() => setRenamingMotionId(null)}
+                    className="min-w-[44px] min-h-[44px] rounded-[12px] bg-[var(--carte-2)] text-[var(--texte-doux)] hover:text-[var(--texte)] flex items-center justify-center shrink-0 cursor-pointer"
+                    aria-label="Annuler le renommage"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                {renameMotionError && (
+                  <p className="text-[11px] text-[var(--erreur)]">{renameMotionError}</p>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[rgba(236,72,153,0.16)] text-[#f9a8d4] border border-[rgba(236,72,153,0.35)]">
+                  Motion
+                </span>
+                <h4 className="text-sm font-bold text-[var(--texte)] truncate" title={proj.nom}>
+                  {proj.nom}
+                </h4>
+              </div>
+            )}
+
+            <div
+              className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--texte-doux)]"
+              title={formatFrenchDate(proj.created_at)}
+            >
+              <span className="font-semibold text-[#8fb3ff]">
+                {modeleDef ? modeleDef.nom : 'Modèle'}
+              </span>
+              <span>·</span>
+              <span>{proj.format}</span>
+              <span>·</span>
+              <span>{proj.duree} s</span>
+              <span>·</span>
+              <span>{formatRelativeFrenchDate(proj.created_at)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="pt-2 border-t border-[var(--bord)] grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (onReeditMotionProject) onReeditMotionProject(proj);
+              else onGoToChat();
+            }}
+            className="min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+          >
+            <Edit3 className="w-3.5 h-3.5 shrink-0" />
+            <span>Rééditer</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isBusyDuplicate}
+            onClick={() => handleDuplicateMotion(proj)}
+            className="min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+          >
+            {isBusyDuplicate ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+            ) : (
+              <Copy className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span>Dupliquer</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setRenamingMotionId(proj.id);
+              setRenameMotionDraft(proj.nom);
+              setRenameMotionError(null);
+            }}
+            className="min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--fond)] hover:bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte)] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+          >
+            <Pencil className="w-3.5 h-3.5 shrink-0" />
+            <span>Renommer</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setConfirmDeleteMotion(proj)}
+            className="min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--danger-fond)] hover:brightness-110 border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5 shrink-0" />
+            <span>Supprimer</span>
+          </button>
+        </div>
+      </article>
+    );
+  };
+
   const renderPreviewBlock = (block: DocxBlock, index: number) => {
     if (block.type === 'titre') {
       if (block.niveau === 1) {
@@ -594,7 +1376,11 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     if (block.type === 'liste') {
       const elements = Array.isArray(block.elements) ? block.elements : [];
       return (
-        <ul key={index} className="list-disc pl-5 my-2 space-y-1 text-xs sm:text-sm text-slate-700" style={{ fontFamily: 'Calibri, sans-serif' }}>
+        <ul
+          key={index}
+          className="list-disc pl-5 my-2 space-y-1 text-xs sm:text-sm text-slate-700"
+          style={{ fontFamily: 'Calibri, sans-serif' }}
+        >
           {elements.map((el, elIdx) => (
             <li key={elIdx}>{el}</li>
           ))}
@@ -636,7 +1422,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
           <img
             src={block.image}
             alt={block.legende || 'Figure extraite'}
-            className="max-w-full rounded-lg border border-slate-200/80 shadow-2xs object-contain"
+            className="max-w-full rounded-lg border border-slate-200/80 object-contain"
           />
           {block.legende && block.legende.trim() && (
             <p className="mt-1 text-xs text-slate-500 italic text-center">
@@ -650,715 +1436,524 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     return null;
   };
 
-  return (
-    <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden">
-      {/* Header épinglé */}
-      <header className="bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-4 py-2.5 sm:py-3 shrink-0 flex items-center justify-between z-30 select-none">
-        <div className="flex items-center gap-2">
-          {onOpenMenu && (
-            <button
-              type="button"
-              onClick={onOpenMenu}
-              className="lg:hidden p-1.5 sm:p-2 -ml-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer"
-              aria-label="Ouvrir le menu"
-              title="Menu principal"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-          )}
-          <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white leading-tight">Historique des fichiers</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Tes documents convertis en fichiers Word (.docx)
-            </p>
-          </div>
+  const renderMediaListSection = (
+    items: MediaRecord[],
+    emptyTitle: string,
+    emptyDesc: string,
+    countLabel: string,
+    emptyIcon: React.ReactNode
+  ) => {
+    if (loadingMedias) {
+      return (
+        <div className="py-16 flex flex-col items-center justify-center text-[var(--texte-doux)]">
+          <Loader2 className="w-8 h-8 animate-spin text-[var(--accent)] mb-2" />
+          <p className="text-sm font-medium">Chargement…</p>
         </div>
-        <PWAInstallButton />
-      </header>
+      );
+    }
+
+    if (mediasError) {
+      return (
+        <div className="py-12 px-4 text-center bg-[var(--carte)] rounded-[16px] border border-[var(--danger-bordure)] my-3 space-y-3">
+          <div className="w-12 h-12 rounded-[14px] bg-[var(--danger-fond)] text-[var(--erreur)] flex items-center justify-center mx-auto">
+            <AlertCircle className="w-6 h-6" />
+          </div>
+          <h3 className="text-sm font-bold text-[var(--texte)]">{mediasError}</h3>
+          <button
+            type="button"
+            onClick={() => loadMedias()}
+            className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer"
+          >
+            <RotateCw className="w-3.5 h-3.5" />
+            <span>Réessayer</span>
+          </button>
+        </div>
+      );
+    }
+
+    if (items.length === 0) {
+      return (
+        <div className="py-12 px-4 text-center bg-[var(--carte)] rounded-[16px] border border-[var(--bord)] my-3 space-y-3">
+          <div className="w-14 h-14 rounded-[16px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center mx-auto">
+            {emptyIcon}
+          </div>
+          <h3 className="font-title text-sm font-bold text-[var(--texte)]">{emptyTitle}</h3>
+          <p className="text-xs text-[var(--texte-doux)] max-w-xs mx-auto leading-relaxed">
+            {emptyDesc}
+          </p>
+          <button
+            type="button"
+            onClick={() => onTabChange?.('studio')}
+            className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer"
+          >
+            <span>Aller au Studio</span>
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-3 pb-4">
+        <div className="flex items-center justify-between px-1">
+          <span className="text-xs text-[var(--texte-doux)] font-semibold">
+            {items.length} {countLabel}{items.length > 1 ? 's' : ''}
+          </span>
+          <button
+            type="button"
+            onClick={() => loadMedias()}
+            className="min-h-[44px] px-2 text-xs text-[#8fb3ff] hover:underline flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Actualiser</span>
+          </button>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
+          {items.map((m) => renderMediaCard(m, false))}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden bg-[var(--fond)] text-[var(--texte)]">
+      {!embedded && (
+        <header className="bg-[var(--fond-2)] border-b border-[var(--bord)] px-3 sm:px-4 py-2.5 sm:py-3 shrink-0 flex items-center justify-between z-30 select-none">
+          <div className="flex items-center gap-2">
+            {onOpenMenu && (
+              <button
+                type="button"
+                onClick={onOpenMenu}
+                className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center -ml-1 text-[var(--texte-doux)] hover:bg-[var(--carte)] rounded-[12px] transition cursor-pointer"
+                aria-label="Ouvrir le menu"
+                title="Menu principal"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+            )}
+            <div>
+              <h2 className="font-title text-base font-bold text-[var(--texte)] leading-tight">
+                Historique des créations
+              </h2>
+              <p className="text-xs text-[var(--texte-doux)] mt-0.5">
+                Documents, médias, projets Motion et images
+              </p>
+            </div>
+          </div>
+          <PWAInstallButton />
+        </header>
+      )}
 
       {/* Zone centrale qui défile */}
       <div
-        className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-4"
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-5"
         style={{ overscrollBehavior: 'contain' }}
       >
-        <div className="max-w-5xl mx-auto w-full space-y-3">
-
-      {errorMsg && (
-        <div className="m-3 p-3 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-center justify-between">
-          <span>{errorMsg}</span>
-          <button
-            onClick={() => setErrorMsg(null)}
-            className="text-red-600 font-bold hover:text-red-800"
-          >
-            ✕
-          </button>
-        </div>
-      )}
-
-      {/* Switcher Documents / Images / Médias */}
-      <div className="flex p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl max-w-sm mx-auto mb-3 gap-1">
-        <button
-          type="button"
-          onClick={() => setSection('documents')}
-          className={`flex-1 py-1.5 px-2.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5 ${
-            section === 'documents'
-              ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-2xs'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-          }`}
-        >
-          <FileText className="w-3.5 h-3.5" />
-          <span>Documents</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setSection('images');
-            loadImages();
-          }}
-          className={`flex-1 py-1.5 px-2.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5 ${
-            section === 'images'
-              ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-2xs'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-          }`}
-        >
-          <ImageIcon className="w-3.5 h-3.5" />
-          <span>Images</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setSection('medias');
-            loadMedias();
-          }}
-          className={`flex-1 py-1.5 px-2.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5 ${
-            section === 'medias'
-              ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-2xs'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-          }`}
-        >
-          <Video className="w-3.5 h-3.5" />
-          <span>Vidéos et audios</span>
-        </button>
-      </div>
-
-      {/* Main Content */}
-      {section === 'medias' ? (
-        loadingMedias ? (
-          <div className="py-20 flex flex-col items-center justify-center text-slate-400">
-            <Loader2 className="w-8 h-8 animate-spin text-blue-600 mb-2" />
-            <p className="text-sm font-medium text-slate-600 dark:text-slate-300">Chargement de tes vidéos et audios…</p>
-          </div>
-        ) : mediasError ? (
-          <div className="py-16 px-4 text-center bg-white dark:bg-slate-800 rounded-3xl border border-red-200 dark:border-red-900/60 my-4 shadow-2xs">
-            <div className="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-950/60 text-red-600 flex items-center justify-center mx-auto mb-3">
-              <AlertCircle className="w-6 h-6" />
+        <div className="max-w-5xl mx-auto w-full space-y-4">
+          {/* En-tête de section dans le shell unifié */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h1 className="font-title text-lg sm:text-xl font-extrabold text-[var(--texte)]">
+                Historique
+              </h1>
+              <p className="text-xs text-[var(--texte-doux)] mt-0.5">
+                Retrouve tous tes documents convertis, vidéos, voix, musiques, Motion et images
+              </p>
             </div>
-            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
-              {mediasError}
-            </h3>
             <button
               type="button"
-              onClick={() => loadMedias()}
-              className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer"
+              onClick={loadAllSources}
+              disabled={isAnyLoading}
+              className="min-h-[44px] px-3.5 py-2 rounded-[12px] bg-[var(--carte)] hover:bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte)] text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
             >
-              <RotateCw className="w-3.5 h-3.5" />
-              <span>Réessayer</span>
+              <RefreshCw className={`w-3.5 h-3.5 ${isAnyLoading ? 'animate-spin' : ''}`} />
+              <span>Actualiser</span>
             </button>
           </div>
-        ) : medias.length === 0 ? (
-          <div className="py-16 px-4 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/80 dark:border-slate-700 my-4 shadow-2xs">
-            <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-3">
-              <Video className="w-7 h-7" />
-            </div>
-            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">Aucune vidéo ni aucun audio pour le moment</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 max-w-xs mx-auto leading-relaxed">
-              Utilise le bouton « + » dans le chat pour créer une vidéo ou générer un enregistrement audio.
-            </p>
-            <button
-              type="button"
-              onClick={onGoToChat}
-              className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer"
-            >
-              <span>Aller au Chat</span>
-            </button>
-          </div>
-        ) : (
-          <div className="space-y-3 pb-4">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-semibold">
-                {medias.length} création{medias.length > 1 ? 's' : ''} (vidéos et audios)
+
+          {errorMsg && (
+            <div className="p-3 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 min-w-0">
+                <AlertCircle className="w-4 h-4 shrink-0 text-[var(--erreur)]" />
+                <span className="break-words">{errorMsg}</span>
               </span>
               <button
                 type="button"
-                onClick={() => loadMedias()}
-                className="text-xs text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer"
+                onClick={() => setErrorMsg(null)}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/10 transition cursor-pointer shrink-0"
+                aria-label="Fermer le message"
               >
-                <RefreshCw className="w-3 h-3" />
-                <span>Actualiser</span>
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
-              {medias.map((m) => {
-                const rawPrompt = m.description || m.titre || m.prompt || m.texte || m.paroles || m.style || '';
-                const promptSnippet = rawPrompt.slice(0, 100);
-                const isTermine = m.statut === 'termine';
-                const isPlaying = activeMediaPlayId === m.id;
-                const freshData = mediaPlayers[m.id];
-                const freshUrl = freshData?.url || m.url;
-                const freshUrl2 = freshData?.url_2 || m.url_2;
+          )}
 
-                return (
+          {/* Barre de filtres défilante horizontalement */}
+          <div
+            className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"
+            role="tablist"
+            aria-label="Filtrer l'historique par type"
+          >
+            {filterPills.map((pill) => {
+              const isActive = section === pill.id;
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => {
+                    setSection(pill.id);
+                    pill.onSelect?.();
+                  }}
+                  className={`min-h-[44px] px-3.5 py-2 rounded-[12px] text-xs font-bold transition cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap border ${
+                    isActive
+                      ? 'bg-[var(--accent)] text-white border-[var(--accent)] shadow-sm'
+                      : 'bg-[var(--carte)] text-[var(--texte-doux)] border-[var(--bord)] hover:text-[var(--texte)] hover:border-[var(--bord-fort)]'
+                  }`}
+                >
+                  {pill.icon}
+                  <span>{pill.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Contenu selon filtre actif */}
+          {section === 'tout' ? (
+            isAnyLoading && unifiedItems.length === 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                {[1, 2, 3, 4].map((idx) => (
                   <div
-                    key={m.id}
-                    className="bg-white dark:bg-slate-800 rounded-3xl p-4 border border-slate-200/90 dark:border-slate-700 shadow-2xs space-y-3"
+                    key={idx}
+                    className="rounded-[16px] border border-[var(--bord)] bg-[var(--carte)] p-4 space-y-3 animate-pulse"
                   >
-                    <div
-                      className={`flex items-center justify-between gap-2 ${isTermine ? 'cursor-pointer select-none' : ''}`}
-                      onClick={() => {
-                        if (isTermine) {
-                          handleTogglePlayMedia(m);
-                        }
-                      }}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                          {m.type === 'video' ? (
-                            <Video className="w-4 h-4" />
-                          ) : m.type === 'musique' ? (
-                            <Music className="w-4 h-4" />
-                          ) : (
-                            <Mic className="w-4 h-4" />
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                              {m.type === 'video' ? 'Vidéo' : m.type === 'musique' ? 'Musique' : 'Voix'}
-                            </span>
-                            {typeof m.cout === 'number' && (
-                              <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.2 rounded-md">
-                                {m.cout} cr
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-[10px] text-slate-400">
-                            {formatFrenchDate(m.created_at)}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                        {isTermine ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
-                            <CheckCircle2 className="w-3 h-3" />
-                            <span>Terminé</span>
-                          </span>
-                        ) : (m.statut === 'echec' || m.statut === 'erreur') ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300">
-                            <AlertCircle className="w-3 h-3" />
-                            <span>Échec</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300">
-                            <Loader2 className="w-3 h-3 animate-spin" />
-                            <span>En cours</span>
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteMedia(m)}
-                          className="p-1 rounded-lg text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition cursor-pointer"
-                          title="Supprimer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-[10px] bg-[var(--carte-2)]" />
+                      <div className="space-y-1.5 flex-1">
+                        <div className="h-3.5 w-2/3 rounded bg-[var(--carte-2)]" />
+                        <div className="h-2.5 w-1/3 rounded bg-[var(--carte-2)]" />
                       </div>
                     </div>
-
-                    {promptSnippet && (
-                      <p className="text-xs text-slate-600 dark:text-slate-300 italic line-clamp-2">
-                        « {promptSnippet} »
-                      </p>
-                    )}
-
-                    {/* Lecteur affiché si "Lire" ou clic sur la ligne terminée */}
-                    {isTermine && isPlaying && (
-                      <div className="pt-2 border-t border-slate-100 dark:border-slate-700/60 space-y-3">
-                        {freshData?.loading ? (
-                          <div className="py-4 flex items-center justify-center gap-2 text-xs text-slate-500">
-                            <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
-                            <span>Chargement du lecteur…</span>
-                          </div>
-                        ) : freshData?.error ? (
-                          <p className="text-xs text-red-500 py-1">{freshData.error}</p>
-                        ) : m.type === 'video' ? (
-                          <div className="space-y-2">
-                            {freshUrl ? (
-                              <video
-                                controls
-                                playsInline
-                                src={freshUrl}
-                                className="w-full rounded-2xl bg-black max-h-[340px]"
-                              />
-                            ) : (
-                              <p className="text-xs text-slate-400">Vidéo indisponible</p>
-                            )}
-                            {freshUrl && (
-                              <div className="flex justify-end">
-                                <button
-                                  type="button"
-                                  onClick={() => downloadMediaFile(freshUrl, 'visora-video.mp4')}
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer"
-                                >
-                                  <Download className="w-3.5 h-3.5" />
-                                  <span>Télécharger (.mp4)</span>
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        ) : m.type === 'musique' ? (
-                          <div className="space-y-2.5">
-                            {/* Version 1 */}
-                            <div className="bg-slate-50 dark:bg-slate-900/60 rounded-2xl p-3 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
-                              <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300">
-                                <span>Version 1</span>
-                                {freshUrl && (
-                                  <button
-                                    type="button"
-                                    onClick={() => downloadMediaFile(freshUrl, 'visora-musique-1.mp3')}
-                                    className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                                  >
-                                    <Download className="w-3 h-3" />
-                                    <span>Télécharger .mp3</span>
-                                  </button>
-                                )}
-                              </div>
-                              {freshUrl ? (
-                                <audio controls src={freshUrl} className="w-full h-10" />
-                              ) : (
-                                <p className="text-xs text-slate-400">Audio 1 indisponible</p>
-                              )}
-                            </div>
-
-                            {/* Version 2 */}
-                            {freshUrl2 && (
-                              <div className="bg-slate-50 dark:bg-slate-900/60 rounded-2xl p-3 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
-                                <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300">
-                                  <span>Version 2</span>
-                                  <button
-                                    type="button"
-                                    onClick={() => downloadMediaFile(freshUrl2, 'visora-musique-2.mp3')}
-                                    className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                                  >
-                                    <Download className="w-3 h-3" />
-                                    <span>Télécharger .mp3</span>
-                                  </button>
-                                </div>
-                                <audio controls src={freshUrl2} className="w-full h-10" />
-                              </div>
-                            )}
-                          </div>
-                        ) : (
-                          /* Voix / Audio */
-                          <div className="space-y-2">
-                            {freshUrl ? (
-                              <audio controls src={freshUrl} className="w-full h-10" />
-                            ) : (
-                              <p className="text-xs text-slate-400">Audio indisponible</p>
-                            )}
-                            {freshUrl && (
-                              <div className="flex justify-end">
-                                <button
-                                  type="button"
-                                  onClick={() => downloadMediaFile(freshUrl, 'visora-voix.wav')}
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer"
-                                >
-                                  <Download className="w-3.5 h-3.5" />
-                                  <span>Télécharger (.wav)</span>
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Actions de bas de carte pour média terminé */}
-                    {isTermine && (
-                      <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-700/60">
-                        <button
-                          type="button"
-                          onClick={() => handleTogglePlayMedia(m)}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer ${
-                            isPlaying
-                              ? 'bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-white'
-                              : 'bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white'
-                          }`}
-                        >
-                          <Play className="w-3 h-3 fill-current" />
-                          <span>{isPlaying ? 'Masquer' : 'Lire'}</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteMedia(m)}
-                          className="inline-flex items-center gap-1 text-[11px] text-red-500 hover:text-red-700 dark:hover:text-red-400 hover:underline cursor-pointer"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                          <span>Supprimer</span>
-                        </button>
-                      </div>
-                    )}
+                    <div className="h-10 rounded-[12px] bg-[var(--carte-2)]" />
                   </div>
-                );
-              })}
-            </div>
-          </div>
-        )
-      ) : section === 'images' ? (
-        loadingImages ? (
-          <div className="py-20 flex flex-col items-center justify-center text-slate-400">
-            <Loader2 className="w-8 h-8 animate-spin text-blue-600 mb-2" />
-            <p className="text-sm font-medium text-slate-600 dark:text-slate-300">Chargement des images…</p>
-          </div>
-        ) : imagesError ? (
-          <div className="py-16 px-4 text-center bg-white dark:bg-slate-800 rounded-3xl border border-red-200 dark:border-red-900/60 my-4 shadow-2xs">
-            <div className="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-950/60 text-red-600 flex items-center justify-center mx-auto mb-3">
-              <AlertCircle className="w-6 h-6" />
-            </div>
-            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
-              Impossible de charger tes images. Réessaie.
-            </h3>
-            <button
-              type="button"
-              onClick={() => loadImages()}
-              className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer"
-            >
-              <RotateCw className="w-3.5 h-3.5" />
-              <span>Réessayer</span>
-            </button>
-          </div>
-        ) : images.length === 0 ? (
-          <div className="py-16 px-4 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200/80 dark:border-slate-700 my-4 shadow-2xs">
-            <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-3">
-              <ImageIcon className="w-7 h-7" />
-            </div>
-            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
-              Tu n'as pas encore créé d'image.
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 max-w-xs mx-auto leading-relaxed">
-              Crée ta première image, affiche ou fiche produit avec Visorax Studio.
-            </p>
-            {onOpenCreateImage ? (
-              <button
-                type="button"
-                onClick={onOpenCreateImage}
-                className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>Créer une image</span>
-              </button>
+                ))}
+              </div>
+            ) : unifiedItems.length === 0 ? (
+              <div className="py-14 px-4 text-center bg-[var(--carte)] rounded-[16px] border border-[var(--bord)] my-2 space-y-3">
+                <div className="w-14 h-14 rounded-[16px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center mx-auto">
+                  <Layers className="w-7 h-7" />
+                </div>
+                <h3 className="font-title text-sm font-bold text-[var(--texte)]">
+                  Aucune création pour le moment
+                </h3>
+                <p className="text-xs text-[var(--texte-doux)] max-w-sm mx-auto leading-relaxed">
+                  Crée une vidéo, une voix, une musique, un Motion, une image ou convertis un document pour tout retrouver ici.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => onTabChange?.('studio')}
+                    className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    <span>Aller au Studio</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onGoToChat}
+                    className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-bold transition active:scale-95 cursor-pointer"
+                  >
+                    <FileText className="w-4 h-4" />
+                    <span>Convertir un document</span>
+                  </button>
+                </div>
+              </div>
             ) : (
+              <div className="space-y-4 pb-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 items-start">
+                  {unifiedItems.map((item) => {
+                    if (item.kind === 'document') {
+                      return renderDocumentCard(item.doc, true);
+                    }
+                    if (item.kind === 'media') {
+                      return renderMediaCard(item.media, true);
+                    }
+                    if (item.kind === 'motion') {
+                      return renderUnifiedMotionCard(item.project);
+                    }
+                    return (
+                      <ImageHistoryCard
+                        key={item.id}
+                        image={item.image}
+                        compactBadge
+                        onZoom={() => setSelectedZoomImage(item.image)}
+                        onUpdateSignedUrl={(id, fresh) => {
+                          onUpdateFreshUrl?.(id, fresh);
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+
+                {hasMore && (
+                  <div className="pt-1 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={handleLoadMore}
+                      disabled={loadingMore}
+                      className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[var(--carte)] hover:bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte)] text-xs font-bold transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                    >
+                      {loadingMore ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-[#8fb3ff]" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4 text-[var(--texte-doux)]" />
+                      )}
+                      <span>Charger plus de documents</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )
+          ) : section === 'motion' ? (
+            <div className="pb-4">
+              <MotionProjectsPanel
+                projects={motionProjects}
+                isLoading={loadingMotionProjects}
+                isLoadingMore={loadingMoreMotionProjects}
+                hasMore={hasMoreMotionProjects}
+                error={motionProjectsError}
+                onRetry={loadMotionProjects}
+                onLoadMore={handleLoadMoreMotion}
+                onReedit={(proj) => {
+                  if (onReeditMotionProject) {
+                    onReeditMotionProject(proj);
+                  } else {
+                    onGoToChat();
+                  }
+                }}
+                onDuplicate={handleDuplicateMotion}
+                onRename={handleRenameMotion}
+                onDelete={handleDeleteMotion}
+                variant="history"
+              />
+            </div>
+          ) : section === 'videos' ? (
+            renderMediaListSection(
+              videoMedias,
+              'Aucune vidéo pour le moment',
+              'Crée ta première vidéo dans le Studio en conversation.',
+              'vidéo',
+              <Video className="w-7 h-7" />
+            )
+          ) : section === 'voix' ? (
+            renderMediaListSection(
+              voiceMedias,
+              'Aucune voix générée pour le moment',
+              'Génère une narration ou un dialogue dans le Studio Voix.',
+              'création vocale',
+              <Mic className="w-7 h-7" />
+            )
+          ) : section === 'musiques' ? (
+            renderMediaListSection(
+              musicMedias,
+              'Aucune musique pour le moment',
+              'Compose ta première musique par description ou paroles dans le Studio.',
+              'musique',
+              <Music className="w-7 h-7" />
+            )
+          ) : section === 'images' ? (
+            loadingImages ? (
+              <div className="py-16 flex flex-col items-center justify-center text-[var(--texte-doux)]">
+                <Loader2 className="w-8 h-8 animate-spin text-[var(--accent)] mb-2" />
+                <p className="text-sm font-medium">Chargement des images…</p>
+              </div>
+            ) : imagesError ? (
+              <div className="py-12 px-4 text-center bg-[var(--carte)] rounded-[16px] border border-[var(--danger-bordure)] my-3 space-y-3">
+                <div className="w-12 h-12 rounded-[14px] bg-[var(--danger-fond)] text-[var(--erreur)] flex items-center justify-center mx-auto">
+                  <AlertCircle className="w-6 h-6" />
+                </div>
+                <h3 className="text-sm font-bold text-[var(--texte)]">
+                  Impossible de charger tes images. Réessaie.
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => loadImages()}
+                  className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer"
+                >
+                  <RotateCw className="w-3.5 h-3.5" />
+                  <span>Réessayer</span>
+                </button>
+              </div>
+            ) : images.length === 0 ? (
+              <div className="py-12 px-4 text-center bg-[var(--carte)] rounded-[16px] border border-[var(--bord)] my-3 space-y-3">
+                <div className="w-14 h-14 rounded-[16px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center mx-auto">
+                  <ImageIcon className="w-7 h-7" />
+                </div>
+                <h3 className="font-title text-sm font-bold text-[var(--texte)]">
+                  Tu n'as pas encore créé d'image.
+                </h3>
+                <p className="text-xs text-[var(--texte-doux)] max-w-xs mx-auto leading-relaxed">
+                  Crée ta première image, affiche ou fiche produit avec Visorax Studio.
+                </p>
+                {onOpenCreateImage ? (
+                  <button
+                    type="button"
+                    onClick={onOpenCreateImage}
+                    className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    <span>Créer une image</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onGoToChat}
+                    className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer"
+                  >
+                    <span>Aller aux Documents</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 pb-4">
+                {images.map((img) => (
+                  <ImageHistoryCard
+                    key={img.id}
+                    image={img}
+                    onZoom={() => setSelectedZoomImage(img)}
+                    onUpdateSignedUrl={(id, fresh) => {
+                      onUpdateFreshUrl?.(id, fresh);
+                    }}
+                  />
+                ))}
+              </div>
+            )
+          ) : loading ? (
+            <div className="py-16 flex flex-col items-center justify-center text-[var(--texte-doux)]">
+              <Loader2 className="w-8 h-8 animate-spin text-[var(--accent)] mb-2" />
+              <p className="text-sm font-medium">Chargement de l'historique…</p>
+            </div>
+          ) : documents.length === 0 ? (
+            <div className="py-12 px-4 text-center bg-[var(--carte)] rounded-[16px] border border-[var(--bord)] my-3 space-y-3">
+              <div className="w-14 h-14 rounded-[16px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center mx-auto">
+                <FileText className="w-7 h-7" />
+              </div>
+              <h3 className="font-title text-sm font-bold text-[var(--texte)]">
+                Aucun document pour le moment
+              </h3>
+              <p className="text-xs text-[var(--texte-doux)] max-w-xs mx-auto leading-relaxed">
+                Envoie ton premier fichier dans Documents pour le convertir en Word, PDF ou image.
+              </p>
               <button
                 type="button"
                 onClick={onGoToChat}
-                className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer"
+                className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer"
               >
-                <span>Aller au Chat</span>
+                <span>Aller aux Documents</span>
               </button>
-            )}
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 pb-4">
-            {images.map((img) => (
-              <ImageHistoryCard
-                key={img.id}
-                image={img}
-                onZoom={() => setSelectedZoomImage(img)}
-                onUpdateSignedUrl={(id, fresh) => {
-                  onUpdateFreshUrl?.(id, fresh);
-                }}
-              />
-            ))}
-          </div>
-        )
-      ) : loading ? (
-          <div className="py-20 flex flex-col items-center justify-center text-slate-400">
-            <Loader2 className="w-8 h-8 animate-spin text-blue-600 mb-2" />
-            <p className="text-sm font-medium text-slate-600">Chargement de l'historique…</p>
-          </div>
-        ) : documents.length === 0 ? (
-          /* Empty State */
-          <div className="py-16 px-4 text-center bg-white rounded-3xl border border-slate-200/80 my-4 shadow-2xs">
-            <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
-              <FileText className="w-7 h-7" />
             </div>
-            <h3 className="text-sm font-bold text-slate-800">Aucun document pour le moment</h3>
-            <p className="text-xs text-slate-500 mt-1.5 max-w-xs mx-auto leading-relaxed">
-              Envoie ton premier fichier dans le chat pour le convertir en Word.
-            </p>
-            <button
-              onClick={onGoToChat}
-              className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer"
-            >
-              Aller au Chat
-            </button>
-          </div>
-        ) : (
-          /* Documents List */
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-            {documents.map((doc) => {
-              const isFinished = doc.statut === 'termine';
-              const isError = doc.statut === 'erreur';
-              const isPending = doc.statut === 'en_cours';
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 pb-4">
+              {documents.map((doc) => renderDocumentCard(doc, false))}
 
-              return (
-                <div
-                  key={doc.id}
-                  className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs transition hover:border-slate-300"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <FileText className="w-4 h-4 text-slate-400 shrink-0" />
-                        <h4 className="text-sm font-bold text-slate-900 truncate">
-                          {doc.nom_fichier}
-                        </h4>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                        <span className="flex items-center gap-1 text-[11px] text-slate-500">
-                          <Clock className="w-3 h-3 text-slate-400" />
-                          {formatFrenchDate(doc.created_at)}
-                        </span>
-
-                        {/* Status Pills */}
-                        {isFinished && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                            Terminé
-                          </span>
-                        )}
-
-                        {isPending && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/60">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                            En cours
-                          </span>
-                        )}
-
-                        {isError && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 text-red-700 border border-red-200/60">
-                            <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-                            Erreur
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Error text notice if failed */}
-                      {isError && (
-                        <p className="mt-2 text-xs font-medium text-red-600 flex items-center gap-1.5">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                          <span>La lecture a échoué</span>
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Actions Bar */}
-                  <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-                    {/* Finished document actions */}
-                    {isFinished && (
-                      <>
-                        {/* Quick preview button */}
-                        <button
-                          type="button"
-                          onClick={() => handleOpenPreview(doc)}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition active:scale-95 cursor-pointer"
-                          title="Aperçu rapide du texte extrait"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Aperçu</span>
-                        </button>
-
-                        {/* Download .docx button */}
-                        <button
-                          type="button"
-                          onClick={() => handleExportRow(doc, 'docx')}
-                          disabled={Boolean(rowExportState)}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-semibold shadow-xs transition active:scale-95 disabled:opacity-50 cursor-pointer"
-                        >
-                          {rowExportState?.docId === doc.id && rowExportState.type === 'docx' ? (
-                            <>
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              <span>Préparation…</span>
-                            </>
-                          ) : (
-                            <>
-                              <Download className="w-3.5 h-3.5" />
-                              <span>Télécharger .docx</span>
-                            </>
-                          )}
-                        </button>
-
-                        {/* PDF export button */}
-                        <button
-                          type="button"
-                          onClick={() => handleExportRow(doc, 'pdf')}
-                          disabled={Boolean(rowExportState)}
-                          className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 border border-slate-200 text-xs font-semibold transition active:scale-95 disabled:opacity-50 cursor-pointer"
-                          title="Exporter en PDF"
-                        >
-                          {rowExportState?.docId === doc.id && rowExportState.type === 'pdf' ? (
-                            <>
-                              <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
-                              <span>Préparation…</span>
-                            </>
-                          ) : (
-                            <>
-                              <FileText className="w-3.5 h-3.5 text-red-500" />
-                              <span>PDF</span>
-                            </>
-                          )}
-                        </button>
-
-                        {/* Image export button */}
-                        <button
-                          type="button"
-                          onClick={() => handleExportRow(doc, 'image')}
-                          disabled={Boolean(rowExportState)}
-                          className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 border border-slate-200 text-xs font-semibold transition active:scale-95 disabled:opacity-50 cursor-pointer"
-                          title="Exporter en Image (PNG)"
-                        >
-                          {rowExportState?.docId === doc.id && rowExportState.type === 'image' ? (
-                            <>
-                              <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
-                              <span>Préparation…</span>
-                            </>
-                          ) : (
-                            <>
-                              <ImageIcon className="w-3.5 h-3.5 text-emerald-600" />
-                              <span>Image</span>
-                            </>
-                          )}
-                        </button>
-                      </>
+              {hasMore && (
+                <div className="pt-2 pb-2 text-center md:col-span-2 xl:col-span-3">
+                  <button
+                    type="button"
+                    onClick={handleLoadMore}
+                    disabled={loadingMore}
+                    className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[var(--carte)] hover:bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte)] text-xs font-bold transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                  >
+                    {loadingMore ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-[#8fb3ff]" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-[var(--texte-doux)]" />
                     )}
-
-                    {/* Delete button (available for finished and error documents) */}
-                    {(isFinished || isError) && (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteDoc(doc)}
-                        disabled={deletingId === doc.id}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-slate-500 hover:text-red-600 hover:bg-red-50 border border-slate-200 hover:border-red-200 text-xs font-semibold transition active:scale-95 disabled:opacity-50 cursor-pointer"
-                        title="Supprimer ce document"
-                      >
-                        {deletingId === doc.id ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Trash2 className="w-3.5 h-3.5" />
-                        )}
-                        <span>Supprimer</span>
-                      </button>
-                    )}
-                  </div>
+                    <span>Voir plus</span>
+                  </button>
                 </div>
-              );
-            })}
-
-            {/* Load More Button */}
-            {hasMore && (
-              <div className="pt-2 pb-4 text-center md:col-span-2 xl:col-span-3">
-                <button
-                  type="button"
-                  onClick={handleLoadMore}
-                  disabled={loadingMore}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold shadow-2xs transition active:scale-95 disabled:opacity-50 cursor-pointer"
-                >
-                  {loadingMore ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4 text-slate-400" />
-                  )}
-                  <span>Voir plus</span>
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Pied de page épinglé */}
-      <footer
-        className="shrink-0 bg-white border-t border-slate-200/80 z-30 px-2 py-1 select-none"
-        style={{ paddingBottom: 'max(0.25rem, env(safe-area-inset-bottom))' }}
-      >
-        <BottomNav
-          activeTab="history"
-          onTabChange={(tab) => {
-            if (tab === 'chat') {
-              onGoToChat();
-              onTabChange?.('chat');
-            } else if (tab === 'tools') {
-              onTabChange?.('tools');
-            } else {
-              onTabChange?.('history');
-            }
-          }}
-        />
-      </footer>
+      {!embedded && (
+        <footer
+          className="shrink-0 bg-[var(--fond-2)] border-t border-[var(--bord)] z-30 px-2 py-1 select-none"
+          style={{ paddingBottom: 'max(0.25rem, env(safe-area-inset-bottom))' }}
+        >
+          <BottomNav
+            activeTab="history"
+            onTabChange={(tab) => {
+              if (tab === 'chat') {
+                onGoToChat();
+                onTabChange?.('chat');
+              } else if (tab === 'tools') {
+                onTabChange?.('tools');
+              } else {
+                onTabChange?.('history');
+              }
+            }}
+          />
+        </footer>
+      )}
+
+      {/* Aperçu rapide du document */}
       {previewDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-2xs p-3 sm:p-4 animate-in fade-in">
-          <div className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-100 flex flex-col max-h-[85vh] overflow-hidden">
-            {/* Modal Header */}
-            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 shrink-0">
+        <div className="studio-modal-backdrop" onClick={handleClosePreview}>
+          <div
+            className="studio-modal-shell bg-[var(--carte)] border-[var(--bord-fort)] shadow-2xl max-w-lg"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3.5 border-b border-[var(--bord)] flex items-center justify-between bg-[var(--fond-2)] shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="p-2 rounded-xl bg-blue-100 text-blue-700 shrink-0">
+                <div className="p-2 rounded-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] shrink-0">
                   <FileText className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-slate-900 truncate">
+                  <h3 className="font-title text-sm font-bold text-[var(--texte)] truncate">
                     {previewDoc.nom_fichier}
                   </h3>
-                  <p className="text-[11px] text-slate-500">Aperçu rapide du texte extrait</p>
+                  <p className="text-[11px] text-[var(--texte-doux)]">Aperçu rapide du texte extrait</p>
                 </div>
               </div>
 
               <button
                 type="button"
                 onClick={handleClosePreview}
-                className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition cursor-pointer"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition cursor-pointer"
+                aria-label="Fermer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Modal Scrollable Body */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-2 bg-white">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-[var(--fond)]">
               {loadingPreview ? (
-                <div className="py-16 flex flex-col items-center justify-center text-slate-400">
-                  <Loader2 className="w-7 h-7 animate-spin text-blue-600 mb-2" />
-                  <p className="text-xs font-semibold text-slate-600">Chargement de l'extrait…</p>
+                <div className="py-16 flex flex-col items-center justify-center text-[var(--texte-doux)]">
+                  <Loader2 className="w-7 h-7 animate-spin text-[var(--accent)] mb-2" />
+                  <p className="text-xs font-semibold">Chargement de l'extrait…</p>
                 </div>
               ) : previewData && Array.isArray(previewData.blocs) && previewData.blocs.length > 0 ? (
-                <div className="space-y-1">
+                <div className="printable-paper bg-white text-slate-900 rounded-[12px] p-4 sm:p-5 space-y-1 shadow-md">
                   {previewData.blocs.map((block, idx) => renderPreviewBlock(block, idx))}
                 </div>
               ) : (
-                <p className="text-xs text-slate-400 italic text-center py-10">
+                <p className="text-xs text-[var(--texte-doux)] italic text-center py-10">
                   Aucun extrait textuel disponible pour ce document.
                 </p>
               )}
             </div>
 
-            {/* Modal Footer */}
-            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 shrink-0">
+            <div
+              className="px-4 py-3 bg-[var(--fond-2)] border-t border-[var(--bord)] flex flex-wrap items-center justify-between gap-3 shrink-0"
+              style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+            >
               <button
                 type="button"
                 onClick={handleClosePreview}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold transition cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded-[12px] border border-[var(--bord-fort)] bg-[var(--carte-2)] text-[var(--texte)] hover:bg-[var(--bord)] text-xs font-bold transition cursor-pointer"
               >
                 Fermer
               </button>
@@ -1376,75 +1971,136 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         </div>
       )}
 
-      {/* Confirmation Dialog for Deletion */}
+      {/* Confirmation suppression document */}
       {confirmDeleteDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-2xs p-4 animate-in fade-in">
-          <div className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl border border-slate-100">
-            <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-3">
-              <Trash2 className="w-6 h-6" />
-            </div>
+        <div className="studio-modal-backdrop" onClick={() => setConfirmDeleteDoc(null)}>
+          <div
+            className="studio-modal-shell bg-[var(--carte)] border-[var(--bord-fort)] shadow-2xl max-w-sm"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-6 text-center space-y-3">
+              <div className="w-12 h-12 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--erreur)] flex items-center justify-center mx-auto">
+                <Trash2 className="w-6 h-6" />
+              </div>
 
-            <h3 className="text-base font-bold text-slate-900 text-center">
-              Supprimer ce document ?
-            </h3>
-            <p className="text-xs text-slate-500 text-center mt-1.5 leading-relaxed">
-              Cette action est définitive. Le document <span className="font-semibold text-slate-700">« {confirmDeleteDoc.nom_fichier} »</span> sera supprimé de ton historique.
-            </p>
+              <h3 className="font-title text-base font-bold text-[var(--texte)]">
+                Supprimer ce document ?
+              </h3>
+              <p className="text-xs text-[var(--texte-doux)] leading-relaxed">
+                Cette action est définitive. Le document{' '}
+                <span className="font-semibold text-[var(--texte)]">« {confirmDeleteDoc.nom_fichier} »</span>{' '}
+                sera supprimé de ton historique.
+              </p>
 
-            <div className="mt-6 flex gap-2.5">
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteDoc(null)}
-                className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition cursor-pointer"
-              >
-                Annuler
-              </button>
-              <button
-                type="button"
-                onClick={() => executeDelete(confirmDeleteDoc)}
-                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold shadow-xs transition cursor-pointer"
-              >
-                Supprimer
-              </button>
+              <div className="pt-2 flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteDoc(null)}
+                  className="flex-1 min-h-[44px] py-2.5 rounded-[12px] border border-[var(--bord-fort)] bg-[var(--carte-2)] text-[var(--texte)] hover:bg-[var(--bord)] text-xs font-bold transition cursor-pointer"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  onClick={() => executeDelete(confirmDeleteDoc)}
+                  className="flex-1 min-h-[44px] py-2.5 rounded-[12px] bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition cursor-pointer"
+                >
+                  Supprimer
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Confirmation Dialog for Media Deletion */}
+      {/* Confirmation suppression média */}
       {confirmDeleteMedia && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-2xs p-4 animate-in fade-in">
-          <div className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-2xl border border-slate-100 dark:border-slate-800">
-            <div className="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto mb-3">
-              <Trash2 className="w-6 h-6" />
+        <div className="studio-modal-backdrop" onClick={() => !deletingMediaId && setConfirmDeleteMedia(null)}>
+          <div
+            className="studio-modal-shell bg-[var(--carte)] border-[var(--bord-fort)] shadow-2xl max-w-sm"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-6 text-center space-y-3">
+              <div className="w-12 h-12 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--erreur)] flex items-center justify-center mx-auto">
+                <Trash2 className="w-6 h-6" />
+              </div>
+
+              <h3 className="font-title text-base font-bold text-[var(--texte)]">
+                Supprimer cette création ?
+              </h3>
+              <p className="text-xs text-[var(--texte-doux)] leading-relaxed">
+                Cette action est définitive. Le média et son fichier associé seront supprimés de ton compte.
+              </p>
+
+              <div className="pt-2 flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteMedia(null)}
+                  disabled={deletingMediaId !== null}
+                  className="flex-1 min-h-[44px] py-2.5 rounded-[12px] border border-[var(--bord-fort)] bg-[var(--carte-2)] text-[var(--texte)] hover:bg-[var(--bord)] text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  onClick={() => executeDeleteMedia(confirmDeleteMedia)}
+                  disabled={deletingMediaId !== null}
+                  className="flex-1 min-h-[44px] py-2.5 rounded-[12px] bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
+                >
+                  {deletingMediaId === confirmDeleteMedia.id && (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  )}
+                  <span>Supprimer</span>
+                </button>
+              </div>
             </div>
+          </div>
+        </div>
+      )}
 
-            <h3 className="text-base font-bold text-slate-900 dark:text-white text-center">
-              Supprimer cette création ?
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 text-center mt-1.5 leading-relaxed">
-              Cette action est définitive. Le média et son fichier associé seront supprimés de ton compte.
-            </p>
+      {/* Confirmation suppression Motion depuis la vue Tout */}
+      {confirmDeleteMotion && (
+        <div
+          className="studio-modal-backdrop"
+          onClick={() => !isDeletingMotionId && setConfirmDeleteMotion(null)}
+        >
+          <div
+            className="studio-modal-shell bg-[var(--carte)] border-[var(--bord-fort)] shadow-2xl max-w-sm"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-6 text-center space-y-3">
+              <div className="w-12 h-12 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--erreur)] flex items-center justify-center mx-auto">
+                <Trash2 className="w-6 h-6" />
+              </div>
 
-            <div className="mt-6 flex gap-2.5">
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteMedia(null)}
-                className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold transition cursor-pointer"
-              >
-                Annuler
-              </button>
-              <button
-                type="button"
-                onClick={() => executeDeleteMedia(confirmDeleteMedia)}
-                disabled={deletingMediaId !== null}
-                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 active:bg-red-800 text-white text-xs font-semibold shadow-xs transition cursor-pointer flex items-center justify-center gap-1.5"
-              >
-                {deletingMediaId === confirmDeleteMedia.id ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : null}
-                <span>Supprimer</span>
-              </button>
+              <h3 className="font-title text-base font-bold text-[var(--texte)]">
+                Supprimer ce projet Motion ?
+              </h3>
+              <p className="text-xs text-[var(--texte-doux)] leading-relaxed break-words">
+                Le projet «{' '}
+                <strong className="text-[var(--texte)]">{confirmDeleteMotion.nom}</strong> » sera
+                supprimé définitivement de ton historique.
+              </p>
+
+              <div className="pt-2 flex gap-2.5">
+                <button
+                  type="button"
+                  disabled={Boolean(isDeletingMotionId)}
+                  onClick={() => setConfirmDeleteMotion(null)}
+                  className="flex-1 min-h-[44px] py-2.5 rounded-[12px] border border-[var(--bord-fort)] bg-[var(--carte-2)] text-[var(--texte)] hover:bg-[var(--bord)] text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(isDeletingMotionId)}
+                  onClick={handleConfirmDeleteMotion}
+                  className="flex-1 min-h-[44px] py-2.5 rounded-[12px] bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
+                >
+                  {isDeletingMotionId && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Supprimer</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1453,67 +2109,70 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
       {/* Zoom Modal (Agrandir l'image au clic) */}
       {selectedZoomImage && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-3 sm:p-5 animate-in fade-in select-none"
+          className="studio-modal-backdrop select-none"
           onClick={() => setSelectedZoomImage(null)}
         >
           <div
-            className="w-full max-w-xl bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[90vh] overflow-hidden select-text"
+            className="studio-modal-shell bg-[var(--carte)] border-[var(--bord-fort)] shadow-2xl max-w-xl select-text"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Modal Header */}
-            <div className="px-4 sm:px-5 py-3 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-900 shrink-0">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300">
+            <div className="px-4 py-3 border-b border-[var(--bord)] flex items-center justify-between bg-[var(--fond-2)] shrink-0">
+              <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-[8px] bg-[var(--accent-doux)] text-[#8fb3ff]">
                   {selectedZoomImage.mode || 'Image'}
                 </span>
                 {(selectedZoomImage.modele === 'premium' || selectedZoomImage.qualite === 'premium') && (
-                  <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-500 text-white shadow-xs">
+                  <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-[8px] bg-[var(--alerte)] text-[#06101f]">
                     Premium
                   </span>
                 )}
-                <span className="text-[11px] text-slate-400 dark:text-slate-500">
-                  {formatFrenchDate(selectedZoomImage.created_at)}
+                <span
+                  className="text-[11px] text-[var(--texte-doux)]"
+                  title={formatFrenchDate(selectedZoomImage.created_at)}
+                >
+                  {formatRelativeFrenchDate(selectedZoomImage.created_at)}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedZoomImage(null)}
-                className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition cursor-pointer"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition cursor-pointer"
                 aria-label="Fermer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Modal Image Display */}
-            <div className="flex-1 overflow-y-auto p-3 sm:p-4 bg-slate-950 flex flex-col items-center justify-center min-h-[220px]">
+            <div className="flex-1 overflow-y-auto p-3 sm:p-4 bg-[var(--fond)] flex flex-col items-center justify-center min-h-[220px]">
               {selectedZoomImage.signedUrl ? (
                 <img
                   src={selectedZoomImage.signedUrl}
                   alt={selectedZoomImage.prompt || 'Image agrandie'}
-                  className="max-h-[60vh] w-auto max-w-full object-contain rounded-xl shadow-lg"
+                  className="max-h-[60vh] w-auto max-w-full object-contain rounded-[12px] shadow-lg"
                 />
               ) : (
-                <div className="text-slate-400 text-center py-12">
+                <div className="text-[var(--texte-doux)] text-center py-12">
                   <ImageIcon className="w-12 h-12 mx-auto mb-2 opacity-60" />
                   <p className="text-xs">Image indisponible</p>
                 </div>
               )}
             </div>
 
-            {/* Modal Footer */}
-            <div className="p-4 bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 space-y-3 shrink-0">
+            <div
+              className="p-4 bg-[var(--fond-2)] border-t border-[var(--bord)] space-y-3 shrink-0"
+              style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+            >
               {selectedZoomImage.prompt && (
-                <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 italic leading-relaxed max-h-24 overflow-y-auto">
+                <p className="text-xs sm:text-sm text-[var(--texte-doux)] italic leading-relaxed max-h-24 overflow-y-auto">
                   « {selectedZoomImage.prompt} »
                 </p>
               )}
 
-              <div className="flex items-center justify-between gap-2.5 pt-1">
+              <div className="flex items-center justify-between gap-2.5">
                 <button
                   type="button"
                   onClick={() => setSelectedZoomImage(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition cursor-pointer"
+                  className="min-h-[44px] px-4 py-2 rounded-[12px] border border-[var(--bord-fort)] bg-[var(--carte-2)] text-[var(--texte)] hover:bg-[var(--bord)] text-xs font-bold transition cursor-pointer"
                 >
                   Fermer
                 </button>
@@ -1532,7 +2191,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                       }
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white rounded-[12px] text-xs font-bold transition active:scale-95 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Télécharger</span>

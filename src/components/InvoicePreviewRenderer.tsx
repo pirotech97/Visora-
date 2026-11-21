@@ -50,10 +50,10 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
   if (options.templateId === 'sobre') {
     return (
       <div
-        className={`bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-3xl p-6 sm:p-10 border border-slate-200 dark:border-slate-800 shadow-sm ${fontClass} ${textSizeClass} transition-all space-y-6`}
+        className={`bg-white dark:bg-[var(--carte)] text-slate-900 dark:text-slate-100 rounded-[16px] p-6 sm:p-10 border border-slate-200 dark:border-[var(--bord)] shadow-sm ${fontClass} ${textSizeClass} transition-all space-y-6`}
       >
         {/* En-tête simple avec logo facultatif */}
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-slate-200 dark:border-[var(--bord)] pb-5">
           <div className="flex items-center gap-4">
             {options.logoUrl && (
               <img
@@ -72,7 +72,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
                   type="text"
                   value={doc.numero}
                   onChange={(e) => onChange({ ...doc, numero: e.target.value })}
-                  className="font-bold text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-300 dark:border-slate-700 px-1 py-0.5 focus:outline-hidden"
+                  className="font-bold text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-300 dark:border-[var(--bord-fort)] px-1 py-0.5 focus:outline-hidden"
                 />
               </div>
             </div>
@@ -85,7 +85,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
                 type="text"
                 value={doc.date}
                 onChange={(e) => onChange({ ...doc, date: e.target.value })}
-                className="font-bold text-slate-800 dark:text-slate-200 bg-transparent border-b border-dashed border-slate-300 dark:border-slate-700 px-1 py-0.5 sm:text-right focus:outline-hidden"
+                className="font-bold text-slate-800 dark:text-slate-200 bg-transparent border-b border-dashed border-slate-300 dark:border-[var(--bord-fort)] px-1 py-0.5 sm:text-right focus:outline-hidden"
               />
             </div>
             {isInvoice && (
@@ -96,7 +96,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
                   value={doc.echeance || ''}
                   placeholder="Paiement à réception"
                   onChange={(e) => onChange({ ...doc, echeance: e.target.value })}
-                  className="font-bold text-slate-800 dark:text-slate-200 bg-transparent border-b border-dashed border-slate-300 dark:border-slate-700 px-1 py-0.5 sm:text-right focus:outline-hidden"
+                  className="font-bold text-slate-800 dark:text-slate-200 bg-transparent border-b border-dashed border-slate-300 dark:border-[var(--bord-fort)] px-1 py-0.5 sm:text-right focus:outline-hidden"
                 />
               </div>
             )}
@@ -108,7 +108,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
                   value={doc.validite || ''}
                   placeholder="30 jours"
                   onChange={(e) => onChange({ ...doc, validite: e.target.value })}
-                  className="font-bold text-slate-800 dark:text-slate-200 bg-transparent border-b border-dashed border-slate-300 dark:border-slate-700 px-1 py-0.5 sm:text-right focus:outline-hidden"
+                  className="font-bold text-slate-800 dark:text-slate-200 bg-transparent border-b border-dashed border-slate-300 dark:border-[var(--bord-fort)] px-1 py-0.5 sm:text-right focus:outline-hidden"
                 />
               </div>
             )}
@@ -116,7 +116,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
         </div>
 
         {/* Émetteur (gauche) & Client (droite) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 border-b border-slate-200 dark:border-slate-800 pb-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 border-b border-slate-200 dark:border-[var(--bord)] pb-5">
           <div className="space-y-1">
             <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">
               Émetteur
@@ -125,35 +125,35 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
               type="text"
               value={doc.emetteur?.nom || ''}
               onChange={(e) => updateEmetteur('nom', e.target.value)}
-              className="font-bold text-sm text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-300 dark:border-slate-700 w-full py-0.5 focus:outline-hidden"
+              className="font-bold text-sm text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-300 dark:border-[var(--bord-fort)] w-full py-0.5 focus:outline-hidden"
             />
             <input
               type="text"
               value={doc.emetteur?.adresse || ''}
               placeholder="Adresse"
               onChange={(e) => updateEmetteur('adresse', e.target.value)}
-              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
             />
             <input
               type="text"
               value={doc.emetteur?.telephone || ''}
               placeholder="Téléphone"
               onChange={(e) => updateEmetteur('telephone', e.target.value)}
-              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
             />
             <input
               type="text"
               value={doc.emetteur?.email || ''}
               placeholder="Email"
               onChange={(e) => updateEmetteur('email', e.target.value)}
-              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
             />
             <input
               type="text"
               value={doc.emetteur?.identifiant_fiscal || ''}
               placeholder="Réf. fiscale / NIF"
               onChange={(e) => updateEmetteur('identifiant_fiscal', e.target.value)}
-              className="text-[11px] text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+              className="text-[11px] text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
             />
           </div>
 
@@ -165,35 +165,35 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
               type="text"
               value={doc.client?.nom || ''}
               onChange={(e) => updateClient('nom', e.target.value)}
-              className="font-bold text-sm text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-300 dark:border-slate-700 w-full py-0.5 sm:text-right focus:outline-hidden"
+              className="font-bold text-sm text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-300 dark:border-[var(--bord-fort)] w-full py-0.5 sm:text-right focus:outline-hidden"
             />
             <input
               type="text"
               value={doc.client?.adresse || ''}
               placeholder="Adresse"
               onChange={(e) => updateClient('adresse', e.target.value)}
-              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 sm:text-right focus:outline-hidden"
+              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 sm:text-right focus:outline-hidden"
             />
             <input
               type="text"
               value={doc.client?.telephone || ''}
               placeholder="Téléphone"
               onChange={(e) => updateClient('telephone', e.target.value)}
-              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 sm:text-right focus:outline-hidden"
+              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 sm:text-right focus:outline-hidden"
             />
             <input
               type="text"
               value={doc.client?.email || ''}
               placeholder="Email"
               onChange={(e) => updateClient('email', e.target.value)}
-              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 sm:text-right focus:outline-hidden"
+              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 sm:text-right focus:outline-hidden"
             />
             <input
               type="text"
               value={doc.client?.identifiant_fiscal || ''}
               placeholder="Réf. fiscale client"
               onChange={(e) => updateClient('identifiant_fiscal', e.target.value)}
-              className="text-[11px] text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 sm:text-right focus:outline-hidden"
+              className="text-[11px] text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 sm:text-right focus:outline-hidden"
             />
           </div>
         </div>
@@ -202,7 +202,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-300 dark:border-slate-700 text-[11px] uppercase tracking-wider text-slate-500 font-bold">
+              <tr className="border-b border-slate-300 dark:border-[var(--bord-fort)] text-[11px] uppercase tracking-wider text-slate-500 font-bold">
                 <th className="py-2.5 px-2">Description</th>
                 <th className="py-2.5 px-2 text-center w-16">Qté</th>
                 <th className="py-2.5 px-2 text-right w-24">Prix unitaire</th>
@@ -212,7 +212,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
             </thead>
             <tbody>
               {doc.lignes.map((l, idx) => (
-                <tr key={idx} className="border-b border-slate-100 dark:border-slate-800/80">
+                <tr key={idx} className="border-b border-slate-100 dark:border-[var(--bord)]/80">
                   <td className="py-2.5 px-2">
                     <input
                       type="text"
@@ -241,7 +241,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
 
         {/* Totaux alignés à droite */}
         <div className="flex justify-end pt-2">
-          <div className="w-full sm:w-72 space-y-2 border-t border-slate-200 dark:border-slate-800 pt-3 text-xs">
+          <div className="w-full sm:w-72 space-y-2 border-t border-slate-200 dark:border-[var(--bord)] pt-3 text-xs">
             <div className="flex justify-between text-slate-600 dark:text-slate-400">
               <span>Sous-total HT :</span>
               <span className="font-bold text-slate-900 dark:text-white font-mono">
@@ -265,7 +265,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
               </div>
             )}
 
-            <div className="flex justify-between items-center pt-2 border-t border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-bold">
+            <div className="flex justify-between items-center pt-2 border-t border-slate-300 dark:border-[var(--bord-fort)] text-slate-900 dark:text-white font-bold">
               <span className="uppercase text-xs sm:text-sm">TOTAL TTC :</span>
               <span className="text-base sm:text-lg font-black font-mono">
                 {formatMoney(doc.total_ttc, doc.devise)}
@@ -278,7 +278,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
                   <span>Acompte déjà versé :</span>
                   <span className="font-bold font-mono">- {formatMoney(doc.acompte, doc.devise)}</span>
                 </div>
-                <div className="flex justify-between items-center pt-1 border-t border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white">
+                <div className="flex justify-between items-center pt-1 border-t border-slate-200 dark:border-[var(--bord)] text-slate-900 dark:text-white">
                   <span className="font-black uppercase text-xs">RESTE À PAYER :</span>
                   <span className="font-black text-sm font-mono">
                     {formatMoney(doc.reste_a_payer, doc.devise)}
@@ -290,7 +290,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
         </div>
 
         {/* Mentions & Conditions */}
-        <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800 text-xs">
+        <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-[var(--bord)] text-xs">
           <div>
             <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
               Conditions de règlement
@@ -299,7 +299,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
               rows={2}
               value={doc.conditions_paiement || ''}
               onChange={(e) => onChange({ ...doc, conditions_paiement: e.target.value })}
-              className="w-full bg-slate-50/60 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 focus:outline-hidden focus:border-blue-500"
+              className="w-full bg-slate-50/60 dark:bg-[var(--fond-2)] border border-slate-200 dark:border-[var(--bord)] rounded-xl p-2.5 focus:outline-hidden focus:border-blue-500"
             />
           </div>
           <div>
@@ -310,7 +310,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
               rows={2}
               value={doc.mentions || ''}
               onChange={(e) => onChange({ ...doc, mentions: e.target.value })}
-              className="w-full bg-slate-50/60 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 focus:outline-hidden focus:border-blue-500"
+              className="w-full bg-slate-50/60 dark:bg-[var(--fond-2)] border border-slate-200 dark:border-[var(--bord)] rounded-xl p-2.5 focus:outline-hidden focus:border-blue-500"
             />
           </div>
           <div>
@@ -321,7 +321,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
               type="text"
               value={doc.notes || ''}
               onChange={(e) => onChange({ ...doc, notes: e.target.value })}
-              className="w-full bg-slate-50/60 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 focus:outline-hidden focus:border-blue-500"
+              className="w-full bg-slate-50/60 dark:bg-[var(--fond-2)] border border-slate-200 dark:border-[var(--bord)] rounded-xl px-3 py-2 focus:outline-hidden focus:border-blue-500"
             />
           </div>
         </div>
@@ -336,10 +336,10 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
   if (options.templateId === 'colore') {
     return (
       <div
-        className={`bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-3xl p-6 sm:p-10 border border-slate-200 dark:border-slate-800 shadow-sm ${fontClass} ${textSizeClass} transition-all space-y-6`}
+        className={`bg-white dark:bg-[var(--carte)] text-slate-900 dark:text-slate-100 rounded-[16px] p-6 sm:p-10 border border-slate-200 dark:border-[var(--bord)] shadow-sm ${fontClass} ${textSizeClass} transition-all space-y-6`}
       >
         {/* En-tête avec couleur d'accent */}
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-slate-200 dark:border-[var(--bord)]">
           <div className="flex items-center gap-4">
             {options.logoUrl && (
               <img
@@ -358,7 +358,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
                   type="text"
                   value={doc.numero}
                   onChange={(e) => onChange({ ...doc, numero: e.target.value })}
-                  className="font-bold text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-300 dark:border-slate-700 px-1 py-0.5 focus:outline-hidden"
+                  className="font-bold text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-300 dark:border-[var(--bord-fort)] px-1 py-0.5 focus:outline-hidden"
                 />
               </div>
             </div>
@@ -371,7 +371,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
                 type="text"
                 value={doc.date}
                 onChange={(e) => onChange({ ...doc, date: e.target.value })}
-                className="font-bold text-slate-800 dark:text-slate-200 bg-transparent border-b border-dashed border-slate-300 dark:border-slate-700 px-1 py-0.5 sm:text-right focus:outline-hidden"
+                className="font-bold text-slate-800 dark:text-slate-200 bg-transparent border-b border-dashed border-slate-300 dark:border-[var(--bord-fort)] px-1 py-0.5 sm:text-right focus:outline-hidden"
               />
             </div>
             {isInvoice ? (
@@ -382,7 +382,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
                   value={doc.echeance || ''}
                   placeholder="Paiement à réception"
                   onChange={(e) => onChange({ ...doc, echeance: e.target.value })}
-                  className="font-bold bg-transparent border-b border-dashed border-slate-300 dark:border-slate-700 px-1 py-0.5 sm:text-right focus:outline-hidden"
+                  className="font-bold bg-transparent border-b border-dashed border-slate-300 dark:border-[var(--bord-fort)] px-1 py-0.5 sm:text-right focus:outline-hidden"
                   style={{ color: accent }}
                 />
               </div>
@@ -394,7 +394,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
                   value={doc.validite || ''}
                   placeholder="30 jours"
                   onChange={(e) => onChange({ ...doc, validite: e.target.value })}
-                  className="font-bold bg-transparent border-b border-dashed border-slate-300 dark:border-slate-700 px-1 py-0.5 sm:text-right focus:outline-hidden"
+                  className="font-bold bg-transparent border-b border-dashed border-slate-300 dark:border-[var(--bord-fort)] px-1 py-0.5 sm:text-right focus:outline-hidden"
                   style={{ color: accent }}
                 />
               </div>
@@ -404,7 +404,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
 
         {/* Émetteur & Client */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pb-2">
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border-l-4 space-y-1" style={{ borderColor: accent }}>
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[var(--fond-2)] border-l-4 space-y-1" style={{ borderColor: accent }}>
             <span className="text-[10px] uppercase font-bold tracking-wider block" style={{ color: accent }}>
               Émetteur
             </span>
@@ -412,39 +412,39 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
               type="text"
               value={doc.emetteur?.nom || ''}
               onChange={(e) => updateEmetteur('nom', e.target.value)}
-              className="font-bold text-sm text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-300 dark:border-slate-700 w-full py-0.5 focus:outline-hidden"
+              className="font-bold text-sm text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-300 dark:border-[var(--bord-fort)] w-full py-0.5 focus:outline-hidden"
             />
             <input
               type="text"
               value={doc.emetteur?.adresse || ''}
               placeholder="Adresse"
               onChange={(e) => updateEmetteur('adresse', e.target.value)}
-              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
             />
             <input
               type="text"
               value={doc.emetteur?.telephone || ''}
               placeholder="Téléphone"
               onChange={(e) => updateEmetteur('telephone', e.target.value)}
-              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
             />
             <input
               type="text"
               value={doc.emetteur?.email || ''}
               placeholder="Email"
               onChange={(e) => updateEmetteur('email', e.target.value)}
-              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
             />
             <input
               type="text"
               value={doc.emetteur?.identifiant_fiscal || ''}
               placeholder="Réf. fiscale"
               onChange={(e) => updateEmetteur('identifiant_fiscal', e.target.value)}
-              className="text-[11px] text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+              className="text-[11px] text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
             />
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border-l-4 border-slate-300 dark:border-slate-700 space-y-1">
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[var(--fond-2)] border-l-4 border-slate-300 dark:border-[var(--bord-fort)] space-y-1">
             <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider block">
               Client
             </span>
@@ -452,41 +452,41 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
               type="text"
               value={doc.client?.nom || ''}
               onChange={(e) => updateClient('nom', e.target.value)}
-              className="font-bold text-sm text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-300 dark:border-slate-700 w-full py-0.5 focus:outline-hidden"
+              className="font-bold text-sm text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-300 dark:border-[var(--bord-fort)] w-full py-0.5 focus:outline-hidden"
             />
             <input
               type="text"
               value={doc.client?.adresse || ''}
               placeholder="Adresse"
               onChange={(e) => updateClient('adresse', e.target.value)}
-              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
             />
             <input
               type="text"
               value={doc.client?.telephone || ''}
               placeholder="Téléphone"
               onChange={(e) => updateClient('telephone', e.target.value)}
-              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
             />
             <input
               type="text"
               value={doc.client?.email || ''}
               placeholder="Email"
               onChange={(e) => updateClient('email', e.target.value)}
-              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+              className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
             />
             <input
               type="text"
               value={doc.client?.identifiant_fiscal || ''}
               placeholder="Réf. fiscale client"
               onChange={(e) => updateClient('identifiant_fiscal', e.target.value)}
-              className="text-[11px] text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+              className="text-[11px] text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
             />
           </div>
         </div>
 
         {/* Tableau avec en-tête coloré et lignes alternées en gris très clair */}
-        <div className="overflow-x-auto rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800">
+        <div className="overflow-x-auto rounded-2xl overflow-hidden border border-slate-200 dark:border-[var(--bord)]">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr style={{ backgroundColor: accent }} className="text-white text-[11px] uppercase tracking-wider font-bold">
@@ -503,7 +503,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
                 return (
                   <tr
                     key={idx}
-                    className={isEven ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/80 dark:bg-slate-800/40'}
+                    className={isEven ? 'bg-white dark:bg-[var(--carte)]' : 'bg-slate-50/80 dark:bg-[var(--fond-2)]'}
                   >
                     <td className="py-2.5 px-3">
                       <input
@@ -534,7 +534,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
 
         {/* Totaux */}
         <div className="flex justify-end pt-2">
-          <div className="w-full sm:w-72 space-y-2 border-t border-slate-200 dark:border-slate-800 pt-3 text-xs">
+          <div className="w-full sm:w-72 space-y-2 border-t border-slate-200 dark:border-[var(--bord)] pt-3 text-xs">
             <div className="flex justify-between text-slate-600 dark:text-slate-400">
               <span>Sous-total HT :</span>
               <span className="font-bold text-slate-900 dark:text-white font-mono">
@@ -574,7 +574,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
                   <span>Acompte déjà versé :</span>
                   <span className="font-bold font-mono">- {formatMoney(doc.acompte, doc.devise)}</span>
                 </div>
-                <div className="flex justify-between items-center pt-1 border-t border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white">
+                <div className="flex justify-between items-center pt-1 border-t border-slate-200 dark:border-[var(--bord)] text-slate-900 dark:text-white">
                   <span className="font-black uppercase text-xs">RESTE À PAYER :</span>
                   <span className="font-black text-sm font-mono">
                     {formatMoney(doc.reste_a_payer, doc.devise)}
@@ -586,7 +586,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
         </div>
 
         {/* Mentions & Conditions */}
-        <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800 text-xs">
+        <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-[var(--bord)] text-xs">
           <div>
             <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
               Conditions de règlement
@@ -595,7 +595,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
               rows={2}
               value={doc.conditions_paiement || ''}
               onChange={(e) => onChange({ ...doc, conditions_paiement: e.target.value })}
-              className="w-full bg-slate-50/60 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 focus:outline-hidden"
+              className="w-full bg-slate-50/60 dark:bg-[var(--fond-2)] border border-slate-200 dark:border-[var(--bord)] rounded-xl p-2.5 focus:outline-hidden"
             />
           </div>
           <div>
@@ -606,7 +606,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
               rows={2}
               value={doc.mentions || ''}
               onChange={(e) => onChange({ ...doc, mentions: e.target.value })}
-              className="w-full bg-slate-50/60 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 focus:outline-hidden"
+              className="w-full bg-slate-50/60 dark:bg-[var(--fond-2)] border border-slate-200 dark:border-[var(--bord)] rounded-xl p-2.5 focus:outline-hidden"
             />
           </div>
           <div>
@@ -617,7 +617,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
               type="text"
               value={doc.notes || ''}
               onChange={(e) => onChange({ ...doc, notes: e.target.value })}
-              className="w-full bg-slate-50/60 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 focus:outline-hidden"
+              className="w-full bg-slate-50/60 dark:bg-[var(--fond-2)] border border-slate-200 dark:border-[var(--bord)] rounded-xl px-3 py-2 focus:outline-hidden"
             />
           </div>
         </div>
@@ -632,7 +632,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
   if (options.templateId === 'bandeau') {
     return (
       <div
-        className={`bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm ${fontClass} ${textSizeClass} transition-all`}
+        className={`bg-white dark:bg-[var(--carte)] text-slate-900 dark:text-slate-100 rounded-[16px] overflow-hidden border border-slate-200 dark:border-[var(--bord)] shadow-sm ${fontClass} ${textSizeClass} transition-all`}
       >
         {/* Grand bandeau coloré */}
         <div className="p-6 sm:p-8 text-white relative" style={{ backgroundColor: accent }}>
@@ -704,7 +704,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
         <div className="p-6 sm:p-8 space-y-6">
           {/* Blocs émetteur et client côte à côte */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-1">
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[var(--fond-2)] border border-slate-200 dark:border-[var(--bord)] space-y-1">
               <span className="text-[10px] uppercase font-bold tracking-wider block" style={{ color: accent }}>
                 Émis par
               </span>
@@ -712,39 +712,39 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
                 type="text"
                 value={doc.emetteur?.nom || ''}
                 onChange={(e) => updateEmetteur('nom', e.target.value)}
-                className="font-bold text-sm text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-300 dark:border-slate-700 w-full py-0.5 focus:outline-hidden"
+                className="font-bold text-sm text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-300 dark:border-[var(--bord-fort)] w-full py-0.5 focus:outline-hidden"
               />
               <input
                 type="text"
                 value={doc.emetteur?.adresse || ''}
                 placeholder="Adresse"
                 onChange={(e) => updateEmetteur('adresse', e.target.value)}
-                className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+                className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
               />
               <input
                 type="text"
                 value={doc.emetteur?.telephone || ''}
                 placeholder="Téléphone"
                 onChange={(e) => updateEmetteur('telephone', e.target.value)}
-                className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+                className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
               />
               <input
                 type="text"
                 value={doc.emetteur?.email || ''}
                 placeholder="Email"
                 onChange={(e) => updateEmetteur('email', e.target.value)}
-                className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+                className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
               />
               <input
                 type="text"
                 value={doc.emetteur?.identifiant_fiscal || ''}
                 placeholder="NIF / Réf. fiscale"
                 onChange={(e) => updateEmetteur('identifiant_fiscal', e.target.value)}
-                className="text-[11px] text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+                className="text-[11px] text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
               />
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-1">
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[var(--fond-2)] border border-slate-200 dark:border-[var(--bord)] space-y-1">
               <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 block">
                 Facturé à
               </span>
@@ -752,41 +752,41 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
                 type="text"
                 value={doc.client?.nom || ''}
                 onChange={(e) => updateClient('nom', e.target.value)}
-                className="font-bold text-sm text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-300 dark:border-slate-700 w-full py-0.5 focus:outline-hidden"
+                className="font-bold text-sm text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-300 dark:border-[var(--bord-fort)] w-full py-0.5 focus:outline-hidden"
               />
               <input
                 type="text"
                 value={doc.client?.adresse || ''}
                 placeholder="Adresse"
                 onChange={(e) => updateClient('adresse', e.target.value)}
-                className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+                className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
               />
               <input
                 type="text"
                 value={doc.client?.telephone || ''}
                 placeholder="Téléphone"
                 onChange={(e) => updateClient('telephone', e.target.value)}
-                className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+                className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
               />
               <input
                 type="text"
                 value={doc.client?.email || ''}
                 placeholder="Email"
                 onChange={(e) => updateClient('email', e.target.value)}
-                className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+                className="text-xs text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
               />
               <input
                 type="text"
                 value={doc.client?.identifiant_fiscal || ''}
                 placeholder="Réf. fiscale client"
                 onChange={(e) => updateClient('identifiant_fiscal', e.target.value)}
-                className="text-[11px] text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+                className="text-[11px] text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
               />
             </div>
           </div>
 
           {/* Tableau */}
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-[var(--bord)] overflow-hidden">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] uppercase tracking-wider font-bold">
@@ -799,7 +799,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
               </thead>
               <tbody>
                 {doc.lignes.map((l, idx) => (
-                  <tr key={idx} className="border-b border-slate-100 dark:border-slate-800/80">
+                  <tr key={idx} className="border-b border-slate-100 dark:border-[var(--bord)]/80">
                     <td className="py-2.5 px-3">
                       <input
                         type="text"
@@ -828,7 +828,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
 
           {/* Totaux */}
           <div className="flex justify-end pt-2">
-            <div className="w-full sm:w-72 space-y-2 border-t border-slate-200 dark:border-slate-800 pt-3 text-xs">
+            <div className="w-full sm:w-72 space-y-2 border-t border-slate-200 dark:border-[var(--bord)] pt-3 text-xs">
               <div className="flex justify-between text-slate-600 dark:text-slate-400">
                 <span>Sous-total HT :</span>
                 <span className="font-bold text-slate-900 dark:text-white font-mono">
@@ -868,7 +868,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
                     <span>Acompte déjà versé :</span>
                     <span className="font-bold font-mono">- {formatMoney(doc.acompte, doc.devise)}</span>
                   </div>
-                  <div className="flex justify-between items-center pt-1 border-t border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white">
+                  <div className="flex justify-between items-center pt-1 border-t border-slate-200 dark:border-[var(--bord)] text-slate-900 dark:text-white">
                     <span className="font-black uppercase text-xs">RESTE À PAYER :</span>
                     <span className="font-black text-sm font-mono">
                       {formatMoney(doc.reste_a_payer, doc.devise)}
@@ -880,7 +880,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
           </div>
 
           {/* Mentions & Conditions */}
-          <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800 text-xs">
+          <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-[var(--bord)] text-xs">
             <div>
               <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
                 Conditions de règlement
@@ -889,7 +889,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
                 rows={2}
                 value={doc.conditions_paiement || ''}
                 onChange={(e) => onChange({ ...doc, conditions_paiement: e.target.value })}
-                className="w-full bg-slate-50/60 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 focus:outline-hidden"
+                className="w-full bg-slate-50/60 dark:bg-[var(--fond-2)] border border-slate-200 dark:border-[var(--bord)] rounded-xl p-2.5 focus:outline-hidden"
               />
             </div>
             <div>
@@ -900,7 +900,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
                 rows={2}
                 value={doc.mentions || ''}
                 onChange={(e) => onChange({ ...doc, mentions: e.target.value })}
-                className="w-full bg-slate-50/60 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 focus:outline-hidden"
+                className="w-full bg-slate-50/60 dark:bg-[var(--fond-2)] border border-slate-200 dark:border-[var(--bord)] rounded-xl p-2.5 focus:outline-hidden"
               />
             </div>
           </div>
@@ -915,7 +915,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
   // ==========================================================================
   return (
     <div
-      className={`bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-3xl p-6 sm:p-12 border border-slate-200 dark:border-slate-800 shadow-sm ${fontClass} ${textSizeClass} transition-all space-y-8`}
+      className={`bg-white dark:bg-[var(--carte)] text-slate-900 dark:text-slate-100 rounded-[16px] p-6 sm:p-12 border border-slate-200 dark:border-[var(--bord)] shadow-sm ${fontClass} ${textSizeClass} transition-all space-y-8`}
     >
       {/* En-tête très aéré */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6">
@@ -936,7 +936,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
               type="text"
               value={doc.numero}
               onChange={(e) => onChange({ ...doc, numero: e.target.value })}
-              className="font-medium text-slate-700 dark:text-slate-300 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-700 px-1 focus:outline-hidden"
+              className="font-medium text-slate-700 dark:text-slate-300 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord-fort)] px-1 focus:outline-hidden"
             />
           </div>
         </div>
@@ -948,7 +948,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
               type="text"
               value={doc.date}
               onChange={(e) => onChange({ ...doc, date: e.target.value })}
-              className="font-medium text-slate-800 dark:text-slate-200 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-700 px-1 sm:text-right focus:outline-hidden"
+              className="font-medium text-slate-800 dark:text-slate-200 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord-fort)] px-1 sm:text-right focus:outline-hidden"
             />
           </div>
           {isInvoice ? (
@@ -959,7 +959,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
                 value={doc.echeance || ''}
                 placeholder="À réception"
                 onChange={(e) => onChange({ ...doc, echeance: e.target.value })}
-                className="font-medium text-slate-800 dark:text-slate-200 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-700 px-1 sm:text-right focus:outline-hidden"
+                className="font-medium text-slate-800 dark:text-slate-200 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord-fort)] px-1 sm:text-right focus:outline-hidden"
               />
             </div>
           ) : (
@@ -970,7 +970,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
                 value={doc.validite || ''}
                 placeholder="30 jours"
                 onChange={(e) => onChange({ ...doc, validite: e.target.value })}
-                className="font-medium text-slate-800 dark:text-slate-200 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-700 px-1 sm:text-right focus:outline-hidden"
+                className="font-medium text-slate-800 dark:text-slate-200 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord-fort)] px-1 sm:text-right focus:outline-hidden"
               />
             </div>
           )}
@@ -990,28 +990,28 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
             type="text"
             value={doc.emetteur?.nom || ''}
             onChange={(e) => updateEmetteur('nom', e.target.value)}
-            className="font-semibold text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-200 dark:border-slate-700 w-full py-0.5 focus:outline-hidden"
+            className="font-semibold text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord-fort)] w-full py-0.5 focus:outline-hidden"
           />
           <input
             type="text"
             value={doc.emetteur?.adresse || ''}
             placeholder="Adresse"
             onChange={(e) => updateEmetteur('adresse', e.target.value)}
-            className="text-slate-500 bg-transparent border-b border-dashed border-slate-100 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+            className="text-slate-500 bg-transparent border-b border-dashed border-slate-100 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
           />
           <input
             type="text"
             value={doc.emetteur?.telephone || ''}
             placeholder="Téléphone"
             onChange={(e) => updateEmetteur('telephone', e.target.value)}
-            className="text-slate-500 bg-transparent border-b border-dashed border-slate-100 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+            className="text-slate-500 bg-transparent border-b border-dashed border-slate-100 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
           />
           <input
             type="text"
             value={doc.emetteur?.email || ''}
             placeholder="Email"
             onChange={(e) => updateEmetteur('email', e.target.value)}
-            className="text-slate-500 bg-transparent border-b border-dashed border-slate-100 dark:border-slate-800 w-full py-0.5 focus:outline-hidden"
+            className="text-slate-500 bg-transparent border-b border-dashed border-slate-100 dark:border-[var(--bord)] w-full py-0.5 focus:outline-hidden"
           />
         </div>
 
@@ -1023,28 +1023,28 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
             type="text"
             value={doc.client?.nom || ''}
             onChange={(e) => updateClient('nom', e.target.value)}
-            className="font-semibold text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-200 dark:border-slate-700 w-full py-0.5 sm:text-right focus:outline-hidden"
+            className="font-semibold text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord-fort)] w-full py-0.5 sm:text-right focus:outline-hidden"
           />
           <input
             type="text"
             value={doc.client?.adresse || ''}
             placeholder="Adresse"
             onChange={(e) => updateClient('adresse', e.target.value)}
-            className="text-slate-500 bg-transparent border-b border-dashed border-slate-100 dark:border-slate-800 w-full py-0.5 sm:text-right focus:outline-hidden"
+            className="text-slate-500 bg-transparent border-b border-dashed border-slate-100 dark:border-[var(--bord)] w-full py-0.5 sm:text-right focus:outline-hidden"
           />
           <input
             type="text"
             value={doc.client?.telephone || ''}
             placeholder="Téléphone"
             onChange={(e) => updateClient('telephone', e.target.value)}
-            className="text-slate-500 bg-transparent border-b border-dashed border-slate-100 dark:border-slate-800 w-full py-0.5 sm:text-right focus:outline-hidden"
+            className="text-slate-500 bg-transparent border-b border-dashed border-slate-100 dark:border-[var(--bord)] w-full py-0.5 sm:text-right focus:outline-hidden"
           />
           <input
             type="text"
             value={doc.client?.email || ''}
             placeholder="Email"
             onChange={(e) => updateClient('email', e.target.value)}
-            className="text-slate-500 bg-transparent border-b border-dashed border-slate-100 dark:border-slate-800 w-full py-0.5 sm:text-right focus:outline-hidden"
+            className="text-slate-500 bg-transparent border-b border-dashed border-slate-100 dark:border-[var(--bord)] w-full py-0.5 sm:text-right focus:outline-hidden"
           />
         </div>
       </div>
@@ -1053,7 +1053,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
       <div className="overflow-x-auto pt-2">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-slate-200 dark:border-slate-800 text-[10px] uppercase tracking-wider text-slate-400 font-bold">
+            <tr className="border-b border-slate-200 dark:border-[var(--bord)] text-[10px] uppercase tracking-wider text-slate-400 font-bold">
               <th className="py-2.5 px-2">Prestation</th>
               <th className="py-2.5 px-2 text-center w-16">Qté</th>
               <th className="py-2.5 px-2 text-right w-24">P.U.</th>
@@ -1063,7 +1063,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
           </thead>
           <tbody>
             {doc.lignes.map((l, idx) => (
-              <tr key={idx} className="border-b border-slate-100 dark:border-slate-800/60">
+              <tr key={idx} className="border-b border-slate-100 dark:border-[var(--bord)]/60">
                 <td className="py-3 px-2">
                   <input
                     type="text"
@@ -1084,7 +1084,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
 
       {/* Totaux dans un encadré discret */}
       <div className="flex justify-end pt-2">
-        <div className="w-full sm:w-72 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+        <div className="w-full sm:w-72 p-4 rounded-2xl bg-slate-50/70 dark:bg-[var(--fond-2)] border border-slate-200 dark:border-[var(--bord)] space-y-2 text-xs">
           <div className="flex justify-between text-slate-500">
             <span>Sous-total HT :</span>
             <span className="font-semibold text-slate-800 dark:text-slate-200 font-mono">{formatMoney(doc.sous_total_ht, doc.devise)}</span>
@@ -1104,7 +1104,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
             </div>
           )}
 
-          <div className="flex justify-between items-center pt-2 border-t border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white">
+          <div className="flex justify-between items-center pt-2 border-t border-slate-200 dark:border-[var(--bord-fort)] font-bold text-slate-900 dark:text-white">
             <span className="uppercase tracking-wider text-xs">Total TTC :</span>
             <span className="text-base font-black font-mono">{formatMoney(doc.total_ttc, doc.devise)}</span>
           </div>
@@ -1115,7 +1115,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
                 <span>Acompte déjà versé :</span>
                 <span className="font-mono">- {formatMoney(doc.acompte, doc.devise)}</span>
               </div>
-              <div className="flex justify-between items-center pt-1 border-t border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+              <div className="flex justify-between items-center pt-1 border-t border-slate-200 dark:border-[var(--bord-fort)] text-slate-900 dark:text-white">
                 <span className="font-bold uppercase text-[11px]">Reste dû :</span>
                 <span className="font-black text-xs font-mono">{formatMoney(doc.reste_a_payer, doc.devise)}</span>
               </div>
@@ -1125,14 +1125,14 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
       </div>
 
       {/* Mentions & Conditions discrètes */}
-      <div className="space-y-2 pt-4 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500">
+      <div className="space-y-2 pt-4 border-t border-slate-100 dark:border-[var(--bord)] text-[11px] text-slate-500">
         <div>
           <span className="font-bold text-slate-600 dark:text-slate-400 block mb-0.5">Règlement :</span>
           <textarea
             rows={1}
             value={doc.conditions_paiement || ''}
             onChange={(e) => onChange({ ...doc, conditions_paiement: e.target.value })}
-            className="w-full bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 focus:outline-hidden"
+            className="w-full bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] focus:outline-hidden"
           />
         </div>
         <div>
@@ -1141,7 +1141,7 @@ export const InvoicePreviewRenderer: React.FC<InvoicePreviewRendererProps> = ({
             rows={1}
             value={doc.mentions || ''}
             onChange={(e) => onChange({ ...doc, mentions: e.target.value })}
-            className="w-full bg-transparent border-b border-dashed border-slate-200 dark:border-slate-800 focus:outline-hidden"
+            className="w-full bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord)] focus:outline-hidden"
           />
         </div>
       </div>

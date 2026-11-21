@@ -20,6 +20,7 @@ export default defineConfig(() => {
     },
     optimizeDeps: {
       include: ['react', 'react-dom', 'react-dom/client'],
+      exclude: ['@ffmpeg/ffmpeg', '@ffmpeg/util'],
     },
     define: {
       'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(

@@ -11,11 +11,12 @@ import {
   Menu,
   Coins
 } from 'lucide-react';
-import type { UserProfile, AppTab } from '../types';
+import type { UserProfile } from '../types';
 import { updateUserProfile } from '../services/supabase';
 import { RechargeButton } from './RechargeButton';
 
 interface ProfileScreenProps {
+  embedded?: boolean;
   user: UserProfile;
   onUpdateUser: (updatedUser: UserProfile) => void;
   onGoBack: () => void;
@@ -41,6 +42,7 @@ const PAYS_OPTIONS = [
 ];
 
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({
+  embedded = false,
   user,
   onUpdateUser,
   onGoBack,
@@ -106,42 +108,43 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const displayName = [prenoms, nom].filter(Boolean).join(' ') || user.email.split('@')[0];
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col h-full bg-slate-50 dark:bg-slate-900 overflow-hidden">
-      {/* Top Header */}
-      <header className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between z-30 select-none">
-        <div className="flex items-center gap-2">
-          {onOpenMenu && (
+    <div className="flex-1 min-h-0 flex flex-col h-full bg-[var(--fond)] text-[var(--texte)] overflow-hidden">
+      {!embedded && (
+        <header className="shrink-0 bg-[var(--fond-2)] border-b border-[var(--bord)] px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between z-30 select-none">
+          <div className="flex items-center gap-2">
+            {onOpenMenu && (
+              <button
+                type="button"
+                onClick={onOpenMenu}
+                className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center -ml-1 text-[var(--texte-doux)] hover:bg-[var(--carte)] rounded-[12px] transition cursor-pointer"
+                aria-label="Ouvrir le menu"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+            )}
             <button
               type="button"
-              onClick={onOpenMenu}
-              className="lg:hidden p-2 -ml-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer"
-              aria-label="Ouvrir le menu"
+              onClick={onGoBack}
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte)] rounded-[12px] transition cursor-pointer"
+              title="Retour"
             >
-              <Menu className="w-5 h-5" />
+              <ArrowLeft className="w-5 h-5" />
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onGoBack}
-            className="p-2 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer"
-            title="Retour"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div>
-            <h1 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
-              Mon Profil
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Coordonnées et informations personnelles
-            </p>
+            <div>
+              <h1 className="font-title text-base font-bold text-[var(--texte)] leading-tight">
+                Mon Profil
+              </h1>
+              <p className="text-xs text-[var(--texte-doux)]">
+                Coordonnées et informations personnelles
+              </p>
+            </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-2">
-          <RechargeButton email={user.email} credits={credits ?? 0} variant="header" />
-        </div>
-      </header>
+          <div className="flex items-center gap-2">
+            <RechargeButton email={user.email} credits={credits ?? 0} variant="header" />
+          </div>
+        </header>
+      )}
 
       {/* Contenu déroulant */}
       <main
@@ -149,50 +152,78 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
       >
         <div className="max-w-xl mx-auto space-y-5">
+          {embedded && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onGoBack}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--texte-doux)] hover:text-[var(--texte)] bg-[var(--carte)] hover:bg-[var(--carte-2)] border border-[var(--bord)] rounded-[12px] transition cursor-pointer"
+                title="Retour au Studio"
+                aria-label="Retour au Studio"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+              <div>
+                <h1 className="font-title text-lg font-extrabold text-[var(--texte)] leading-tight">
+                  Mon Profil
+                </h1>
+                <p className="text-xs text-[var(--texte-doux)]">
+                  Coordonnées et informations personnelles
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Carte récapitulative */}
-          <div className="bg-white dark:bg-slate-800 rounded-3xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-700/80 shadow-xs flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-bold text-2xl flex items-center justify-center shrink-0 shadow-md shadow-blue-500/20">
+          <div className="bg-[var(--carte)] rounded-[16px] p-5 sm:p-6 border border-[var(--bord)] flex items-center gap-4">
+            <div className="w-16 h-16 rounded-[14px] bg-[var(--accent)] text-white font-title font-bold text-2xl flex items-center justify-center shrink-0">
               {displayName.charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white truncate">
+              <h2 className="font-title text-lg font-bold text-[var(--texte)] truncate">
                 {displayName}
               </h2>
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+              <div className="flex items-center gap-1.5 text-xs text-[var(--texte-doux)] mt-0.5 truncate">
                 <Mail className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">{user.email}</span>
               </div>
-              <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/50 text-amber-800 dark:text-amber-300 text-xs font-bold">
-                <Coins className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                <span>{credits ?? 0} crédit{credits !== null && credits > 1 ? 's' : ''} disponible{credits !== null && credits > 1 ? 's' : ''}</span>
+              <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] text-[var(--alerte)] text-xs font-bold">
+                <Coins className="w-3.5 h-3.5" />
+                <span>
+                  {credits ?? 0} crédit{credits !== null && credits > 1 ? 's' : ''} disponible
+                  {credits !== null && credits > 1 ? 's' : ''}
+                </span>
               </div>
             </div>
           </div>
 
           {/* Alertes d'état */}
           {errorMsg && (
-            <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-xs font-medium border border-red-200 dark:border-red-800/50 shadow-xs">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+            <div className="flex items-start gap-2.5 p-3.5 rounded-[14px] bg-[var(--danger-fond)] text-[var(--danger-texte)] text-xs font-medium border border-[var(--danger-bordure)]">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--erreur)]" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {successMsg && (
-            <div className="flex items-center gap-2.5 p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-xs font-bold border border-emerald-200 dark:border-emerald-800/50 shadow-xs animate-in fade-in">
-              <Check className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />
+            <div className="flex items-center gap-2.5 p-3.5 rounded-[14px] bg-[rgba(47,211,154,0.14)] text-[var(--ok)] text-xs font-bold border border-[rgba(47,211,154,0.3)] animate-in fade-in">
+              <Check className="w-4 h-4 shrink-0 stroke-[2.5]" />
               <span>{successMsg}</span>
             </div>
           )}
 
           {/* Formulaire de profil */}
-          <form onSubmit={handleSubmit} className="bg-white dark:bg-slate-800 rounded-3xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-700/80 shadow-xs space-y-4">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-2">
+          <form
+            onSubmit={handleSubmit}
+            className="bg-[var(--carte)] rounded-[16px] p-5 sm:p-6 border border-[var(--bord)] space-y-4"
+          >
+            <h3 className="font-title text-xs font-bold text-[var(--texte-doux)] uppercase tracking-wider mb-2">
               Informations du compte
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                <label className="block text-xs font-semibold text-[var(--texte-doux)] mb-1.5">
                   Nom de famille
                 </label>
                 <input
@@ -201,12 +232,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   value={nom}
                   onChange={(e) => setNom(e.target.value)}
                   placeholder="Ex : Dossou"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 transition"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 bg-[var(--fond)] border border-[var(--bord-fort)] rounded-[12px] text-[var(--texte)] text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                <label className="block text-xs font-semibold text-[var(--texte-doux)] mb-1.5">
                   Prénoms
                 </label>
                 <input
@@ -215,14 +246,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   value={prenoms}
                   onChange={(e) => setPrenoms(e.target.value)}
                   placeholder="Ex : Jean-Marc"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 transition"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 bg-[var(--fond)] border border-[var(--bord-fort)] rounded-[12px] text-[var(--texte)] text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                <label className="block text-xs font-semibold text-[var(--texte-doux)] mb-1.5">
                   Sexe
                 </label>
                 <div className="flex gap-2">
@@ -231,10 +262,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                       key={s}
                       type="button"
                       onClick={() => setSexe(s)}
-                      className={`flex-1 py-2 text-xs font-semibold rounded-xl border transition cursor-pointer ${
+                      className={`flex-1 min-h-[44px] py-2 text-xs font-bold rounded-[12px] border transition cursor-pointer ${
                         sexe === s
-                          ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-600 text-blue-700 dark:text-blue-300'
-                          : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100'
+                          ? 'bg-[var(--accent-doux)] border-[var(--accent)] text-[#8fb3ff]'
+                          : 'bg-[var(--fond)] border-[var(--bord)] text-[var(--texte-doux)] hover:border-[var(--bord-fort)] hover:text-[var(--texte)]'
                       }`}
                     >
                       {s}
@@ -244,59 +275,57 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                <label className="block text-xs font-semibold text-[var(--texte-doux)] mb-1.5">
                   Pays de résidence
                 </label>
                 <div className="relative">
                   <select
                     value={pays}
                     onChange={(e) => setPays(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 transition appearance-none cursor-pointer"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 bg-[var(--fond)] border border-[var(--bord-fort)] rounded-[12px] text-[var(--texte)] text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition appearance-none cursor-pointer"
                   >
                     {PAYS_OPTIONS.map((p) => (
-                      <option key={p} value={p}>
+                      <option key={p} value={p} className="bg-[var(--carte)] text-[var(--texte)]">
                         {p}
                       </option>
                     ))}
                   </select>
-                  <Globe className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                  <Globe className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--texte-doux)] pointer-events-none" />
                 </div>
               </div>
             </div>
 
-            {/* Numéro WhatsApp - Pas de mention "Ce numéro n'est pas encore vérifié", aucune vérification */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-semibold text-[var(--texte-doux)] mb-1.5">
                 Numéro WhatsApp
               </label>
               <div className="relative">
-                <Phone className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Phone className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--texte-doux)]" />
                 <input
                   type="tel"
                   required
                   value={whatsapp}
                   onChange={(e) => setWhatsapp(e.target.value)}
                   placeholder="Ex : +228 92 55 64 62"
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 transition"
+                  className="w-full min-h-[44px] pl-10 pr-4 py-2.5 bg-[var(--fond)] border border-[var(--bord-fort)] rounded-[12px] text-[var(--texte)] text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition"
                 />
               </div>
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
+              <p className="text-[11px] text-[var(--texte-tres-discret)] mt-1">
                 Utilisé pour la recharge de tes crédits et l'assistance client.
               </p>
             </div>
 
-            {/* Adresse E-mail (lecture seule) */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-semibold text-[var(--texte-doux)] mb-1.5">
                 Adresse e-mail (compte de connexion)
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--texte-tres-discret)]" />
                 <input
                   type="email"
                   disabled
                   value={user.email}
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-100 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-500 dark:text-slate-400 text-sm cursor-not-allowed select-none"
+                  className="w-full min-h-[44px] pl-10 pr-4 py-2.5 bg-[var(--fond-2)] border border-[var(--bord)] rounded-[12px] text-[var(--texte-doux)] text-base sm:text-sm cursor-not-allowed select-none opacity-80"
                 />
               </div>
             </div>
@@ -305,7 +334,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold rounded-xl text-sm shadow-sm transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
+                className="w-full min-h-[44px] py-3 px-4 bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-bold rounded-[12px] text-sm transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
               >
                 {saving ? (
                   <>

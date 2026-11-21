@@ -167,24 +167,24 @@ export const VideoProjectCard: React.FC<VideoProjectCardProps> = ({
   };
 
   return (
-    <div className="mt-3 p-3.5 sm:p-4 rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 space-y-3.5">
+    <div className="mt-3 p-3.5 sm:p-4 rounded-[16px] border border-[var(--bord)] bg-[var(--carte)] space-y-3.5">
       {/* En-tête du projet */}
       <div className="flex items-start justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-2xl bg-blue-100 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-[12px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center shrink-0">
             <Film className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <h3 className="font-title text-xs sm:text-sm font-bold text-[var(--texte)] truncate">
                 {currentProject.titre || 'Projet multi-scènes'}
               </h3>
-              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--accent-doux)] text-[#8fb3ff] border border-[rgba(26,92,255,0.3)]">
                 {scenes.length} scènes
               </span>
             </div>
             {currentProject.style && (
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-[11px] text-[var(--texte-doux)] truncate mt-0.5">
                 Style : {currentProject.style}
               </p>
             )}
@@ -193,7 +193,7 @@ export const VideoProjectCard: React.FC<VideoProjectCardProps> = ({
 
         <div className="flex items-center gap-1.5 shrink-0">
           {isFinished ? (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[rgba(47,211,154,0.14)] text-[var(--ok)] border border-[rgba(47,211,154,0.3)]">
               <CheckCircle2 className="w-3 h-3" />
               <span>Terminé</span>
             </span>
@@ -202,10 +202,10 @@ export const VideoProjectCard: React.FC<VideoProjectCardProps> = ({
               type="button"
               onClick={handleManualRefresh}
               disabled={isRefreshing}
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 hover:bg-blue-200 transition cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[var(--accent-doux)] text-[#8fb3ff] border border-[rgba(26,92,255,0.3)] hover:brightness-110 transition cursor-pointer"
               title="Actualiser le statut des scènes"
             >
-              <Loader2 className={`w-3 h-3 ${isRefreshing ? 'animate-spin' : 'animate-spin'}`} />
+              <Loader2 className="w-3 h-3 animate-spin" />
               <span>En cours…</span>
             </button>
           )}
@@ -214,7 +214,7 @@ export const VideoProjectCard: React.FC<VideoProjectCardProps> = ({
             type="button"
             onClick={handleManualRefresh}
             disabled={isRefreshing}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700 transition cursor-pointer"
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[10px] text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition cursor-pointer"
             title="Rafraîchir"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -224,21 +224,21 @@ export const VideoProjectCard: React.FC<VideoProjectCardProps> = ({
 
       {/* Barre d'action "Tout lire" (quand au moins 2 scènes sont terminées) */}
       {completedScenes.length >= 2 && (
-        <div className="p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-2xs">
-          <div className="flex items-center gap-2">
+        <div className="p-3 rounded-[14px] bg-[var(--fond-2)] border border-[var(--bord)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={handlePlayAll}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-bold transition shadow-xs cursor-pointer active:scale-95"
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition cursor-pointer active:scale-95"
             >
               {isPlayingAll ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current" />}
               <span>{isPlayingAll ? 'Mettre en pause' : 'Tout lire'}</span>
             </button>
-            <span className="text-[11px] text-slate-500 font-medium">
+            <span className="text-[11px] text-[var(--texte-doux)] font-semibold">
               {completedScenes.length} scènes prêtes
             </span>
           </div>
-          <p className="text-[10px] text-slate-400 leading-tight">
+          <p className="text-[11px] text-[var(--texte-tres-discret)] leading-tight">
             Les scènes se lisent à la suite ; chaque scène se télécharge séparément.
           </p>
         </div>
@@ -255,19 +255,19 @@ export const VideoProjectCard: React.FC<VideoProjectCardProps> = ({
           return (
             <div
               key={scene.id || `sc_${sceneNum}`}
-              className={`p-3 rounded-2xl border transition ${
+              className={`p-3.5 rounded-[14px] border transition ${
                 isActive
-                  ? 'border-blue-600 bg-blue-50/60 dark:bg-blue-950/40 ring-2 ring-blue-500/40'
-                  : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-2xs'
-              } flex flex-col justify-between space-y-2`}
+                  ? 'border-[var(--accent)] bg-[var(--accent-doux)] ring-1 ring-[var(--accent)]'
+                  : 'border-[var(--bord)] bg-[var(--fond-2)]'
+              } flex flex-col justify-between space-y-2.5`}
             >
               {/* Header de la carte scène */}
               <div className="flex items-start justify-between gap-1.5">
                 <div className="min-w-0">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white truncate block">
+                  <span className="text-xs font-bold text-[var(--texte)] truncate block">
                     {scene.scene_nom || scene.nom || `Scène ${sceneNum}`}
                   </span>
-                  <div className="flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+                  <div className="flex items-center gap-1.5 text-[10px] text-[var(--texte-doux)] mt-0.5">
                     {scene.duree && <span>{scene.duree} s</span>}
                     {scene.cout && <span>· {scene.cout} cr</span>}
                   </div>
@@ -275,17 +275,17 @@ export const VideoProjectCard: React.FC<VideoProjectCardProps> = ({
 
                 <div>
                   {isSceneDone ? (
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-[rgba(47,211,154,0.14)] text-[var(--ok)] border border-[rgba(47,211,154,0.3)]">
                       <CheckCircle2 className="w-2.5 h-2.5" />
                       <span>Prêt</span>
                     </span>
                   ) : isSceneError ? (
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-red-100 dark:bg-red-950/70 text-red-700 dark:text-red-300">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-[var(--danger-fond)] text-[var(--danger-texte)] border border-[var(--danger-bordure)]">
                       <AlertCircle className="w-2.5 h-2.5" />
                       <span>Échec</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-blue-100 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-[var(--accent-doux)] text-[#8fb3ff] border border-[rgba(26,92,255,0.3)]">
                       <Loader2 className="w-2.5 h-2.5 animate-spin" />
                       <span>Génération…</span>
                     </span>
@@ -295,7 +295,7 @@ export const VideoProjectCard: React.FC<VideoProjectCardProps> = ({
 
               {/* Description / Prompt */}
               {scene.prompt && (
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2 italic leading-snug">
+                <p className="text-[11px] text-[var(--texte-doux)] line-clamp-2 italic leading-snug">
                   « {scene.prompt} »
                 </p>
               )}
@@ -303,11 +303,11 @@ export const VideoProjectCard: React.FC<VideoProjectCardProps> = ({
               {/* Personnages de la scène */}
               {scene.personnages && scene.personnages.length > 0 && (
                 <div className="flex items-center gap-1 flex-wrap">
-                  <Users className="w-3 h-3 text-slate-400" />
+                  <Users className="w-3 h-3 text-[var(--texte-tres-discret)]" />
                   {scene.personnages.map((p) => (
                     <span
                       key={p}
-                      className="text-[9px] font-semibold px-1.5 py-0.2 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                      className="text-[9px] font-semibold px-1.5 py-0.5 rounded-md bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte-doux)]"
                     >
                       {p}
                     </span>
@@ -338,16 +338,16 @@ export const VideoProjectCard: React.FC<VideoProjectCardProps> = ({
                   />
                 </div>
               ) : isSceneError ? (
-                <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 text-xs text-red-700 dark:text-red-300 text-center">
+                <div className="p-3 rounded-[12px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-xs text-[var(--danger-texte)] text-center">
                   Cette création a échoué. Tes crédits ont été rendus.
                 </div>
               ) : (
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 text-center flex items-center justify-center gap-2">
+                <div className="p-3.5 rounded-[12px] bg-[var(--carte)] border border-[var(--bord)] text-center flex items-center justify-center gap-2">
                   <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--accent)] opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-[var(--accent)]"></span>
                   </span>
-                  <span className="text-xs text-slate-600 dark:text-slate-300">Création en cours…</span>
+                  <span className="text-xs text-[var(--texte-doux)]">Création en cours…</span>
                 </div>
               )}
             </div>

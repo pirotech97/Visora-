@@ -293,103 +293,99 @@ export const CreateImageModal: React.FC<CreateImageModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center">
-      {/* Backdrop sombre */}
-      <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
-        onClick={() => {
-          if (!isGenerating) onClose();
-        }}
-        aria-hidden="true"
-      />
-
-      {/* Conteneur modal : feuille depuis le bas sur mobile, fenêtre centrée 520 px sur ordinateur */}
+    <div
+      className="studio-modal-backdrop animate-in fade-in duration-200 select-none"
+      onClick={() => {
+        if (!isGenerating) onClose();
+      }}
+    >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-image-title"
-        className="relative w-full md:max-w-[520px] bg-white dark:bg-slate-900 rounded-t-3xl md:rounded-3xl shadow-2xl border-t md:border border-slate-200/80 dark:border-slate-800 flex flex-col max-h-[92dvh] md:max-h-[88dvh] overflow-hidden z-10 animate-in slide-in-from-bottom duration-250 ease-out select-none"
-        style={{
-          paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))'
-        }}
+        onClick={(e) => e.stopPropagation()}
+        className="studio-modal-shell bg-[var(--carte)] border border-[var(--bord-fort)] text-[var(--texte)] shadow-2xl"
       >
-        {/* En-tête */}
-        <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-3 shrink-0">
-          <div className="flex items-start gap-2.5 min-w-0 flex-1">
-            <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
-              <Sparkles className="w-4 h-4" />
+        {/* Slot 1 : En-tête + onglets */}
+        <div className="shrink-0 bg-[var(--fond-2)] border-b border-[var(--bord)]">
+          <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="w-9 h-9 rounded-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center shrink-0">
+                <Sparkles className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 id="modal-image-title" className="font-title text-sm sm:text-base font-bold text-[var(--texte)] leading-tight truncate">
+                  Créer une image
+                </h2>
+                <p className="text-[11px] text-[var(--texte-doux)] mt-0.5 truncate">
+                  Standard 1 crédit · Haute/Premium 2 crédits
+                </p>
+              </div>
             </div>
-            <div className="min-w-0 flex-1">
-              <h2 id="modal-image-title" className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-tight">
-                Créer une image
-              </h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-                Standard : 1 crédit · Haute : 2 crédits · Premium : 2 crédits. Les crédits sont rendus si la création échoue.
-              </p>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="inline-flex items-center gap-1.5 px-2.5 min-h-[36px] rounded-[10px] bg-[var(--carte)] border border-[var(--bord)] text-xs font-bold text-[var(--texte)]">
+                <Coins className="w-3.5 h-3.5 text-[var(--alerte)]" />
+                <span>{credits ?? 0}</span>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={isGenerating}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[12px] text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition cursor-pointer disabled:opacity-40"
+                aria-label="Fermer"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 mt-0.5">
-            <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-              <Coins className="w-3 h-3 text-amber-500" />
-              <span>{credits ?? 0}</span>
+          {/* Barre des 4 onglets */}
+          <div className="px-4 sm:px-5 pb-3">
+            <div className="flex p-1 rounded-[12px] bg-[var(--fond)] border border-[var(--bord)] overflow-x-auto no-scrollbar gap-1">
+              {TAB_CONFIG.map((t) => {
+                const isActive = activeTab === t.mode;
+                return (
+                  <button
+                    key={t.mode}
+                    type="button"
+                    disabled={isGenerating}
+                    onClick={() => {
+                      setActiveTab(t.mode);
+                      setErrorMsg(null);
+                    }}
+                    className={`flex-1 min-w-[82px] min-h-[38px] px-2.5 text-xs font-semibold rounded-[9px] transition cursor-pointer text-center whitespace-nowrap ${
+                      isActive
+                        ? 'bg-[var(--accent)] text-white'
+                        : 'text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte)]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isGenerating}
-              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-40"
-              aria-label="Fermer"
-            >
-              <X className="w-5 h-5" />
-            </button>
           </div>
         </div>
 
-        {/* Barre des 4 onglets : Image, Affiche, Fiche produit, Modifier une photo */}
-        <div className="px-5 pt-3 shrink-0">
-          <div className="flex p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/80 overflow-x-auto no-scrollbar gap-1">
-            {TAB_CONFIG.map((t) => {
-              const isActive = activeTab === t.mode;
-              return (
-                <button
-                  key={t.mode}
-                  type="button"
-                  disabled={isGenerating}
-                  onClick={() => {
-                    setActiveTab(t.mode);
-                    setErrorMsg(null);
-                  }}
-                  className={`flex-1 min-w-[76px] py-1.5 px-2 text-xs font-semibold rounded-xl transition cursor-pointer text-center whitespace-nowrap ${
-                    isActive
-                      ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-2xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Corps déroulant du formulaire */}
-        <form onSubmit={handleGenerate} className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
-          {/* Alerte d'erreur */}
+        {/* Slot 2 : Corps déroulant du formulaire */}
+        <form
+          id="create-image-form"
+          onSubmit={handleGenerate}
+          className="min-h-0 overflow-y-auto px-4 sm:px-5 py-4 space-y-4 bg-[var(--carte)]"
+        >
           {errorMsg && (
-            <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-xs text-red-700 dark:text-red-300 space-y-2">
+            <div className="p-3 rounded-[12px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-xs text-[var(--danger-texte)] space-y-2">
               <div className="flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--erreur)]" />
                 <span className="leading-relaxed">{errorMsg}</span>
               </div>
               {isInsufficientCredits && (
                 <div className="pt-1">
                   <button
                     type="button"
-                    onClick={() => {
-                      onOpenRecharge();
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold rounded-xl text-xs transition cursor-pointer"
+                    onClick={onOpenRecharge}
+                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-[10px] text-xs transition cursor-pointer"
                   >
                     <Coins className="w-3.5 h-3.5" />
                     <span>Recharger mes crédits</span>
@@ -399,13 +395,13 @@ export const CreateImageModal: React.FC<CreateImageModalProps> = ({
             </div>
           )}
 
-          {/* Champ de description : 3 lignes, 1000 caractères max, compteur discret */}
+          {/* Description */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label className="block text-xs font-semibold text-[var(--texte)]">
                 Description de l'image
               </label>
-              <span className="text-[11px] text-slate-400 dark:text-slate-500 font-mono">
+              <span className="text-[11px] text-[var(--texte-doux)] font-mono">
                 {prompt.length}/1000
               </span>
             </div>
@@ -416,7 +412,7 @@ export const CreateImageModal: React.FC<CreateImageModalProps> = ({
               onChange={(e) => setPrompt(e.target.value)}
               placeholder={currentTabConfig.placeholder}
               disabled={isGenerating}
-              className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 rounded-2xl text-slate-900 dark:text-white text-xs sm:text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white dark:focus:bg-slate-800 transition resize-none leading-relaxed"
+              className="w-full px-3.5 py-2.5 bg-[var(--fond-2)] border border-[var(--bord)] rounded-[12px] text-[var(--texte)] text-base sm:text-sm placeholder:text-[#6f84ab] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-doux)] transition resize-none leading-relaxed"
             />
           </div>
 
@@ -424,19 +420,18 @@ export const CreateImageModal: React.FC<CreateImageModalProps> = ({
           {showPhotoUploader && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <label className="block text-xs font-semibold text-[var(--texte)]">
                   {requiresPhoto ? 'Photo de référence (obligatoire)' : 'Photo de référence (optionnelle)'}
                 </label>
-                <span className="text-[11px] text-slate-400">1 à 3 photos (max 10 Mo)</span>
+                <span className="text-[11px] text-[var(--texte-doux)]">1 à 3 photos (max 10 Mo)</span>
               </div>
 
-              {/* Aperçu des photos sélectionnées */}
               {photos.length > 0 && (
                 <div className="grid grid-cols-3 gap-2">
                   {photos.map((item) => (
                     <div
                       key={item.id}
-                      className="relative group rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 aspect-square bg-slate-100 dark:bg-slate-800"
+                      className="relative group rounded-[12px] overflow-hidden border border-[var(--bord)] aspect-square bg-[var(--fond-2)]"
                     >
                       <img
                         src={item.url}
@@ -447,7 +442,7 @@ export const CreateImageModal: React.FC<CreateImageModalProps> = ({
                         type="button"
                         onClick={() => handleRemovePhoto(item.id)}
                         disabled={isGenerating}
-                        className="absolute top-1 right-1 p-1 rounded-lg bg-black/60 hover:bg-red-600 text-white transition cursor-pointer"
+                        className="absolute top-1.5 right-1.5 w-8 h-8 flex items-center justify-center rounded-[8px] bg-black/70 hover:bg-[var(--erreur)] text-white transition cursor-pointer"
                         title="Retirer la photo"
                         aria-label="Retirer cette photo"
                       >
@@ -458,7 +453,6 @@ export const CreateImageModal: React.FC<CreateImageModalProps> = ({
                 </div>
               )}
 
-              {/* Bouton "Ajouter une photo" */}
               {photos.length < 3 && (
                 <div>
                   <input
@@ -473,9 +467,9 @@ export const CreateImageModal: React.FC<CreateImageModalProps> = ({
                   />
                   <label
                     htmlFor="photo-upload-input"
-                    className="w-full py-2.5 px-3.5 border border-dashed border-slate-300 dark:border-slate-700 hover:border-blue-500 rounded-2xl flex items-center justify-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition cursor-pointer"
+                    className="w-full min-h-[44px] py-2.5 px-3.5 border border-dashed border-[var(--bord-fort)] hover:border-[var(--accent)] rounded-[12px] flex items-center justify-center gap-2 text-xs font-medium text-[var(--texte)] bg-[var(--fond-2)] hover:bg-[var(--carte-2)] transition cursor-pointer"
                   >
-                    <Upload className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <Upload className="w-4 h-4 text-[#8fb3ff]" />
                     <span>Ajouter une photo (JPG, PNG, WebP)</span>
                   </label>
                 </div>
@@ -483,9 +477,9 @@ export const CreateImageModal: React.FC<CreateImageModalProps> = ({
             </div>
           )}
 
-          {/* Format : 1:1, 4:3, 3:4, 3:2, 2:3, 16:9, 9:16 (puces cliquables avec petit aperçu de forme) */}
+          {/* Format */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-xs font-semibold text-[var(--texte)] mb-1.5">
               Format d'image
             </label>
             <div className="flex flex-wrap gap-1.5">
@@ -497,13 +491,12 @@ export const CreateImageModal: React.FC<CreateImageModalProps> = ({
                     type="button"
                     disabled={isGenerating}
                     onClick={() => setFormat(f.id)}
-                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-medium transition cursor-pointer ${
+                    className={`min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border text-xs font-medium transition cursor-pointer ${
                       isSelected
-                        ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 shadow-2xs font-semibold'
-                        : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50'
+                        ? 'border-[var(--accent)] bg-[var(--accent-doux)] text-[#8fb3ff] font-semibold'
+                        : 'border-[var(--bord)] bg-[var(--fond-2)] text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)]'
                     }`}
                   >
-                    {/* Petit aperçu géométrique de la forme */}
                     <span
                       aria-hidden="true"
                       className={`border border-current rounded-xs shrink-0 ${f.aspect}`}
@@ -515,101 +508,98 @@ export const CreateImageModal: React.FC<CreateImageModalProps> = ({
             </div>
           </div>
 
-          {/* Qualité, 3 options : Standard (1 crédit), Haute (2 crédits), Premium (2 crédits) */}
+          {/* Qualité */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label className="block text-xs font-semibold text-[var(--texte)]">
                 Qualité de rendu
               </label>
               {activeTab === 'fiche_produit' && (
-                <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400">
+                <span className="text-[10px] font-semibold text-[#8fb3ff]">
                   Verrouillé sur Premium
                 </span>
               )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {/* Option 1 : Standard (1 crédit) */}
               <button
                 type="button"
                 disabled={isGenerating || activeTab === 'fiche_produit'}
                 onClick={() => setSelectedQuality('standard')}
-                className={`flex items-center sm:flex-col sm:items-start justify-between p-2.5 rounded-2xl border text-left transition ${
+                className={`min-h-[44px] flex items-center sm:flex-col sm:items-start justify-between p-3 rounded-[12px] border text-left transition ${
                   activeTab === 'fiche_produit'
-                    ? 'opacity-40 cursor-not-allowed border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50'
+                    ? 'opacity-40 cursor-not-allowed border-[var(--bord)] bg-[var(--fond-2)]'
                     : effectiveQualityTier === 'standard'
-                    ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 shadow-2xs cursor-pointer'
-                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50 cursor-pointer'
+                    ? 'border-[var(--accent)] bg-[var(--accent-doux)] text-[var(--texte)] cursor-pointer'
+                    : 'border-[var(--bord)] bg-[var(--fond-2)] text-[var(--texte-doux)] hover:bg-[var(--carte-2)] cursor-pointer'
                 }`}
               >
                 <div>
-                  <div className="text-xs font-bold leading-tight">Standard</div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">1 crédit · 1K rapide</div>
+                  <div className="text-xs font-bold leading-tight text-[var(--texte)]">Standard</div>
+                  <div className="text-[11px] text-[var(--texte-doux)] mt-0.5">1 crédit · 1K rapide</div>
                 </div>
                 <div
                   className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 sm:mt-2 sm:self-end ${
                     effectiveQualityTier === 'standard'
-                      ? 'border-blue-600 bg-blue-600 text-white'
-                      : 'border-slate-300 dark:border-slate-600'
+                      ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                      : 'border-[var(--bord-fort)]'
                   }`}
                 >
                   {effectiveQualityTier === 'standard' && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                 </div>
               </button>
 
-              {/* Option 2 : Haute (2 crédits) */}
               <button
                 type="button"
                 disabled={isGenerating || activeTab === 'fiche_produit'}
                 onClick={() => setSelectedQuality('haute')}
-                className={`flex items-center sm:flex-col sm:items-start justify-between p-2.5 rounded-2xl border text-left transition ${
+                className={`min-h-[44px] flex items-center sm:flex-col sm:items-start justify-between p-3 rounded-[12px] border text-left transition ${
                   activeTab === 'fiche_produit'
-                    ? 'opacity-40 cursor-not-allowed border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50'
+                    ? 'opacity-40 cursor-not-allowed border-[var(--bord)] bg-[var(--fond-2)]'
                     : effectiveQualityTier === 'haute'
-                    ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 shadow-2xs cursor-pointer'
-                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50 cursor-pointer'
+                    ? 'border-[var(--accent)] bg-[var(--accent-doux)] text-[var(--texte)] cursor-pointer'
+                    : 'border-[var(--bord)] bg-[var(--fond-2)] text-[var(--texte-doux)] hover:bg-[var(--carte-2)] cursor-pointer'
                 }`}
               >
                 <div>
-                  <div className="text-xs font-bold leading-tight">Haute</div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">2 crédits · 2K détaillé</div>
+                  <div className="text-xs font-bold leading-tight text-[var(--texte)]">Haute</div>
+                  <div className="text-[11px] text-[var(--texte-doux)] mt-0.5">2 crédits · 2K détaillé</div>
                 </div>
                 <div
                   className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 sm:mt-2 sm:self-end ${
                     effectiveQualityTier === 'haute'
-                      ? 'border-blue-600 bg-blue-600 text-white'
-                      : 'border-slate-300 dark:border-slate-600'
+                      ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                      : 'border-[var(--bord-fort)]'
                   }`}
                 >
                   {effectiveQualityTier === 'haute' && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                 </div>
               </button>
 
-              {/* Option 3 : Premium (2 crédits) */}
               <button
                 type="button"
                 disabled={isGenerating}
                 onClick={() => setSelectedQuality('premium')}
-                className={`flex items-center sm:flex-col sm:items-start justify-between p-2.5 rounded-2xl border text-left transition cursor-pointer ${
+                className={`min-h-[44px] flex items-center sm:flex-col sm:items-start justify-between p-3 rounded-[12px] border text-left transition cursor-pointer ${
                   effectiveQualityTier === 'premium'
-                    ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 shadow-2xs ring-1 ring-blue-500/30'
-                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50'
+                    ? 'border-[var(--accent)] bg-[var(--accent-doux)] text-[var(--texte)]'
+                    : 'border-[var(--bord)] bg-[var(--fond-2)] text-[var(--texte-doux)] hover:bg-[var(--carte-2)]'
                 }`}
               >
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-bold leading-tight">Premium</span>
-                    <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
+                    <span className="text-xs font-bold leading-tight text-[var(--texte)]">Premium</span>
+                    <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-[6px] bg-[var(--avertissement-fond)] text-[var(--alerte)]">
                       Texte & Pro
                     </span>
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">2 crédits · Recommandé</div>
+                  <div className="text-[11px] text-[var(--texte-doux)] mt-0.5">2 crédits · Recommandé</div>
                 </div>
                 <div
                   className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 sm:mt-2 sm:self-end ${
                     effectiveQualityTier === 'premium'
-                      ? 'border-blue-600 bg-blue-600 text-white'
-                      : 'border-slate-300 dark:border-slate-600'
+                      ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                      : 'border-[var(--bord-fort)]'
                   }`}
                 >
                   {effectiveQualityTier === 'premium' && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
@@ -617,92 +607,81 @@ export const CreateImageModal: React.FC<CreateImageModalProps> = ({
               </button>
             </div>
 
-            {/* Note spécifique onglet Affiche */}
             {activeTab === 'affiche' && (
-              <p className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl px-3 py-2 mt-2 leading-relaxed">
+              <p className="text-[11px] text-[var(--avertissement-texte)] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] rounded-[10px] px-3 py-2 mt-2 leading-relaxed">
                 Premium recommandé pour le texte. Vérifie l'orthographe avant d'utiliser l'affiche.
               </p>
             )}
           </div>
 
-          {/* État de chargement pendant la création (jusqu'à 2 minutes) */}
           {isGenerating && (
-            <div className="p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-900/60 flex items-center gap-3 animate-pulse">
-              <Loader2 className="w-5 h-5 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
-              <p className="text-xs font-semibold text-blue-900 dark:text-blue-200 leading-snug">
+            <div className="p-3.5 rounded-[12px] bg-[var(--accent-doux)] border border-[rgba(26,92,255,0.35)] flex items-center gap-3 animate-pulse">
+              <Loader2 className="w-5 h-5 text-[#8fb3ff] animate-spin shrink-0" />
+              <p className="text-xs font-semibold text-[var(--texte)] leading-snug">
                 Création en cours, cela peut prendre jusqu'à une minute
               </p>
             </div>
           )}
 
-          {/* Si le solde est inférieur au coût choisi : désactive Générer et affiche le bouton Recharger */}
-          {hasInsufficientCredits ? (
-            <div className="space-y-2.5 pt-2">
-              <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex flex-col sm:flex-row items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2 text-xs text-amber-800 dark:text-amber-200">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                  <span>
-                    Solde insuffisant ({credits ?? 0} crédit{(credits ?? 0) > 1 ? 's' : ''} restant{(credits ?? 0) > 1 ? 's' : ''}, {cost} requis).
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={onOpenRecharge}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold rounded-xl text-xs transition cursor-pointer shadow-xs shrink-0"
-                >
-                  <Coins className="w-3.5 h-3.5" />
-                  <span>Recharger</span>
-                </button>
-              </div>
+          <p className="text-[11px] text-[var(--texte-doux)] text-center leading-relaxed pt-1">
+            N'utilise pas cet outil pour des images de personnes réelles sans leur accord, ni pour des contenus choquants ou illégaux.
+          </p>
+        </form>
 
+        {/* Slot 3 : Pied de page collant */}
+        <div
+          className="shrink-0 px-4 sm:px-5 py-3 border-t border-[var(--bord)] bg-[var(--fond-2)] space-y-2.5"
+          style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+        >
+          {hasInsufficientCredits ? (
+            <>
+              <div className="p-2.5 rounded-[12px] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] flex items-center gap-2 text-xs text-[var(--avertissement-texte)]">
+                <AlertCircle className="w-4 h-4 shrink-0 text-[var(--alerte)]" />
+                <span>
+                  Solde insuffisant ({credits ?? 0} crédit{(credits ?? 0) > 1 ? 's' : ''} restant{(credits ?? 0) > 1 ? 's' : ''}, {cost} requis).
+                </span>
+              </div>
               <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={onOpenRecharge}
-                  className="flex-1 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold rounded-2xl text-sm shadow-md shadow-emerald-500/20 transition flex items-center justify-center gap-2 cursor-pointer min-h-[46px]"
+                  className="flex-1 min-h-[44px] py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-[12px] text-sm transition flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Coins className="w-4 h-4" />
                   <span>Recharger</span>
                 </button>
-
                 <button
                   type="button"
                   disabled={true}
-                  className="flex-1 py-3 px-4 bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-600 font-bold rounded-2xl text-sm transition flex items-center justify-center gap-2 cursor-not-allowed min-h-[46px]"
+                  className="flex-1 min-h-[44px] py-2.5 px-4 bg-[var(--carte-2)] text-[#5d7196] font-bold rounded-[12px] text-sm transition flex items-center justify-center gap-2 cursor-not-allowed"
                   title="Crédits insuffisants pour générer"
                 >
                   <Sparkles className="w-4 h-4" />
                   <span>Générer ({cost} crédit{cost > 1 ? 's' : ''})</span>
                 </button>
               </div>
-            </div>
+            </>
           ) : (
-            <div className="pt-2">
-              <button
-                type="submit"
-                disabled={!canGenerate}
-                className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 text-white font-bold rounded-2xl text-sm shadow-md shadow-blue-500/20 disabled:shadow-none transition flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed min-h-[46px]"
-              >
-                {isGenerating ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Génération en cours…</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-4 h-4" />
-                    <span>Générer ({cost} crédit{cost > 1 ? 's' : ''})</span>
-                  </>
-                )}
-              </button>
-            </div>
+            <button
+              type="submit"
+              form="create-image-form"
+              disabled={!canGenerate}
+              className="w-full min-h-[44px] py-2.5 px-4 bg-[var(--accent)] hover:bg-[var(--accent-survol)] disabled:bg-[var(--carte-2)] disabled:text-[#5d7196] text-white font-bold rounded-[12px] text-sm transition flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+            >
+              {isGenerating ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Génération en cours…</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4" />
+                  <span>Générer ({cost} crédit{cost > 1 ? 's' : ''})</span>
+                </>
+              )}
+            </button>
           )}
-
-          {/* Mention de bon usage en bas de l'écran */}
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center leading-relaxed pt-1">
-            N'utilise pas cet outil pour des images de personnes réelles sans leur accord, ni pour des contenus choquants ou illégaux.
-          </p>
-        </form>
+        </div>
       </div>
     </div>
   );

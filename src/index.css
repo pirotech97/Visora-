@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-title: 'Sora', system-ui, -apple-system, sans-serif;
@@ -19,111 +20,65 @@
 
 :root {
   /* ==========================================================================
-     NOUVELLE IDENTITÉ VISORAX STUDIO (Règle 60 · 30 · 10)
+     IDENTITÉ UNIFIÉE VISORAX STUDIO (Thème sombre unifié)
      ========================================================================== */
-  --brand: #2563EB;      /* Boutons, liens, éléments actifs */
-  --brand-ink: #FFFFFF;  /* Texte sur --brand */
-  --night: #0F172A;      /* Texte principal en clair, fond en sombre */
-  --paper: #F8FAFC;      /* Fond des pages en mode clair */
-  --card: #FFFFFF;       /* Cartes en mode clair */
-  --sky: #DBEAFE;        /* Cartes mises en avant, survols */
-  --sun: #FFB020;        /* « x » sur fond sombre/bleu, pastilles, promo */
-  --cheek: #FDA4AF;      /* Mascotte uniquement */
-  --muted: #475569;      /* Texte secondaire sur fond clair */
-  --line: #E2E8F0;       /* Bordures */
+  --fond: #06101f;
+  --fond-2: #08142a;
+  --carte: #0d1a33;
+  --carte-2: #0f1c36;
+  --bord: #1b2a47;
+  --bord-fort: #2a3a5c;
+  --texte: #e8eefc;
+  --texte-doux: #9fb0d0;
+  --accent: #1a5cff;
+  --accent-doux: rgba(26, 92, 255, 0.15);
+  --ok: #2fd39a;
+  --alerte: #ffb020;
+  --erreur: #ff5d6c;
 
-  /* Variables sémantiques complémentaires pour l'application */
-  --surface: #FFFFFF;
-  --surface-elevee: #F8FAFC;
-  --surface-subtile: #F1F5F9;
-  --bordure: var(--line);
-  --bordure-fine: rgba(226, 232, 240, 0.9);
-  --texte: var(--night);
-  --texte-discret: var(--muted);
-  --texte-tres-discret: #94A3B8;
+  --brand: #1a5cff;
+  --brand-ink: #ffffff;
+  --night: #06101f;
+  --paper: #06101f;
+  --card: #0d1a33;
+  --sky: rgba(26, 92, 255, 0.15);
+  --sun: #ffb020;
+  --cheek: #fda4af;
+  --muted: #9fb0d0;
+  --line: #1b2a47;
 
-  --accent: var(--brand);
-  --accent-survol: #1D4ED8;
-  --accent-actif: #1E40AF;
-  --accent-texte: var(--brand-ink);
-  --accent-doux: var(--sky);
+  /* Variables sémantiques complémentaires */
+  --surface: var(--carte);
+  --surface-elevee: var(--carte-2);
+  --surface-subtile: var(--fond-2);
+  --fond-page: var(--fond);
+  --bordure: var(--bord);
+  --bordure-fine: rgba(27, 42, 71, 0.9);
+  --texte-discret: var(--texte-doux);
+  --texte-tres-discret: #6f84ab;
+
+  --accent-survol: #3370ff;
+  --accent-actif: #154bd6;
+  --accent-texte: #ffffff;
 
   /* Avertissement (crédits bas) */
-  --avertissement: #D97706;
-  --avertissement-fond: rgba(254, 243, 199, 0.85);
-  --avertissement-texte: #92400E;
-  --avertissement-bordure: rgba(252, 211, 77, 0.6);
-  --avertissement-zero-fond: rgba(254, 235, 200, 0.95);
+  --avertissement: #ffb020;
+  --avertissement-fond: rgba(255, 176, 32, 0.12);
+  --avertissement-texte: #ffd27d;
+  --avertissement-bordure: rgba(255, 176, 32, 0.35);
+  --avertissement-zero-fond: rgba(255, 176, 32, 0.18);
 
-  /* Danger (solde insuffisant pour le fichier) */
-  --danger: #DC2626;
-  --danger-fond: rgba(254, 242, 242, 0.92);
-  --danger-texte: #991B1B;
-  --danger-bordure: rgba(252, 165, 165, 0.7);
+  /* Danger */
+  --danger: #ff5d6c;
+  --danger-fond: rgba(255, 93, 108, 0.14);
+  --danger-texte: #ff9ca6;
+  --danger-bordure: rgba(255, 93, 108, 0.38);
 
   /* Hauteur dynamique avec repli */
   --vvh: 100dvh;
 
-  /* Palette Landing Page (variables de compatibilité alignées sur Visorax) */
-  --lp-dominante: var(--paper);
-  --lp-secondaire: #EFF6FF;
-  --lp-accent: var(--brand);
-  --lp-accent-texte: var(--brand-ink);
-  --lp-texte-principal: var(--night);
-  --lp-texte-secondaire: var(--muted);
-  --lp-bordure: var(--line);
-  --lp-succes: #16A34A;
-  --lp-erreur: #DC2626;
-
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-}
-
-/* ==========================================================================
-   MODE SOMBRE VISORAX STUDIO
-   Fond --night, cartes #1E293B, texte #F8FAFC, texte secondaire #CBD5E1,
-   bordures #334155, --brand devient #3B82F6.
-   ========================================================================== */
-.dark,
-:root[data-theme="dark"] {
-  --brand: #3B82F6;
-  --brand-ink: #FFFFFF;
-  --night: #0F172A;
-  --paper: #0F172A;
-  --card: #1E293B;
-  --sky: #1E3A8A;
-  --sun: #FFB020;
-  --cheek: #FDA4AF;
-  --muted: #CBD5E1;
-  --line: #334155;
-
-  --surface: #1E293B;
-  --surface-elevee: #243247;
-  --surface-subtile: #162032;
-  --fond-page: #0F172A;
-  --bordure: var(--line);
-  --bordure-fine: rgba(51, 65, 85, 0.85);
-  --texte: #F8FAFC;
-  --texte-discret: #CBD5E1;
-  --texte-tres-discret: #94A3B8;
-
-  --accent: #3B82F6;
-  --accent-survol: #60A5FA;
-  --accent-actif: #2563EB;
-  --accent-texte: #FFFFFF;
-  --accent-doux: rgba(59, 130, 246, 0.2);
-
-  --avertissement: #F59E0B;
-  --avertissement-fond: rgba(120, 53, 15, 0.42);
-  --avertissement-texte: #FDE68A;
-  --avertissement-bordure: rgba(217, 119, 6, 0.5);
-  --avertissement-zero-fond: rgba(146, 64, 14, 0.6);
-
-  --danger: #EF4444;
-  --danger-fond: rgba(127, 29, 29, 0.4);
-  --danger-texte: #FECACA;
-  --danger-bordure: rgba(239, 68, 68, 0.5);
-
-  --lp-dominante: #0F172A;
+  /* Palette Landing Page (conservée telle quelle pour LandingPage.tsx) */
+  --lp-dominante: #0B1220;
   --lp-secondaire: #1E293B;
   --lp-accent: #3B82F6;
   --lp-accent-texte: #0F172A;
@@ -132,58 +87,50 @@
   --lp-bordure: #334155;
   --lp-succes: #16A34A;
   --lp-erreur: #DC2626;
+
+  color-scheme: dark;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --brand: #3B82F6;
-    --brand-ink: #FFFFFF;
-    --night: #0F172A;
-    --paper: #0F172A;
-    --card: #1E293B;
-    --sky: #1E3A8A;
-    --sun: #FFB020;
-    --cheek: #FDA4AF;
-    --muted: #CBD5E1;
-    --line: #334155;
+.dark,
+:root[data-theme="dark"] {
+  --fond: #06101f;
+  --fond-2: #08142a;
+  --carte: #0d1a33;
+  --carte-2: #0f1c36;
+  --bord: #1b2a47;
+  --bord-fort: #2a3a5c;
+  --texte: #e8eefc;
+  --texte-doux: #9fb0d0;
+  --accent: #1a5cff;
+  --accent-doux: rgba(26, 92, 255, 0.15);
+  --ok: #2fd39a;
+  --alerte: #ffb020;
+  --erreur: #ff5d6c;
 
-    --surface: #1E293B;
-    --surface-elevee: #243247;
-    --surface-subtile: #162032;
-    --fond-page: #0F172A;
-    --bordure: var(--line);
-    --bordure-fine: rgba(51, 65, 85, 0.85);
-    --texte: #F8FAFC;
-    --texte-discret: #CBD5E1;
-    --texte-tres-discret: #94A3B8;
+  --brand: #1a5cff;
+  --brand-ink: #ffffff;
+  --night: #06101f;
+  --paper: #06101f;
+  --card: #0d1a33;
+  --sky: rgba(26, 92, 255, 0.15);
+  --sun: #ffb020;
+  --cheek: #fda4af;
+  --muted: #9fb0d0;
+  --line: #1b2a47;
 
-    --accent: #3B82F6;
-    --accent-survol: #60A5FA;
-    --accent-actif: #2563EB;
-    --accent-texte: #FFFFFF;
-    --accent-doux: rgba(59, 130, 246, 0.2);
+  --surface: var(--carte);
+  --surface-elevee: var(--carte-2);
+  --surface-subtile: var(--fond-2);
+  --fond-page: var(--fond);
+  --bordure: var(--bord);
+  --bordure-fine: rgba(27, 42, 71, 0.9);
+  --texte-discret: var(--texte-doux);
+  --texte-tres-discret: #6f84ab;
 
-    --avertissement: #F59E0B;
-    --avertissement-fond: rgba(120, 53, 15, 0.42);
-    --avertissement-texte: #FDE68A;
-    --avertissement-bordure: rgba(217, 119, 6, 0.5);
-    --avertissement-zero-fond: rgba(146, 64, 14, 0.6);
-
-    --danger: #EF4444;
-    --danger-fond: rgba(127, 29, 29, 0.4);
-    --danger-texte: #FECACA;
-    --danger-bordure: rgba(239, 68, 68, 0.5);
-
-    --lp-dominante: #0F172A;
-    --lp-secondaire: #1E293B;
-    --lp-accent: #3B82F6;
-    --lp-accent-texte: #0F172A;
-    --lp-texte-principal: #F8FAFC;
-    --lp-texte-secondaire: #CBD5E1;
-    --lp-bordure: #334155;
-    --lp-succes: #16A34A;
-    --lp-erreur: #DC2626;
-  }
+  --accent-survol: #3370ff;
+  --accent-actif: #154bd6;
+  --accent-texte: #ffffff;
 }
 
 /* ==========================================================================
@@ -208,14 +155,8 @@ body {
   padding: 0;
   overflow: hidden;
   overscroll-behavior: none;
-  background-color: var(--paper);
-  color: var(--night);
-}
-
-.dark html,
-.dark body {
-  background-color: var(--night);
-  color: #F8FAFC;
+  background-color: var(--fond);
+  color: var(--texte);
 }
 
 #root {
@@ -224,6 +165,25 @@ body {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  background-color: var(--fond);
+  color: var(--texte);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Prévention zoom iOS sur mobile pour les champs de saisie */
+@media (max-width: 639px) {
+  .visorax-app-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  .visorax-app-shell textarea,
+  .visorax-app-shell select {
+    font-size: 16px;
+  }
 }
 
 /* ==========================================================================
@@ -282,7 +242,7 @@ body {
 }
 
 /* ==========================================================================
-   RESPECT DE PREFERS-REDUCED-MOTION ET SCROLL REVEAL FIABLE
+   RESPECT DE PREFERS-REDUCED-MOTION ET SCROLL REVEAL DISCRET (12px / 450ms)
    Par défaut, tous les éléments sont visibles (aucun texte masqué si JS inactif).
    Seuls les conteneurs avec .js-active et IntersectionObserver animent l'entrée.
    ========================================================================== */
@@ -294,7 +254,7 @@ body {
 .landing-dark.js-active .reveal-on-scroll:not(.is-visible) {
   opacity: 0;
   transform: translateY(16px);
-  transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1), transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 500ms cubic-bezier(0.22, 0.61, 0.36, 1), transform 500ms cubic-bezier(0.22, 0.61, 0.36, 1);
   will-change: opacity, transform;
 }
 
@@ -303,15 +263,424 @@ body {
   transform: none !important;
 }
 
+/* Pulsation douce du bouton WhatsApp flottant toutes les 8s (scale 1 -> 1.06 -> 1 sur 600ms) */
+@keyframes wa-pulse {
+  0%, 92%, 100% {
+    transform: scale(1);
+  }
+  96% {
+    transform: scale(1.06);
+  }
+}
+
+.floating-wa-btn {
+  animation: wa-pulse 8s ease-in-out infinite;
+}
+
+/* ==========================================================================
+   TITRE DU HERO ANIMÉ (« Crée, convertis, partage. »)
+   ========================================================================== */
+
+/* Déplacement lent du dégradé en 6s boucle infinie en alternance */
+@keyframes heroWord2Gradient {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+/* Animations d'entrée (au chargement, une seule fois, enchaînées) :
+   Fondu + glissement de 16px vers le haut, 500ms chacun.
+   Pendant l'entrée, la graisse passe de 500 à 800 (ou 700). */
+@keyframes heroWord1Entrance {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+    font-weight: 500;
+    font-variation-settings: 'wght' 500;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    font-weight: 800;
+    font-variation-settings: 'wght' 800;
+  }
+}
+
+@keyframes heroWord2Entrance {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+    font-weight: 500;
+    font-variation-settings: 'wght' 500;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    font-weight: 700;
+    font-variation-settings: 'wght' 700;
+  }
+}
+
+@keyframes heroWord3Entrance {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+    font-weight: 500;
+    font-variation-settings: 'wght' 500;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    font-weight: 800;
+    font-variation-settings: 'wght' 800;
+  }
+}
+
+.hero-word {
+  display: inline-block;
+  white-space: nowrap;
+  transform-origin: center bottom;
+  will-change: transform, opacity, font-weight;
+  transition: transform 300ms ease, font-weight 200ms ease, font-variation-settings 200ms ease, text-shadow 300ms ease, filter 300ms ease;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Mot 1 : « Crée, » */
+.hero-word-1 {
+  color: #3B82F6;
+  font-weight: 800;
+  font-variation-settings: 'wght' 800;
+}
+.hero-word-1.animate-entrance {
+  animation: heroWord1Entrance 500ms cubic-bezier(0.22, 0.61, 0.36, 1) 0ms forwards;
+}
+.hero-word-1.is-highlighted,
+.hero-word-1:hover,
+.hero-word-1:active,
+.hero-word-1:focus-visible {
+  transform: scale(1.03);
+  font-weight: 900;
+  font-variation-settings: 'wght' 900;
+  text-shadow: 0 0 20px rgba(59, 130, 246, 0.55), 0 0 36px rgba(59, 130, 246, 0.28);
+}
+
+/* Mot 2 : « convertis, » */
+.hero-word-2 {
+  font-weight: 700;
+  font-variation-settings: 'wght' 700;
+  background: linear-gradient(90deg, #3B82F6 0%, #FFB020 50%, #3B82F6 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: heroWord2Gradient 6s ease-in-out infinite alternate;
+}
+.hero-word-2.animate-entrance {
+  animation: heroWord2Entrance 500ms cubic-bezier(0.22, 0.61, 0.36, 1) 140ms forwards,
+             heroWord2Gradient 6s ease-in-out infinite alternate;
+}
+.hero-word-2.is-highlighted,
+.hero-word-2:hover,
+.hero-word-2:active,
+.hero-word-2:focus-visible {
+  transform: scale(1.03);
+  font-weight: 800;
+  font-variation-settings: 'wght' 800;
+  filter: drop-shadow(0 0 16px rgba(255, 176, 32, 0.55)) drop-shadow(0 0 26px rgba(59, 130, 246, 0.35));
+}
+
+/* Mot 3 : « partage. » */
+.hero-word-3 {
+  color: #FFB020;
+  font-weight: 800;
+  font-variation-settings: 'wght' 800;
+}
+.hero-word-3.animate-entrance {
+  animation: heroWord3Entrance 500ms cubic-bezier(0.22, 0.61, 0.36, 1) 280ms forwards;
+}
+.hero-word-3.is-highlighted,
+.hero-word-3:hover,
+.hero-word-3:active,
+.hero-word-3:focus-visible {
+  transform: scale(1.03);
+  font-weight: 900;
+  font-variation-settings: 'wght' 900;
+  text-shadow: 0 0 20px rgba(255, 176, 32, 0.65), 0 0 36px rgba(255, 176, 32, 0.3);
+}
+
+/* Pause de l'animation de dégradé quand le hero est hors écran */
+.hero-paused .hero-word-2 {
+  animation-play-state: paused;
+}
+
+/* ==========================================================================
+   TITRES DE SECTION ANIMÉS (<TitreAnime>) ET EN-TÊTES DE SECTION
+   ========================================================================== */
+
+/* Déplacement lent du dégradé en 6s boucle en alternance pour section-word-degrade */
+@keyframes sectionGradientShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+/* Animations d'entrée par mot (fondu + glissement 16px vers le haut, 500ms) */
+@keyframes sectionWordEntrance-700 {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+    font-weight: 500;
+    font-variation-settings: 'wght' 500;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    font-weight: 700;
+    font-variation-settings: 'wght' 700;
+  }
+}
+
+@keyframes sectionWordEntrance-800 {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+    font-weight: 500;
+    font-variation-settings: 'wght' 500;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    font-weight: 800;
+    font-variation-settings: 'wght' 800;
+  }
+}
+
+@keyframes sectionWordEntrance-grad {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+    font-weight: 500;
+    font-variation-settings: 'wght' 500;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    font-weight: 700;
+    font-variation-settings: 'wght' 700;
+  }
+}
+
+.section-title-word {
+  display: inline-block;
+  white-space: nowrap;
+  transform-origin: center bottom;
+  will-change: transform, opacity, font-weight;
+  transition: transform 250ms ease, font-weight 200ms ease, font-variation-settings 200ms ease, text-shadow 250ms ease, filter 250ms ease;
+  cursor: default;
+}
+
+/* Mot normal en --text (#F8FAFC), police Sora 700 */
+.section-word-normal {
+  color: var(--text, #F8FAFC);
+  font-weight: 700;
+  font-variation-settings: 'wght' 700;
+}
+.section-word-normal:hover,
+.section-word-normal:active,
+.section-word-normal:focus-visible {
+  font-weight: 800;
+  font-variation-settings: 'wght' 800;
+  transform: scale(1.03);
+  text-shadow: 0 0 14px rgba(248, 250, 252, 0.45);
+}
+
+/* Mot clé bleu : --blue (#3B82F6), police 800 */
+.section-word-blue {
+  color: #3B82F6;
+  font-weight: 800;
+  font-variation-settings: 'wght' 800;
+}
+.section-word-blue:hover,
+.section-word-blue:active,
+.section-word-blue:focus-visible {
+  font-weight: 900;
+  font-variation-settings: 'wght' 900;
+  transform: scale(1.03);
+  text-shadow: 0 0 18px rgba(59, 130, 246, 0.6);
+}
+
+/* Mot clé soleil : --sun (#FFB020), police 800 */
+.section-word-sun {
+  color: #FFB020;
+  font-weight: 800;
+  font-variation-settings: 'wght' 800;
+}
+.section-word-sun:hover,
+.section-word-sun:active,
+.section-word-sun:focus-visible {
+  font-weight: 900;
+  font-variation-settings: 'wght' 900;
+  transform: scale(1.03);
+  text-shadow: 0 0 18px rgba(255, 176, 32, 0.6);
+}
+
+/* Mot clé dégradé : --blue vers --sun, police 700 */
+.section-word-degrade {
+  font-weight: 700;
+  font-variation-settings: 'wght' 700;
+  background: linear-gradient(90deg, #3B82F6 0%, #FFB020 50%, #3B82F6 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.section-title.is-visible .section-word-degrade {
+  animation: sectionGradientShift 6s ease-in-out infinite alternate;
+}
+.section-word-degrade:hover,
+.section-word-degrade:active,
+.section-word-degrade:focus-visible {
+  font-weight: 800;
+  font-variation-settings: 'wght' 800;
+  transform: scale(1.03);
+  filter: drop-shadow(0 0 14px rgba(255, 176, 32, 0.5)) drop-shadow(0 0 20px rgba(59, 130, 246, 0.35));
+}
+
+/* Avant animation (si script actif et pas encore visible) : masqué à 16px */
+.landing-dark.js-active .section-title:not(.is-visible) .section-title-word {
+  opacity: 0;
+  transform: translateY(16px);
+  font-weight: 500;
+  font-variation-settings: 'wght' 500;
+}
+
+/* Quand le titre devient visible : déclenchement de l'animation par mot */
+.landing-dark.js-active .section-title.is-visible .section-title-word {
+  animation-duration: 500ms;
+  animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+  animation-fill-mode: forwards;
+}
+.landing-dark.js-active .section-title.is-visible .section-word-normal {
+  animation-name: sectionWordEntrance-700;
+}
+.landing-dark.js-active .section-title.is-visible .section-word-blue,
+.landing-dark.js-active .section-title.is-visible .section-word-sun {
+  animation-name: sectionWordEntrance-800;
+}
+.landing-dark.js-active .section-title.is-visible .section-word-degrade {
+  animation-name: sectionWordEntrance-grad;
+}
+
+/* Surtitre : fondu seul en premier */
+.surtitre-fade {
+  opacity: 1;
+  transition: opacity 300ms ease;
+}
+.landing-dark.js-active .section-header-block:not(.is-visible) .surtitre-fade {
+  opacity: 0;
+}
+.landing-dark.js-active .section-header-block.is-visible .surtitre-fade {
+  opacity: 1;
+}
+
+/* Sous-titre : fondu + glissement 12px, 400ms, décalé de 200ms après le titre */
+.soustitre-slide {
+  opacity: 1;
+  transform: none;
+}
+.landing-dark.js-active .section-header-block:not(.is-visible) .soustitre-slide {
+  opacity: 0;
+  transform: translateY(12px);
+}
+.landing-dark.js-active .section-header-block.is-visible .soustitre-slide {
+  opacity: 1;
+  transform: none;
+  transition: opacity 400ms cubic-bezier(0.22, 0.61, 0.36, 1) 200ms,
+              transform 400ms cubic-bezier(0.22, 0.61, 0.36, 1) 200ms;
+}
+
+/* ==========================================================================
+   BOUTON RETOUR EN HAUT AVEC LA MASCOTTE
+   Positionné au-dessus du bouton WhatsApp avec 12px d'écart sans chevauchement
+   ========================================================================== */
+.back-to-top-btn {
+  right: max(16px, env(safe-area-inset-right, 16px));
+  bottom: calc(max(16px, env(safe-area-inset-bottom, 16px)) + 56px + 12px);
+}
+@media (min-width: 640px) {
+  .back-to-top-btn {
+    bottom: calc(max(16px, env(safe-area-inset-bottom, 16px)) + 60px + 12px);
+  }
+}
+
+.back-to-top-btn:hover .mascot-inner,
+.back-to-top-btn:active .mascot-inner {
+  transform: translateY(-2px) rotate(6deg);
+  transition: transform 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .reveal-on-scroll,
   .landing-dark.js-active .reveal-on-scroll:not(.is-visible),
+  .landing-dark.js-active .reveal-on-scroll,
+  .floating-wa-btn,
   .composer-reduced-motion,
-  .composer-reduced-motion * {
+  .composer-reduced-motion *,
+  .hero-word,
+  .hero-word-1,
+  .hero-word-2,
+  .hero-word-3,
+  .hero-word.animate-entrance,
+  .hero-word.is-highlighted,
+  .section-title-word,
+  .section-word-normal,
+  .section-word-blue,
+  .section-word-sun,
+  .section-word-degrade,
+  .surtitre-fade,
+  .soustitre-slide,
+  .back-to-top-btn,
+  .back-to-top-btn .mascot-inner {
     transition: none !important;
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
+    text-shadow: none !important;
+    filter: none !important;
+  }
+  .hero-word-1 {
+    color: #3B82F6 !important;
+    font-weight: 800 !important;
+    font-variation-settings: 'wght' 800 !important;
+  }
+  .hero-word-2 {
+    background: linear-gradient(90deg, #3B82F6 0%, #FFB020 100%) !important;
+    -webkit-background-clip: text !important;
+    background-clip: text !important;
+    -webkit-text-fill-color: transparent !important;
+    font-weight: 700 !important;
+    font-variation-settings: 'wght' 700 !important;
+  }
+  .hero-word-3 {
+    color: #FFB020 !important;
+    font-weight: 800 !important;
+    font-variation-settings: 'wght' 800 !important;
+  }
+  .section-word-degrade {
+    background: linear-gradient(90deg, #3B82F6 0%, #FFB020 100%) !important;
+    -webkit-background-clip: text !important;
+    background-clip: text !important;
+    -webkit-text-fill-color: transparent !important;
+    font-weight: 700 !important;
+    font-variation-settings: 'wght' 700 !important;
   }
 }
 
@@ -353,57 +722,57 @@ body {
    STYLE SOMBRE GLOBAL : SURFACES, CONTRASTES ET COMPOSANTS
    ========================================================================== */
 .dark body {
-  background-color: var(--fond-page);
+  background-color: var(--fond);
   color: var(--texte);
 }
 
 .dark #root {
-  background-color: var(--fond-page);
+  background-color: var(--fond);
 }
 
 /* Surfaces principales */
-.dark .bg-white {
-  background-color: var(--surface);
+.dark .bg-white:not(.printable-paper) {
+  background-color: var(--carte);
   color: var(--texte);
 }
 
-.dark .bg-slate-50,
-.dark .bg-slate-50\/70,
-.dark .bg-slate-50\/80 {
-  background-color: var(--surface-subtile);
+.dark .bg-slate-50:not(.printable-paper),
+.dark .bg-slate-50\/70:not(.printable-paper),
+.dark .bg-slate-50\/80:not(.printable-paper) {
+  background-color: var(--fond-2);
 }
 
-.dark .bg-slate-100 {
-  background-color: var(--surface-elevee);
+.dark .bg-slate-100:not(.printable-paper) {
+  background-color: var(--carte-2);
 }
 
 /* Bordures sombres */
-.dark .border-slate-100,
-.dark .border-slate-200,
-.dark .border-slate-200\/60,
-.dark .border-slate-200\/70,
-.dark .border-slate-200\/80,
-.dark .border-slate-200\/90 {
-  border-color: var(--bordure);
+.dark .border-slate-100:not(.printable-paper),
+.dark .border-slate-200:not(.printable-paper),
+.dark .border-slate-200\/60:not(.printable-paper),
+.dark .border-slate-200\/70:not(.printable-paper),
+.dark .border-slate-200\/80:not(.printable-paper),
+.dark .border-slate-200\/90:not(.printable-paper) {
+  border-color: var(--bord);
 }
 
 /* Textes et hiérarchie typographique sombre */
-.dark .text-slate-900,
-.dark .text-slate-800 {
+.dark .text-slate-900:not(.printable-paper *),
+.dark .text-slate-800:not(.printable-paper *) {
   color: var(--texte);
 }
 
-.dark .text-slate-700,
-.dark .text-slate-600 {
-  color: #CBD5E1;
+.dark .text-slate-700:not(.printable-paper *),
+.dark .text-slate-600:not(.printable-paper *) {
+  color: #c5d2ec;
 }
 
-.dark .text-slate-500 {
-  color: var(--texte-discret);
+.dark .text-slate-500:not(.printable-paper *) {
+  color: var(--texte-doux);
 }
 
-.dark .text-slate-400 {
-  color: var(--texte-tres-discret);
+.dark .text-slate-400:not(.printable-paper *) {
+  color: #7d92b8;
 }
 
 /* Textarea & Inputs */
@@ -416,13 +785,13 @@ body {
 
 .dark textarea::placeholder,
 .dark input::placeholder {
-  color: var(--texte-tres-discret);
+  color: #6f84ab;
 }
 
 /* Survols */
 .dark .hover\:bg-slate-50:hover,
 .dark .hover\:bg-slate-100:hover {
-  background-color: var(--surface-elevee);
+  background-color: var(--carte-2);
 }
 
 .dark .hover\:bg-slate-200\/60:hover {
@@ -545,3 +914,271 @@ body {
     border-color: #475569 !important;
   }
 }
+
+/* ==========================================================================
+   RESPONSIVITÉ MOBILE DU STUDIO VISORAX & ÉDITEUR MOTION
+   ========================================================================== */
+.studio-app,
+.studio-body,
+.studio-main,
+.studio-entete,
+.studio-zone,
+.studio-saisie {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.studio-app {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 0;
+  max-width: 100vw;
+  overflow: hidden;
+  background-color: var(--fond);
+  color: var(--texte);
+}
+
+.studio-app.studio-embedded {
+  height: 100%;
+  max-height: 100%;
+  max-width: 100%;
+  width: 100%;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.studio-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: max(8px, env(safe-area-inset-top)) 12px 8px;
+}
+
+.studio-app.studio-embedded .studio-entete {
+  padding: 6px 12px;
+}
+
+.studio-entete-titre {
+  min-width: 0;
+  flex: 1;
+}
+
+.studio-entete-titre h1,
+.studio-entete-titre p {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.studio-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.studio-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.studio-app.studio-embedded .studio-main {
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-auto-rows: auto;
+}
+
+.studio-zone {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.studio-saisie {
+  padding: 6px 12px 6px;
+  border-top: 1px solid var(--bord);
+  background: var(--fond-2);
+}
+
+.studio-app:not(.studio-embedded) .studio-saisie {
+  padding-bottom: calc(8px + env(safe-area-inset-bottom));
+}
+
+.studio-types {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 0;
+}
+
+.studio-types::-webkit-scrollbar {
+  display: none;
+}
+
+.studio-types button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+
+/* Éditeur Motion responsive */
+.studio-motion-grid {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.studio-motion-right-stack {
+  display: contents;
+}
+
+.studio-motion-preview-col {
+  order: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.studio-motion-form-col {
+  order: 2;
+  min-width: 0;
+}
+
+.studio-motion-barre-export {
+  order: 3;
+  min-width: 0;
+}
+
+.studio-motion-barre-export[data-sticky="true"] {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  padding: 12px 12px 10px;
+  margin: 0 -12px -12px;
+  background: linear-gradient(to bottom, rgba(6, 16, 31, 0), var(--fond) 28%);
+}
+
+.studio-motion-apercu {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.studio-motion-cadre {
+  width: 100%;
+  max-height: 42dvh;
+  aspect-ratio: var(--ratio, 9 / 16);
+  max-width: min(100%, calc(42dvh * var(--ratio-num, 0.5625)));
+  background: var(--fond-2);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.studio-motion-cadre canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.studio-motion-lecteur {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.studio-motion-lecteur input[type="range"] {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Modales & Panneaux plein écran mobile / max 640px desktop */
+.studio-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 0;
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(4px);
+}
+
+.studio-modal-shell {
+  width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  border-radius: 0;
+}
+
+@media (min-width: 640px) {
+  .studio-modal-backdrop {
+    align-items: center;
+    padding: 16px;
+  }
+  .studio-modal-shell {
+    max-width: 640px;
+    height: auto;
+    max-height: 88dvh;
+    border-radius: 16px;
+  }
+}
+
+@media (min-width: 900px) {
+  .studio-body {
+    grid-template-columns: 288px minmax(0, 1fr);
+  }
+  .studio-motion-grid {
+    grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+    align-items: start;
+    max-width: 1200px;
+    margin: 0 auto;
+    gap: 20px;
+    padding: 20px;
+  }
+  .studio-motion-form-col {
+    order: 1;
+  }
+  .studio-motion-right-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    order: 2;
+    position: sticky;
+    top: 12px;
+    min-width: 0;
+  }
+  .studio-motion-barre-export,
+  .studio-motion-barre-export[data-sticky="true"] {
+    position: static;
+    background: none;
+    padding: 0;
+    margin: 0;
+  }
+  .studio-motion-cadre {
+    max-height: 70dvh;
+    max-width: min(100%, calc(70dvh * var(--ratio-num, 0.5625)));
+  }
+}
+

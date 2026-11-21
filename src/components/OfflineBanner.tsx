@@ -22,9 +22,9 @@ export const OfflineBanner: React.FC = () => {
   if (isOnline) return null;
 
   return (
-    <div className="fixed top-2 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-full bg-amber-600 px-4 py-2 text-xs font-medium text-white shadow-lg animate-bounce">
-      <WifiOff className="w-3.5 h-3.5" />
-      <span>Connexion perdue. Mode hors ligne actif.</span>
+    <div className="fixed top-2 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-full bg-[rgba(255,176,32,0.18)] border border-[rgba(255,176,32,0.5)] backdrop-blur-md px-4 py-2 text-xs font-semibold text-[#ffd27d] shadow-xl max-w-[92vw]">
+      <WifiOff className="w-3.5 h-3.5 shrink-0 text-[var(--alerte)]" />
+      <span className="truncate">Connexion perdue. Mode hors ligne actif.</span>
     </div>
   );
 };

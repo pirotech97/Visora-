@@ -174,33 +174,30 @@ export const VisoraHelpModal: React.FC<VisoraHelpModalProps> = ({
       {/* Fond d'atténuation / Backdrop pour clic extérieur */}
       <div
         onClick={handleBackdropClick}
-        className="fixed inset-0 z-50 bg-black/40 sm:bg-black/25 backdrop-blur-2xs transition-opacity duration-200"
+        className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs transition-opacity duration-200"
         aria-hidden="true"
       />
 
-      {/* Panneau d'aide Visora :
-          - Mobile : feuille qui monte du bas, 70 % de la hauteur (dvh)
-          - Ordinateur : carte de 360 px de large ancrée en bas à droite
-      */}
+      {/* Panneau d'aide Visorax */}
       <div
         ref={panelRef}
         role="dialog"
         aria-labelledby="visora-help-title"
         aria-modal="true"
-        className="fixed z-50 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden inset-x-0 bottom-0 h-[70dvh] max-h-[70dvh] rounded-t-3xl sm:inset-x-auto sm:bottom-20 sm:right-6 sm:w-[360px] sm:h-[540px] sm:max-h-[580px] sm:rounded-3xl animate-in slide-in-from-bottom sm:zoom-in-95 sm:fade-in duration-200 select-none"
+        className="fixed z-50 bg-[var(--carte)] border border-[var(--bord-fort)] shadow-2xl flex flex-col overflow-hidden inset-x-0 bottom-0 h-[75dvh] max-h-[75dvh] rounded-t-[20px] sm:inset-x-auto sm:bottom-20 sm:right-6 sm:w-[370px] sm:h-[540px] sm:max-h-[580px] sm:rounded-[20px] animate-in slide-in-from-bottom sm:zoom-in-95 sm:fade-in duration-200 select-none"
       >
-        {/* En-tête : mascotte (size 32) + "Visorax" + "Je t'explique comment ça marche" */}
-        <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-800/60 shrink-0">
+        {/* En-tête : mascotte + titre */}
+        <div className="px-4 py-3 border-b border-[var(--bord)] flex items-center justify-between bg-[var(--fond-2)] shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <VisoraxMascot size={32} mood={currentMood} decorative />
             <div className="min-w-0">
               <h2
                 id="visora-help-title"
-                className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight"
+                className="font-title text-sm font-bold text-[var(--texte)] leading-tight"
               >
                 Visorax
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-xs text-[var(--texte-doux)] truncate">
                 Je t'explique comment ça marche
               </p>
             </div>
@@ -209,11 +206,11 @@ export const VisoraHelpModal: React.FC<VisoraHelpModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-[12px] flex items-center justify-center text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte)] transition cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             aria-label="Fermer l'aide"
             title="Fermer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
@@ -222,26 +219,26 @@ export const VisoraHelpModal: React.FC<VisoraHelpModalProps> = ({
           {!selectedFaq ? (
             <>
               {/* Message d'accueil de Visorax */}
-              <div className="flex items-start gap-2.5 bg-blue-50/70 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/60 rounded-2xl p-3.5">
+              <div className="flex items-start gap-2.5 bg-[var(--accent-doux)] border border-[rgba(26,92,255,0.32)] rounded-[16px] p-3.5">
                 <VisoraxMascot size={28} mood="normal" decorative className="shrink-0 mt-0.5" />
-                <p className="text-xs sm:text-[13px] text-slate-800 dark:text-slate-200 leading-relaxed font-medium">
+                <p className="text-xs sm:text-[13px] text-[var(--texte)] leading-relaxed font-medium">
                   Salut, je suis Visorax. Je transforme tes PDF et tes photos en Word, sans toucher au texte. Que veux-tu savoir ?
                 </p>
               </div>
 
               {/* Liste de questions cliquables */}
-              <div className="space-y-1.5 pt-1">
+              <div className="space-y-2 pt-1">
                 {FAQ_ITEMS.map((item) => (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => setSelectedFaq(item)}
-                    className="w-full p-3 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 hover:border-blue-300 dark:hover:border-blue-500/50 hover:bg-slate-50/80 dark:hover:bg-slate-800 transition flex items-center justify-between gap-2.5 text-left group cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500"
+                    className="w-full min-h-[44px] p-3 rounded-[14px] bg-[var(--fond-2)] border border-[var(--bord)] hover:border-[var(--bord-fort)] hover:bg-[var(--carte-2)] transition flex items-center justify-between gap-2.5 text-left group cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                   >
-                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition leading-snug">
+                    <span className="text-xs font-semibold text-[var(--texte)] group-hover:text-[#8fb3ff] transition leading-snug">
                       {item.question}
                     </span>
-                    <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-[var(--texte-doux)] group-hover:text-[#8fb3ff] transition shrink-0" />
                   </button>
                 ))}
               </div>
@@ -249,19 +246,18 @@ export const VisoraHelpModal: React.FC<VisoraHelpModalProps> = ({
           ) : (
             /* Affichage Question sélectionnée + Réponse Visorax */
             <div className="space-y-4 animate-in fade-in duration-150">
-              {/* Bouton "Retour aux questions" */}
               <button
                 type="button"
                 onClick={() => setSelectedFaq(null)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 cursor-pointer p-1 -ml-1 rounded-lg transition"
+                className="min-h-[40px] inline-flex items-center gap-1.5 text-xs font-semibold text-[#8fb3ff] hover:text-[var(--texte)] cursor-pointer px-2 -ml-2 rounded-[12px] hover:bg-[var(--fond-2)] transition"
               >
-                <ArrowLeft className="w-3.5 h-3.5" />
+                <ArrowLeft className="w-4 h-4" />
                 <span>Retour aux questions</span>
               </button>
 
               {/* Bulle Question (Utilisateur) */}
               <div className="flex justify-end">
-                <div className="max-w-[85%] rounded-2xl rounded-tr-xs bg-blue-600 text-white px-3.5 py-2.5 text-xs font-semibold shadow-xs">
+                <div className="max-w-[85%] rounded-[16px] rounded-tr-xs bg-[var(--accent)] text-white px-3.5 py-2.5 text-xs font-semibold shadow-xs">
                   {selectedFaq.question}
                 </div>
               </div>
@@ -275,8 +271,8 @@ export const VisoraHelpModal: React.FC<VisoraHelpModalProps> = ({
                   className="shrink-0 mt-0.5"
                 />
                 <div className="flex-1 space-y-3">
-                  <div className="rounded-2xl rounded-tl-xs bg-slate-50 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700 p-3.5 shadow-2xs">
-                    <p className="text-xs sm:text-[13px] text-slate-800 dark:text-slate-200 leading-relaxed font-medium">
+                  <div className="rounded-[16px] rounded-tl-xs bg-[var(--fond-2)] border border-[var(--bord)] p-3.5">
+                    <p className="text-xs sm:text-[13px] text-[var(--texte)] leading-relaxed font-medium">
                       {selectedFaq.answer}
                     </p>
                   </div>
@@ -288,9 +284,9 @@ export const VisoraHelpModal: React.FC<VisoraHelpModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleActionClick('add_file')}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition active:scale-95 cursor-pointer"
+                          className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-[14px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer"
                         >
-                          <Plus className="w-3.5 h-3.5" />
+                          <Plus className="w-4 h-4" />
                           <span>{selectedFaq.actionLabel}</span>
                         </button>
                       )}
@@ -299,9 +295,9 @@ export const VisoraHelpModal: React.FC<VisoraHelpModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleActionClick('recharge')}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition active:scale-95 cursor-pointer"
+                          className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-[14px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer"
                         >
-                          <Zap className="w-3.5 h-3.5 fill-current" />
+                          <Zap className="w-4 h-4 fill-current text-[var(--alerte)]" />
                           <span>{selectedFaq.actionLabel}</span>
                         </button>
                       )}
@@ -310,9 +306,9 @@ export const VisoraHelpModal: React.FC<VisoraHelpModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleActionClick('history')}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition active:scale-95 cursor-pointer"
+                          className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-[14px] bg-[var(--carte-2)] hover:bg-[var(--fond-2)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-bold transition active:scale-95 cursor-pointer"
                         >
-                          <Clock className="w-3.5 h-3.5" />
+                          <Clock className="w-4 h-4 text-[#8fb3ff]" />
                           <span>{selectedFaq.actionLabel}</span>
                         </button>
                       )}
@@ -321,9 +317,9 @@ export const VisoraHelpModal: React.FC<VisoraHelpModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleActionClick('support')}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition active:scale-95 cursor-pointer"
+                          className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-[14px] bg-[rgba(47,211,154,0.16)] hover:bg-[rgba(47,211,154,0.24)] border border-[rgba(47,211,154,0.35)] text-[var(--ok)] text-xs font-bold transition active:scale-95 cursor-pointer"
                         >
-                          <MessageCircle className="w-3.5 h-3.5" />
+                          <MessageCircle className="w-4 h-4" />
                           <span>{selectedFaq.actionLabel}</span>
                         </button>
                       )}

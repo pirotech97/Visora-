@@ -1819,10 +1819,12 @@ export async function invokeGenerateMedia(
       let errorMessage = 'Une erreur est survenue, réessaie.';
       let isInsufficientCredits = false;
       let creditsRestants: number | undefined = undefined;
+      let status: number | undefined = undefined;
 
       if ('context' in error && (error as any).context) {
         try {
           const resp = (error as any).context as Response;
+          status = resp.status;
           let detail: any = null;
           if (typeof resp.json === 'function') {
             detail = await resp.json().catch(() => null);
@@ -1837,14 +1839,21 @@ export async function invokeGenerateMedia(
           ) {
             isInsufficientCredits = true;
             const requis = detail?.credits_requis || detail?.cout || (payload as any).cout;
-            errorMessage = requis
-              ? `Il te faut ${requis} crédits`
-              : 'Crédits insuffisants. Recharger pour continuer.';
+            errorMessage =
+              (typeof detail?.error === 'string' && detail.error !== 'CREDITS_INSUFFISANTS' && detail.error) ||
+              (requis
+                ? `Crédits insuffisants (${requis} crédits requis).`
+                : 'Crédits insuffisants. Recharger pour continuer.');
+          } else if (resp.status === 409) {
+            errorMessage =
+              (typeof detail?.error === 'string' && detail.error) ||
+              (typeof detail?.message === 'string' && detail.message) ||
+              'Une génération est déjà en cours.';
           } else if (resp.status === 429) {
             errorMessage =
               (typeof detail?.error === 'string' && detail.error) ||
               (typeof detail?.message === 'string' && detail.message) ||
-              'Trop de requêtes, patiente un instant.';
+              'Limite atteinte, patiente un instant.';
           } else if (detail) {
             if (typeof detail.error === 'string' && detail.error) {
               errorMessage = detail.error;
@@ -1863,8 +1872,20 @@ export async function invokeGenerateMedia(
 
       return {
         error: errorMessage,
+        status,
         isInsufficientCredits,
         credits_restants: creditsRestants
+      } as any;
+    }
+
+    if (data && typeof data.error === 'string' && data.error) {
+      return {
+        data,
+        error: data.error,
+        isInsufficientCredits:
+          data.code === 'CREDITS_INSUFFISANTS' || data.error === 'CREDITS_INSUFFISANTS',
+        credits_restants:
+          typeof data.credits_restants === 'number' ? data.credits_restants : undefined
       };
     }
 
@@ -2498,7 +2519,288 @@ export async function fetchProjectStatus(
       scenes: formattedScenes
     };
   } catch (err: any) {
-    return { error: err?.message || 'Erreur réseau' };
+    console.warn('fetchProjectStatus exception:', err);
+    return { error: 'Erreur réseau lors du suivi du projet.' };
+  }
+}
+
+/**
+ * Upload de la dernière image extraite d'une partie dans le bucket "uploads" à {user_id}/frames/{uuid}.jpg
+ */
+export async function uploadEditorFrameToStorage(
+  userId: string,
+  fileOrBlob: Blob | File
+): Promise<string | null> {
+  if (!isSupabaseReady() || !supabaseClient || !userId) return null;
+  try {
+    let ext = 'jpg';
+    let contentType = fileOrBlob.type || 'image/jpeg';
+    if (fileOrBlob instanceof File && fileOrBlob.name.includes('.')) {
+      const candidate = fileOrBlob.name.split('.').pop()?.toLowerCase();
+      if (candidate === 'png' || candidate === 'webp' || candidate === 'jpeg' || candidate === 'jpg') {
+        ext = candidate === 'jpeg' ? 'jpg' : candidate;
+      }
+    } else if (contentType.includes('png')) {
+      ext = 'png';
+    } else if (contentType.includes('webp')) {
+      ext = 'webp';
+    }
+
+    const uniqueId =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).substring(2, 10)}`;
+    const filePath = `${userId}/frames/${uniqueId}.${ext}`;
+
+    const { error: uploadError } = await supabaseClient.storage
+      .from('uploads')
+      .upload(filePath, fileOrBlob, {
+        cacheControl: '3600',
+        contentType,
+        upsert: false
+      });
+
+    if (uploadError) {
+      console.warn('Erreur upload frame éditeur:', uploadError.message);
+      return null;
+    }
+
+    return filePath;
+  } catch (err) {
+    console.warn('Exception upload frame éditeur:', err);
+    return null;
+  }
+}
+
+/**
+ * Appel générique pour les actions de l'éditeur vidéo unique :
+ * editeur_creer, editeur_regenerer, editeur_prolonger, editeur_annuler_derniere
+ */
+export async function invokeVideoEditorAction(
+  payload: Record<string, any>
+): Promise<{
+  data?: any;
+  error?: string;
+  status?: number;
+  isInsufficientCredits?: boolean;
+  credits_restants?: number;
+}> {
+  const client = getSupabase();
+  if (!client) {
+    return { error: 'Service non connecté. Merci de te connecter.' };
+  }
+
+  try {
+    const { data: sessionData } = await client.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    const { data, error } = await client.functions.invoke('media-generer', {
+      body: payload,
+      headers
+    });
+
+    if (error) {
+      let errorMessage = 'Une erreur est survenue, réessaie.';
+      let status: number | undefined = undefined;
+      let isInsufficientCredits = false;
+      let creditsRestants: number | undefined = undefined;
+
+      if ('context' in error && (error as any).context) {
+        try {
+          const resp = (error as any).context as Response;
+          status = resp.status;
+          if (resp.status === 402) {
+            isInsufficientCredits = true;
+          }
+
+          let detail: any = null;
+          if (typeof resp.json === 'function') {
+            detail = await resp.json().catch(() => null);
+          } else if (typeof resp.clone === 'function') {
+            detail = await resp.clone().json().catch(() => null);
+          }
+
+          if (detail) {
+            if (
+              detail.code === 'CREDITS_INSUFFISANTS' ||
+              detail.error === 'CREDITS_INSUFFISANTS'
+            ) {
+              isInsufficientCredits = true;
+            }
+            if (typeof detail.error === 'string' && detail.error) {
+              errorMessage = detail.error;
+            } else if (typeof detail.message === 'string' && detail.message) {
+              errorMessage = detail.message;
+            } else if (isInsufficientCredits) {
+              errorMessage = 'Crédits insuffisants. Recharger pour continuer.';
+            }
+            if (typeof detail.credits_restants === 'number') {
+              creditsRestants = detail.credits_restants;
+            }
+          } else if (isInsufficientCredits) {
+            errorMessage = 'Crédits insuffisants. Recharger pour continuer.';
+          } else if (resp.status === 409) {
+            errorMessage = 'Une génération est déjà en cours sur cette vidéo.';
+          } else if (resp.status === 429) {
+            errorMessage = 'Trop de requêtes, patiente un instant.';
+          }
+        } catch {
+          // ignore parse errors
+        }
+      } else if (typeof (error as any)?.message === 'string' && (error as any).message) {
+        errorMessage = (error as any).message;
+      }
+
+      return {
+        error: errorMessage,
+        status,
+        isInsufficientCredits,
+        credits_restants: creditsRestants
+      };
+    }
+
+    if (data && typeof data.error === 'string' && data.error) {
+      return {
+        data,
+        error: data.error,
+        isInsufficientCredits:
+          data.code === 'CREDITS_INSUFFISANTS' || data.error === 'CREDITS_INSUFFISANTS',
+        credits_restants:
+          typeof data.credits_restants === 'number' ? data.credits_restants : undefined
+      };
+    }
+
+    return {
+      data,
+      credits_restants:
+        typeof data?.credits_restants === 'number' ? data.credits_restants : undefined
+    };
+  } catch (err: any) {
+    console.error('invokeVideoEditorAction exception:', err);
+    return { error: 'Erreur réseau. Merci de réessayer.' };
+  }
+}
+
+/**
+ * Récupère l'état complet des parties d'une vidéo de l'éditeur via { action: 'statut_projet', projet_id }
+ */
+export async function fetchEditorProjectStatus(projetId: string): Promise<{
+  termine?: boolean;
+  parties?: import('../types').EditeurPartie[];
+  modele?: string;
+  resolution?: string;
+  format?: string;
+  son?: boolean;
+  credits_restants?: number;
+  error?: string;
+  status?: number;
+  data?: any;
+}> {
+  const client = getSupabase();
+  if (!client || !projetId) return { error: 'Client indisponible' };
+
+  try {
+    const { data: sessionData } = await client.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    const { data, error } = await client.functions.invoke('media-generer', {
+      body: { action: 'statut_projet', projet_id: projetId },
+      headers
+    });
+
+    if (error || !data) {
+      let status: number | undefined;
+      let errMsg = 'Erreur réseau lors du suivi de la vidéo.';
+      if (error && 'context' in error && (error as any).context) {
+        try {
+          const resp = (error as any).context as Response;
+          status = resp.status;
+          const detail = await resp.json().catch(() => null);
+          if (typeof detail?.error === 'string' && detail.error) {
+            errMsg = detail.error;
+          }
+        } catch {
+          // ignore
+        }
+      }
+      return { error: errMsg, status };
+    }
+
+    if (typeof data.error === 'string' && data.error) {
+      return { error: data.error, data };
+    }
+
+    const rawScenes: any[] = Array.isArray(data.scenes)
+      ? data.scenes
+      : Array.isArray(data.parties)
+      ? data.parties
+      : [];
+
+    const sortedRaw = [...rawScenes].sort(
+      (a, b) => Number(a.num ?? a.scene_num ?? 0) - Number(b.num ?? b.scene_num ?? 0)
+    );
+
+    const parties: import('../types').EditeurPartie[] = [];
+
+    for (let idx = 0; idx < sortedRaw.length; idx++) {
+      const sc = sortedRaw[idx];
+      let finalUrl = sc.url;
+      const fichier = sc.fichier || sc.chemin;
+      if (fichier && (!finalUrl || !String(finalUrl).startsWith('http'))) {
+        try {
+          const { data: signData } = await client.storage
+            .from('medias')
+            .createSignedUrl(String(fichier).replace(/^\/+/, ''), 3600);
+          if (signData?.signedUrl) {
+            finalUrl = signData.signedUrl;
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      let statut = sc.statut || 'en_cours';
+      if (statut === 'erreur' || statut === 'failed') {
+        statut = 'echec';
+      } else if (statut === 'completed') {
+        statut = 'termine';
+      }
+
+      parties.push({
+        media_id: sc.media_id || sc.id || `partie_${idx + 1}`,
+        num: Number(sc.num ?? sc.scene_num ?? idx + 1),
+        statut,
+        url: finalUrl,
+        fichier,
+        prompt: sc.prompt,
+        duree: typeof sc.duree === 'number' ? sc.duree : sc.duree ? Number(sc.duree) : undefined,
+        cout: typeof sc.cout === 'number' ? sc.cout : sc.cout ? Number(sc.cout) : undefined,
+        error: sc.error
+      });
+    }
+
+    return {
+      termine: Boolean(data.termine),
+      parties,
+      modele: data.modele,
+      resolution: data.resolution,
+      format: data.format,
+      son: typeof data.son === 'boolean' ? data.son : undefined,
+      credits_restants:
+        typeof data.credits_restants === 'number' ? data.credits_restants : undefined,
+      data
+    };
+  } catch (err) {
+    console.warn('fetchEditorProjectStatus exception:', err);
+    return { error: 'Erreur réseau lors du suivi de la vidéo.' };
   }
 }
 
@@ -2586,6 +2888,468 @@ export async function fetchUserVideoProjects(
     return [];
   }
 }
+
+// ============================================================================
+// STUDIO EN CONVERSATION (HISTORIQUES & SUPPRESSION)
+// ============================================================================
+
+export async function fetchStudioVideoProjects(
+  userId?: string
+): Promise<import('../types').StudioVideoProjectRow[]> {
+  const client = getSupabase();
+  if (!client) return [];
+  try {
+    let query = client
+      .from('projets_video')
+      .select('id, titre, modele, created_at')
+      .order('created_at', { ascending: false });
+
+    if (userId) {
+      query = query.eq('user_id', userId);
+    }
+
+    const { data, error } = await query;
+    if (error || !Array.isArray(data)) {
+      return [];
+    }
+    return data as import('../types').StudioVideoProjectRow[];
+  } catch (err) {
+    console.warn('fetchStudioVideoProjects exception:', err);
+    return [];
+  }
+}
+
+export async function fetchStudioProjectMedias(
+  projetId: string
+): Promise<import('../types').StudioProjectMediaPromptRow[]> {
+  const client = getSupabase();
+  if (!client || !projetId) return [];
+  try {
+    const { data, error } = await client
+      .from('medias')
+      .select('id, prompt, scene_num, statut, cout')
+      .eq('projet_id', projetId)
+      .not('scene_num', 'is', null)
+      .order('scene_num', { ascending: true });
+
+    if (error || !Array.isArray(data)) {
+      return [];
+    }
+    return data as import('../types').StudioProjectMediaPromptRow[];
+  } catch (err) {
+    console.warn('fetchStudioProjectMedias exception:', err);
+    return [];
+  }
+}
+
+export async function fetchStudioSingleMedias(
+  userId?: string
+): Promise<import('../types').StudioSingleMediaRow[]> {
+  const client = getSupabase();
+  if (!client) return [];
+  try {
+    let query = client
+      .from('medias')
+      .select('id, type, prompt, options, statut, cout, created_at')
+      .is('projet_id', null)
+      .in('type', ['audio', 'musique', 'video'])
+      .order('created_at', { ascending: false })
+      .limit(100);
+
+    if (userId) {
+      query = query.eq('user_id', userId);
+    }
+
+    const { data, error } = await query;
+    if (error || !Array.isArray(data)) {
+      return [];
+    }
+    return data as import('../types').StudioSingleMediaRow[];
+  } catch (err) {
+    console.warn('fetchStudioSingleMedias exception:', err);
+    return [];
+  }
+}
+
+export async function deleteStudioVideoProject(
+  projetId: string,
+  userId?: string
+): Promise<{ ok: boolean; error?: string }> {
+  const client = getSupabase();
+  if (!client || !projetId) return { ok: false, error: 'Client indisponible' };
+  try {
+    let query = client.from('projets_video').delete().eq('id', projetId);
+    if (userId) {
+      query = query.eq('user_id', userId);
+    }
+    const { error } = await query;
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Suppression impossible.' };
+  }
+}
+
+export async function deleteStudioMedia(
+  mediaId: string,
+  userId?: string
+): Promise<{ ok: boolean; error?: string }> {
+  const client = getSupabase();
+  if (!client || !mediaId) return { ok: false, error: 'Client indisponible' };
+  try {
+    let query = client.from('medias').delete().eq('id', mediaId);
+    if (userId) {
+      query = query.eq('user_id', userId);
+    }
+    const { error } = await query;
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Suppression impossible.' };
+  }
+}
+
+// ============================================================================
+// PROJETS MOTION (Table Supabase `projets_motion`)
+// ============================================================================
+
+const LOCAL_MOTION_PROJECTS_KEY = 'visorax_demo_projets_motion';
+
+function sanitizeMotionNom(nom: string): string {
+  const cleaned = (typeof nom === 'string' ? nom : String(nom ?? ''))
+    .replace(/\s+/g, ' ')
+    .trim();
+  return (cleaned || 'Projet Motion').slice(0, 80);
+}
+
+function sanitizeMotionDuree(duree: number): number {
+  const num = Number(duree);
+  if (!Number.isFinite(num)) return 5;
+  return Math.min(15, Math.max(3, Math.round(num)));
+}
+
+function sanitizeMotionConfig(
+  config: import('../types').MotionProjectConfig
+): import('../types').MotionProjectConfig {
+  const cleanValeurs: Record<string, string> = {};
+  if (config.valeurs && typeof config.valeurs === 'object') {
+    Object.entries(config.valeurs).forEach(([k, v]) => {
+      if (typeof v === 'string' || typeof v === 'number') {
+        cleanValeurs[k] = String(v);
+      }
+    });
+  }
+
+  const out: import('../types').MotionProjectConfig = {
+    version: 1,
+    ...(config.fondType === 'uni' || config.fondType === 'degrade'
+      ? { fondType: config.fondType }
+      : {}),
+    ...(typeof config.couleurFond1 === 'string'
+      ? { couleurFond1: config.couleurFond1 }
+      : {}),
+    ...(typeof config.couleurFond2 === 'string'
+      ? { couleurFond2: config.couleurFond2 }
+      : {}),
+    ...(typeof config.angleDegrade === 'number' && Number.isFinite(config.angleDegrade)
+      ? { angleDegrade: config.angleDegrade }
+      : {}),
+    ...(typeof config.couleurTexte === 'string'
+      ? { couleurTexte: config.couleurTexte }
+      : {}),
+    ...(typeof config.couleurAccent === 'string'
+      ? { couleurAccent: config.couleurAccent }
+      : {}),
+    ...(typeof config.police === 'string' ? { police: config.police } : {}),
+    valeurs: cleanValeurs,
+    ...(config.logo_requis === true ? { logo_requis: true } : {})
+  };
+
+  // Vérifier la limite de 20 000 caractères
+  const jsonStr = JSON.stringify(out);
+  if (jsonStr.length > 20000) {
+    throw new Error('La configuration du projet dépasse la taille maximale autorisée.');
+  }
+  return out;
+}
+
+export async function fetchMotionProjects(
+  offset: number = 0,
+  pageSize: number = 20
+): Promise<{
+  data: import('../types').MotionProjectRecord[];
+  hasMore: boolean;
+  error?: string;
+}> {
+  if (isSupabaseReady() && supabaseClient) {
+    try {
+      const start = Math.max(0, offset);
+      const end = start + pageSize - 1;
+      const { data, error, count } = await supabaseClient
+        .from('projets_motion')
+        .select('id, modele, nom, format, duree, config, created_at', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(start, end);
+
+      if (error) {
+        return {
+          data: [],
+          hasMore: false,
+          error: 'Impossible de charger tes projets Motion.'
+        };
+      }
+
+      const rows = Array.isArray(data)
+        ? (data as import('../types').MotionProjectRecord[])
+        : [];
+      const hasMore =
+        typeof count === 'number'
+          ? start + rows.length < count
+          : rows.length === pageSize;
+
+      return { data: rows, hasMore };
+    } catch {
+      return {
+        data: [],
+        hasMore: false,
+        error: 'Impossible de charger tes projets Motion.'
+      };
+    }
+  }
+
+  // Fallback local uniquement si Supabase n'est pas configuré
+  try {
+    const raw = localStorage.getItem(LOCAL_MOTION_PROJECTS_KEY);
+    const all: import('../types').MotionProjectRecord[] = raw ? JSON.parse(raw) : [];
+    const sorted = [...all].sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+    const slice = sorted.slice(offset, offset + pageSize);
+    return {
+      data: slice,
+      hasMore: offset + slice.length < sorted.length
+    };
+  } catch {
+    return { data: [], hasMore: false };
+  }
+}
+
+export async function insertMotionProject(input: {
+  modele: string;
+  nom: string;
+  format: '9:16' | '1:1' | '16:9';
+  duree: number;
+  config: import('../types').MotionProjectConfig;
+}): Promise<{
+  id?: string;
+  project?: import('../types').MotionProjectRecord;
+  error?: string;
+}> {
+  let cleanConfig: import('../types').MotionProjectConfig;
+  try {
+    cleanConfig = sanitizeMotionConfig(input.config);
+  } catch (err: any) {
+    return { error: err?.message || 'Configuration invalide.' };
+  }
+
+  const cleanNom = sanitizeMotionNom(input.nom);
+  const cleanDuree = sanitizeMotionDuree(input.duree);
+
+  if (isSupabaseReady() && supabaseClient) {
+    try {
+      // NE JAMAIS fournir user_id : rempli automatiquement côté base/RLS
+      const { data, error } = await supabaseClient
+        .from('projets_motion')
+        .insert({
+          modele: input.modele,
+          nom: cleanNom,
+          format: input.format,
+          duree: cleanDuree,
+          config: cleanConfig
+        })
+        .select('id, modele, nom, format, duree, config, created_at')
+        .single();
+
+      if (error || !data?.id) {
+        return { error: error?.message || 'Sauvegarde impossible.' };
+      }
+      return {
+        id: data.id,
+        project: data as import('../types').MotionProjectRecord
+      };
+    } catch (err: any) {
+      return { error: err?.message || 'Sauvegarde impossible.' };
+    }
+  }
+
+  // Fallback local uniquement si Supabase n'est pas configuré
+  const now = new Date().toISOString();
+  const created: import('../types').MotionProjectRecord = {
+    id:
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `motion_${Date.now()}`,
+    modele: input.modele,
+    nom: cleanNom,
+    format: input.format,
+    duree: cleanDuree,
+    config: cleanConfig,
+    created_at: now,
+    updated_at: now
+  };
+  try {
+    const raw = localStorage.getItem(LOCAL_MOTION_PROJECTS_KEY);
+    const list: import('../types').MotionProjectRecord[] = raw ? JSON.parse(raw) : [];
+    const next = [created, ...list].slice(0, 100);
+    localStorage.setItem(LOCAL_MOTION_PROJECTS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore
+  }
+  return { id: created.id, project: created };
+}
+
+export async function updateMotionProject(
+  id: string,
+  input: {
+    nom: string;
+    format: '9:16' | '1:1' | '16:9';
+    duree: number;
+    config: import('../types').MotionProjectConfig;
+  }
+): Promise<{
+  project?: import('../types').MotionProjectRecord;
+  error?: string;
+}> {
+  if (!id) return { error: 'Identifiant du projet manquant.' };
+
+  let cleanConfig: import('../types').MotionProjectConfig;
+  try {
+    cleanConfig = sanitizeMotionConfig(input.config);
+  } catch (err: any) {
+    return { error: err?.message || 'Configuration invalide.' };
+  }
+
+  const cleanNom = sanitizeMotionNom(input.nom);
+  const cleanDuree = sanitizeMotionDuree(input.duree);
+
+  if (isSupabaseReady() && supabaseClient) {
+    try {
+      const { data, error } = await supabaseClient
+        .from('projets_motion')
+        .update({
+          nom: cleanNom,
+          format: input.format,
+          duree: cleanDuree,
+          config: cleanConfig
+        })
+        .eq('id', id)
+        .select('id, modele, nom, format, duree, config, created_at')
+        .single();
+
+      if (error || !data) {
+        return { error: error?.message || 'Mise à jour impossible.' };
+      }
+      return { project: data as import('../types').MotionProjectRecord };
+    } catch (err: any) {
+      return { error: err?.message || 'Mise à jour impossible.' };
+    }
+  }
+
+  try {
+    const raw = localStorage.getItem(LOCAL_MOTION_PROJECTS_KEY);
+    const list: import('../types').MotionProjectRecord[] = raw ? JSON.parse(raw) : [];
+    let updatedItem: import('../types').MotionProjectRecord | undefined;
+    const next = list.map((p) => {
+      if (p.id !== id) return p;
+      updatedItem = {
+        ...p,
+        nom: cleanNom,
+        format: input.format,
+        duree: cleanDuree,
+        config: cleanConfig,
+        updated_at: new Date().toISOString()
+      };
+      return updatedItem;
+    });
+    localStorage.setItem(LOCAL_MOTION_PROJECTS_KEY, JSON.stringify(next));
+    return updatedItem ? { project: updatedItem } : { error: 'Projet introuvable.' };
+  } catch {
+    return { error: 'Mise à jour impossible.' };
+  }
+}
+
+export async function renameMotionProject(
+  id: string,
+  nom: string
+): Promise<{ nom?: string; error?: string }> {
+  const cleanNom = nom.replace(/\s+/g, ' ').trim();
+  if (!cleanNom || cleanNom.length > 80) {
+    return { error: 'Le nom doit contenir entre 1 et 80 caractères.' };
+  }
+
+  if (isSupabaseReady() && supabaseClient) {
+    try {
+      const { error } = await supabaseClient
+        .from('projets_motion')
+        .update({ nom: cleanNom })
+        .eq('id', id);
+
+      if (error) {
+        return { error: error.message };
+      }
+      return { nom: cleanNom };
+    } catch (err: any) {
+      return { error: err?.message || 'Renommage impossible.' };
+    }
+  }
+
+  try {
+    const raw = localStorage.getItem(LOCAL_MOTION_PROJECTS_KEY);
+    const list: import('../types').MotionProjectRecord[] = raw ? JSON.parse(raw) : [];
+    const next = list.map((p) => (p.id === id ? { ...p, nom: cleanNom } : p));
+    localStorage.setItem(LOCAL_MOTION_PROJECTS_KEY, JSON.stringify(next));
+    return { nom: cleanNom };
+  } catch {
+    return { error: 'Renommage impossible.' };
+  }
+}
+
+export async function deleteMotionProject(
+  id: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!id) return { ok: false, error: 'Identifiant manquant.' };
+
+  if (isSupabaseReady() && supabaseClient) {
+    try {
+      const { error } = await supabaseClient
+        .from('projets_motion')
+        .delete()
+        .eq('id', id);
+      if (error) {
+        return { ok: false, error: error.message };
+      }
+      return { ok: true };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'Suppression impossible.' };
+    }
+  }
+
+  try {
+    const raw = localStorage.getItem(LOCAL_MOTION_PROJECTS_KEY);
+    const list: import('../types').MotionProjectRecord[] = raw ? JSON.parse(raw) : [];
+    const next = list.filter((p) => p.id !== id);
+    localStorage.setItem(LOCAL_MOTION_PROJECTS_KEY, JSON.stringify(next));
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Suppression impossible.' };
+  }
+}
+
+
 
 
 

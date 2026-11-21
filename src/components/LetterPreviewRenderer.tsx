@@ -64,7 +64,7 @@ export const LetterPreviewRenderer: React.FC<LetterPreviewRendererProps> = ({
   if (options.templateId === 'classique') {
     return (
       <div
-        className={`bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-3xl p-6 sm:p-10 border border-slate-200 dark:border-slate-800 shadow-sm ${fontClass} ${textSizeClass} transition-all space-y-6`}
+        className={`bg-white dark:bg-[var(--carte)] text-slate-900 dark:text-[var(--texte)] rounded-[16px] p-6 sm:p-10 border border-slate-200 dark:border-[var(--bord)] ${fontClass} ${textSizeClass} transition-all space-y-6`}
       >
         {/* En-tête : Expéditeur (gauche) & Destinataire (droite) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pb-2">
@@ -183,7 +183,7 @@ export const LetterPreviewRenderer: React.FC<LetterPreviewRendererProps> = ({
                 rows={3}
                 value={p}
                 onChange={(e) => updateParagraph(idx, e.target.value)}
-                className="w-full text-slate-800 dark:text-slate-200 bg-slate-50/50 dark:bg-slate-800/40 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-blue-500 rounded-xl p-3 focus:outline-hidden leading-relaxed resize-y text-justify"
+                className="w-full text-slate-800 dark:text-[var(--texte)] bg-slate-50/50 dark:bg-[var(--fond-2)] border border-transparent hover:border-slate-200 dark:hover:border-[var(--bord-fort)] focus:border-[var(--accent)] rounded-[12px] p-3 focus:outline-hidden leading-relaxed resize-y text-justify"
               />
               {doc.paragraphes.length > 1 && (
                 <button
@@ -243,7 +243,7 @@ export const LetterPreviewRenderer: React.FC<LetterPreviewRendererProps> = ({
   if (options.templateId === 'moderne') {
     return (
       <div
-        className={`bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm ${fontClass} ${textSizeClass} transition-all`}
+        className={`bg-white dark:bg-[var(--carte)] text-slate-900 dark:text-[var(--texte)] rounded-[16px] overflow-hidden border border-slate-200 dark:border-[var(--bord)] ${fontClass} ${textSizeClass} transition-all`}
       >
         {/* Bandeau fin de la couleur d'accent avec le nom de l'expéditeur */}
         <div className="px-6 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-3 text-white" style={{ backgroundColor: accent }}>
@@ -273,7 +273,7 @@ export const LetterPreviewRenderer: React.FC<LetterPreviewRendererProps> = ({
         {/* Corps structuré : Colonne latérale étroite (coordonnées) + Espace principal */}
         <div className="grid grid-cols-1 md:grid-cols-12 min-h-[460px]">
           {/* Colonne latérale étroite */}
-          <div className="md:col-span-4 bg-slate-50 dark:bg-slate-950/60 p-5 sm:p-6 border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-800 space-y-4">
+          <div className="md:col-span-4 bg-slate-50 dark:bg-[var(--fond-2)] p-5 sm:p-6 border-b md:border-b-0 md:border-r border-slate-200 dark:border-[var(--bord)] space-y-4">
             <div>
               <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 block mb-1.5">
                 Coordonnées
@@ -343,7 +343,7 @@ export const LetterPreviewRenderer: React.FC<LetterPreviewRendererProps> = ({
           {/* Espace principal de lecture aéré */}
           <div className="md:col-span-8 p-6 sm:p-8 space-y-5">
             {/* Objet */}
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border-l-4" style={{ borderColor: accent }}>
+            <div className="p-3 rounded-[12px] bg-slate-50 dark:bg-[var(--fond-2)] border-l-4" style={{ borderColor: accent }}>
               <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">
                 Objet de la demande
               </span>
@@ -430,7 +430,7 @@ export const LetterPreviewRenderer: React.FC<LetterPreviewRendererProps> = ({
   // ==========================================================================
   return (
     <div
-      className={`bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-3xl p-6 sm:p-10 border border-slate-200 dark:border-slate-800 shadow-sm ${fontClass} ${textSizeClass} transition-all space-y-6 flex flex-col justify-between min-h-[580px]`}
+      className={`bg-white dark:bg-[var(--carte)] text-slate-900 dark:text-[var(--texte)] rounded-[16px] p-6 sm:p-10 border border-slate-200 dark:border-[var(--bord)] ${fontClass} ${textSizeClass} transition-all space-y-6 flex flex-col justify-between min-h-[580px]`}
     >
       <div className="space-y-6">
         {/* Nom en grandes lettres & filet d'accent */}
@@ -448,14 +448,14 @@ export const LetterPreviewRenderer: React.FC<LetterPreviewRendererProps> = ({
               value={doc.lieu_date}
               onChange={(e) => onChange({ ...doc, lieu_date: e.target.value })}
               placeholder="Lieu et date"
-              className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-slate-700 text-right focus:outline-hidden focus:border-blue-500"
+              className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 bg-transparent border-b border-dashed border-slate-200 dark:border-[var(--bord-fort)] text-right focus:outline-hidden focus:border-[var(--accent)]"
             />
           </div>
         </div>
 
         {/* Destinataire (bloc encadré sobre à droite) */}
         <div className="flex justify-end">
-          <div className="w-full sm:w-72 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1 text-xs">
+          <div className="w-full sm:w-72 p-3.5 rounded-[14px] bg-slate-50 dark:bg-[var(--fond-2)] border border-slate-200 dark:border-[var(--bord)] space-y-1 text-xs">
             <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">
               À l'attention de
             </span>

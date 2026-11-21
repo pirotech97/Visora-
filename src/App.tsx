@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { LandingPage } from './components/LandingPage';
 import { AuthScreen } from './components/AuthScreen';
 import { ResetPasswordScreen } from './components/ResetPasswordScreen';
+import { MediaStudio } from './components/MediaStudio';
 import { Chat } from './components/Chat';
 const ToolsScreen = React.lazy(() =>
   import('./components/ToolsScreen').then((m) => ({ default: m.ToolsScreen }))
@@ -12,6 +13,8 @@ const HistoryScreen = React.lazy(() =>
 import { ProfileScreen } from './components/ProfileScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 import { AdminScreen } from './components/AdminScreen';
+import { AppHeader } from './components/AppHeader';
+import { BottomNav, type BottomNavTab } from './components/BottomNav';
 import { SidebarDrawer } from './components/SidebarDrawer';
 import { DesktopSidebar } from './components/DesktopSidebar';
 import { OfflineBanner } from './components/OfflineBanner';
@@ -20,8 +23,12 @@ import { AnnoncePopupHost } from './components/AnnoncePopupHost';
 import { PopupInstallation } from './components/PopupInstallation';
 import { RechargeModal } from './components/RechargeModal';
 import { PaymentReturnModal } from './components/PaymentReturnModal';
+import { CreditsModal } from './components/CreditsModal';
+import { VisoraHelpModal } from './components/VisoraHelpModal';
+import { CreateImageModal, type ImageTabMode, type QualityTier } from './components/CreateImageModal';
 import { EVENT_OPEN_RECHARGE, verifierPaiement } from './services/paiementService';
-import { AlertTriangle, X, Loader2, CheckCircle2 } from 'lucide-react';
+import { useKeyboardOpen } from './hooks/useKeyboardOpen';
+import { AlertTriangle, X, Loader2, CheckCircle2, Sparkles, History } from 'lucide-react';
 import { fetchServerConfig } from './services/api';
 import {
   initSupabase,
@@ -31,7 +38,38 @@ import {
   fetchUserImages,
   fetchSingleImageRecord
 } from './services/supabase';
-import type { UserProfile, AppTab, ImageHistoryRecord, GeneratedImagePayload } from './types';
+import type {
+  UserProfile,
+  AppTab,
+  ImageHistoryRecord,
+  GeneratedImagePayload,
+  MotionProjectRecord
+} from './types';
+
+export interface CreateImageModalOptions {
+  mode?: ImageTabMode;
+  photoUrl?: string;
+  prompt?: string;
+  format?: string;
+  quality?: QualityTier;
+}
+
+const TAB_TITLES: Record<AppTab, string> = {
+  studio: 'Studio',
+  chat: 'Documents',
+  tools: 'Outils',
+  history: 'Historique',
+  profile: 'Mon compte',
+  settings: 'Paramètres',
+  admin: 'Admin'
+};
+
+function getBottomNavTab(tab: AppTab): BottomNavTab {
+  if (tab === 'chat' || tab === 'tools' || tab === 'history') {
+    return tab;
+  }
+  return 'studio';
+}
 
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -47,15 +85,58 @@ export default function App() {
     if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
       return 'admin';
     }
-    return 'chat';
+    return 'studio';
   });
   const [accessDeniedNotice, setAccessDeniedNotice] = useState<string | null>(null);
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [credits, setCredits] = useState<number | null>(null);
+  const [creditsError, setCreditsError] = useState(false);
   const [sessionExpiredMsg, setSessionExpiredMsg] = useState<string | null>(null);
   const isVoluntarySignOut = React.useRef(false);
+  const isKeyboardOpen = useKeyboardOpen();
+
+  // Modales communes unifiées
+  const [isCreditsModalOpen, setIsCreditsModalOpen] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [isCreateImageModalOpen, setIsCreateImageModalOpen] = useState(false);
+  const [createImageInitialData, setCreateImageInitialData] = useState<CreateImageModalOptions>({});
+  const [externalCreatedImage, setExternalCreatedImage] = useState<{
+    token: number;
+    payload: GeneratedImagePayload;
+  } | null>(null);
+
+  // Bannière d'accueil (1 seule ligne compacte, fermable)
+  const [showWelcomeBanner, setShowWelcomeBanner] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem('visora_welcome_closed') !== 'true';
+    } catch {
+      return true;
+    }
+  });
+
+  const handleCloseWelcomeBanner = () => {
+    setShowWelcomeBanner(false);
+    try {
+      sessionStorage.setItem('visora_welcome_closed', 'true');
+    } catch {}
+  };
+
+  // Coordination Studio & Documents
+  const [studioMobileDrawerOpen, setStudioMobileDrawerOpen] = useState(false);
+  const [studioTabRequest, setStudioTabRequest] = useState<{
+    token: number;
+    tab: 'video' | 'audio' | 'musique' | 'motion';
+  } | null>(null);
+  const [pendingHelpFile, setPendingHelpFile] = useState<{
+    token: number;
+    file: File;
+  } | null>(null);
+  const [motionReeditTrigger, setMotionReeditTrigger] = useState<{
+    token: number;
+    project: MotionProjectRecord;
+  } | null>(null);
 
   // Gestion de la recharge et du retour de paiement SasPay
   const [isRechargeOpen, setIsRechargeOpen] = useState(false);
@@ -66,7 +147,6 @@ export default function App() {
       const searchParams = new URLSearchParams(window.location.search);
       const pid = searchParams.get('paiement');
       if (pid) {
-        // Nettoyer l'URL immédiatement sans recharger la page
         searchParams.delete('paiement');
         const newSearch = searchParams.toString();
         const newUrl = window.location.pathname + (newSearch ? `?${newSearch}` : '') + window.location.hash;
@@ -79,6 +159,21 @@ export default function App() {
       return null;
     }
   });
+
+  const refreshCredits = useCallback(async () => {
+    if (!user) return;
+    try {
+      setCreditsError(false);
+      const c = await fetchUserCredits(user.id);
+      if (c === null) {
+        setCreditsError(true);
+      } else {
+        setCredits(c);
+      }
+    } catch {
+      setCreditsError(true);
+    }
+  }, [user]);
 
   // Si retour de paiement sans être connecté, inviter à se connecter pour reprendre la vérification
   useEffect(() => {
@@ -121,7 +216,6 @@ export default function App() {
       });
   }, [user]);
 
-  // Fermeture automatique du toast du filet de sécurité après 7 secondes
   useEffect(() => {
     if (safetyNetToast) {
       const timer = setTimeout(() => {
@@ -158,7 +252,7 @@ export default function App() {
         if (path.startsWith('/admin')) {
           setActiveTab('admin');
         } else if (activeTab === 'admin') {
-          setActiveTab('chat');
+          setActiveTab('studio');
         }
       }
     };
@@ -166,7 +260,6 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, [activeTab]);
 
-  // Fermeture automatique du message d'accès refusé après 6 secondes
   useEffect(() => {
     if (accessDeniedNotice) {
       const timer = setTimeout(() => {
@@ -178,7 +271,7 @@ export default function App() {
 
   const handleAdminAccessDenied = (message?: string) => {
     setAccessDeniedNotice(message || 'Accès refusé');
-    setActiveTab('chat');
+    setActiveTab('studio');
     if (typeof window !== 'undefined' && window.location.pathname === '/admin') {
       window.history.replaceState(null, '', '/');
     }
@@ -233,17 +326,16 @@ export default function App() {
 
         const isOnResetPage = typeof window !== 'undefined' && window.location.pathname.startsWith('/reinitialiser-mot-de-passe');
         if (!isOnResetPage) {
-          // 1. Au chargement, restauration de la session avec getSession
           const sessionUser = await restoreSessionUser();
           if (sessionUser) {
             setUser(sessionUser);
             loadUserImages();
             const c = await fetchUserCredits(sessionUser.id);
             setCredits(c);
+            if (c === null) setCreditsError(true);
           }
         }
 
-        // 2. Maintien de la session à jour avec onAuthStateChange
         authSub = subscribeToAuthState((event, updatedUser) => {
           if (typeof window !== 'undefined' && window.location.pathname.startsWith('/reinitialiser-mot-de-passe')) {
             return;
@@ -253,7 +345,10 @@ export default function App() {
               setUser(updatedUser);
               setSessionExpiredMsg(null);
               loadUserImages();
-              fetchUserCredits(updatedUser.id).then((c) => setCredits(c));
+              fetchUserCredits(updatedUser.id).then((c) => {
+                setCredits(c);
+                setCreditsError(c === null);
+              });
             }
           } else if (event === 'SIGNED_OUT') {
             setUser(null);
@@ -265,7 +360,7 @@ export default function App() {
               setUnauthView('landing');
             }
             isVoluntarySignOut.current = false;
-            setActiveTab('chat');
+            setActiveTab('studio');
           }
         });
       } catch (err) {
@@ -282,7 +377,7 @@ export default function App() {
     };
   }, []);
 
-  // 2. À l'ouverture de l'onglet Historique : lire la table images
+  // À l'ouverture de l'onglet Historique : relire la table images
   useEffect(() => {
     if (activeTab === 'history' && user) {
       loadUserImages();
@@ -292,10 +387,13 @@ export default function App() {
   const handleAuthSuccess = (authenticatedUser: UserProfile) => {
     setSessionExpiredMsg(null);
     setUser(authenticatedUser);
-    setActiveTab('chat');
+    setActiveTab('studio');
     setUnauthView('landing');
     loadUserImages();
-    fetchUserCredits(authenticatedUser.id).then((c) => setCredits(c));
+    fetchUserCredits(authenticatedUser.id).then((c) => {
+      setCredits(c);
+      setCreditsError(c === null);
+    });
   };
 
   const handleSignOut = () => {
@@ -303,21 +401,33 @@ export default function App() {
     setSessionExpiredMsg(null);
     setUser(null);
     setImages([]);
-    setActiveTab('chat');
+    setActiveTab('studio');
     setIsMenuOpen(false);
     setUnauthView('landing');
   };
 
-  const [createImageTrigger, setCreateImageTrigger] = useState(0);
-
-  const handleOpenCreateImage = () => {
-    setActiveTab('chat');
+  const handleOpenCreateImageModal = (opts: CreateImageModalOptions = {}) => {
+    setCreateImageInitialData({ mode: opts.mode || 'image', ...opts });
     setIsMenuOpen(false);
-    setCreateImageTrigger((prev) => prev + 1);
+    setIsCreateImageModalOpen(true);
   };
 
-  // 5. Juste après une génération réussie, ajoute l'image à la liste sans attendre le rechargement
+  const handleOpenStudioType = (tab: 'video' | 'audio' | 'musique' | 'motion' = 'video') => {
+    setStudioTabRequest({ token: Date.now() + Math.random(), tab });
+    setActiveTab('studio');
+    setIsMenuOpen(false);
+  };
+
+  const handleReeditMotionFromHistory = (project: MotionProjectRecord) => {
+    setMotionReeditTrigger({ token: Date.now() + Math.random(), project });
+    setActiveTab('studio');
+    setIsMenuOpen(false);
+  };
+
+  // Juste après une génération réussie, ajoute l'image à la liste et notifie Documents si actif
   const handleImageCreated = async (payload: GeneratedImagePayload) => {
+    setExternalCreatedImage({ token: Date.now() + Math.random(), payload });
+
     if (payload.image_id) {
       const fresh = await fetchSingleImageRecord(payload.image_id);
       if (fresh) {
@@ -346,7 +456,6 @@ export default function App() {
   };
 
   const handleDocumentConverted = () => {
-    // Incrémente la clé pour rafraîchir l'historique sans rechargement de page
     setHistoryRefreshKey((prev) => prev + 1);
   };
 
@@ -362,8 +471,10 @@ export default function App() {
       setActiveTab('profile');
     } else if (clean === '/settings' || clean === '/parametres') {
       setActiveTab('settings');
-    } else if (clean === '/' || clean === '/chat') {
+    } else if (clean === '/chat' || clean === '/documents') {
       setActiveTab('chat');
+    } else if (clean === '/' || clean === '/studio') {
+      setActiveTab('studio');
     } else {
       window.history.pushState(null, '', path);
       window.dispatchEvent(new PopStateEvent('popstate'));
@@ -372,16 +483,16 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="h-[100dvh] max-h-[100dvh] w-full bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center p-4">
-        <div className="w-12 h-12 border-3 border-blue-600 border-t-transparent rounded-full animate-spin mb-4" />
-        <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Chargement de Visorax Studio…</p>
+      <div className="h-[100dvh] max-h-[100dvh] w-full bg-[var(--fond)] flex flex-col items-center justify-center p-4 text-[var(--texte)]">
+        <div className="w-11 h-11 border-3 border-[var(--accent)] border-t-transparent rounded-full animate-spin mb-4" />
+        <p className="text-sm font-semibold text-[var(--texte-doux)]">Chargement de Visorax Studio…</p>
       </div>
     );
   }
 
   return (
     <div
-      className="h-[100dvh] max-h-[100dvh] w-full bg-slate-100 dark:bg-slate-950 flex flex-col overflow-hidden"
+      className="h-[100dvh] max-h-[100dvh] w-full bg-[var(--fond)] text-[var(--texte)] flex flex-col overflow-hidden"
       style={{
         height: viewportHeight ? `${viewportHeight}px` : '100dvh',
         paddingTop: 'env(safe-area-inset-top, 0px)',
@@ -393,7 +504,7 @@ export default function App() {
       <OfflineBanner />
       <PWAUpdateBanner />
 
-      {/* Annonces administratives en popup (une seule à la fois, une fois par utilisateur) */}
+      {/* Annonces administratives en popup */}
       {user && !isResetPassword && !loading && (
         <AnnoncePopupHost
           user={user}
@@ -402,13 +513,13 @@ export default function App() {
         />
       )}
 
-      {/* Popup d'installation de l'application (PWA) */}
+      {/* Popup d'installation PWA */}
       {user && !isResetPassword && !loading && (
         <PopupInstallation isAuthenticated={true} />
       )}
 
       {isResetPassword ? (
-        <div className="flex-1 min-h-0 w-full h-full overflow-y-auto overscroll-contain">
+        <div className="flex-1 min-h-0 w-full h-full overflow-y-auto overscroll-contain bg-[var(--fond)]">
           <ResetPasswordScreen
             onGoToSignIn={(successMsg, initialMode) => {
               setIsResetPassword(false);
@@ -424,40 +535,110 @@ export default function App() {
           />
         </div>
       ) : user ? (
-        <div className="flex-1 min-h-0 w-full flex justify-center bg-slate-100/60 dark:bg-slate-950/80 overflow-hidden">
-          <div className="w-full max-w-screen-xl h-full flex flex-col lg:flex-row bg-slate-50 dark:bg-slate-900 lg:border-x border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
-            {/* Barre latérale desktop fixe (240px) sur lg et plus */}
-            <DesktopSidebar
-              activeTab={activeTab}
-              onSelectTab={(tab) => setActiveTab(tab)}
-              user={user}
-              credits={credits}
-              onSignOut={handleSignOut}
-              onOpenCreateImage={handleOpenCreateImage}
-              onOpenRecharge={() => setIsRechargeOpen(true)}
-            />
+        <div className="flex-1 min-h-0 w-full h-full flex bg-[var(--fond)] overflow-hidden">
+          {/* Barre latérale desktop fixe sur lg et plus */}
+          <DesktopSidebar
+            activeTab={activeTab}
+            onSelectTab={(tab) => setActiveTab(tab)}
+            user={user}
+            credits={credits}
+            onSignOut={handleSignOut}
+            onOpenCreateImage={() => handleOpenCreateImageModal({ mode: 'image' })}
+            onOpenRecharge={() => setIsRechargeOpen(true)}
+            onOpenHelp={() => setIsHelpOpen(true)}
+          />
 
-            {/* Contenu principal occupant la place restante à droite */}
-            <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden relative">
-              {accessDeniedNotice && (
-                <div className="mx-3 mt-2 p-3 rounded-xl bg-red-50 dark:bg-red-950/70 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs flex items-center justify-between gap-2 shadow-xs shrink-0 z-30 animate-in fade-in duration-200">
-                  <div className="flex items-center gap-2">
-                    <AlertTriangle className="w-4 h-4 shrink-0 text-red-600 dark:text-red-400" />
-                    <span className="font-semibold">{accessDeniedNotice}</span>
+          {/* Grille principale 3 rangées : En-tête (auto) / Zone centrale (minmax(0,1fr)) / Barre bas mobile (auto) */}
+          <div className="visorax-app-shell flex-1 min-w-0 h-full grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] bg-[var(--fond)] overflow-hidden relative">
+            {/* Rangée 1 : En-tête commun + bannières compactes */}
+            <div className="shrink-0 flex flex-col">
+              <AppHeader
+                title={TAB_TITLES[activeTab] || 'Studio'}
+                credits={credits}
+                creditsError={creditsError}
+                onRefreshCredits={refreshCredits}
+                onOpenMenu={() => setIsMenuOpen(true)}
+                onOpenCredits={() => setIsCreditsModalOpen(true)}
+                onOpenRecharge={() => setIsRechargeOpen(true)}
+                onLogoClick={() => setActiveTab('studio')}
+                rightAction={
+                  activeTab === 'studio' ? (
+                    <button
+                      type="button"
+                      onClick={() => setStudioMobileDrawerOpen(true)}
+                      className="min-[900px]:hidden min-h-[38px] px-2.5 rounded-[12px] bg-[var(--carte)] hover:bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte-doux)] hover:text-[var(--texte)] text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                      aria-label="Projets Studio"
+                      title="Projets et créations Studio"
+                    >
+                      <History className="w-3.5 h-3.5 shrink-0" />
+                      <span className="hidden min-[440px]:inline">Projets</span>
+                    </button>
+                  ) : undefined
+                }
+              />
+
+              {showWelcomeBanner && (
+                <div className="bg-[var(--accent-doux)] border-b border-[rgba(26,92,255,0.28)] px-3 py-1.5 flex items-center justify-between gap-2 text-xs text-[var(--texte)]">
+                  <div className="flex items-center gap-1.5 min-w-0 truncate">
+                    <Sparkles className="w-3.5 h-3.5 text-[#8fb3ff] shrink-0" />
+                    <span className="truncate">
+                      Bienvenue sur Visorax Studio ! Crée tes vidéos, voix, musiques, motion et documents Word.
+                    </span>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setAccessDeniedNotice(null)}
-                    className="p-1 rounded-md hover:bg-red-100 dark:hover:bg-red-900/50 cursor-pointer"
-                    aria-label="Fermer"
+                    onClick={handleCloseWelcomeBanner}
+                    className="w-7 h-7 min-w-[28px] rounded-[8px] flex items-center justify-center text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[rgba(255,255,255,0.08)] transition cursor-pointer shrink-0"
+                    aria-label="Fermer la bannière de bienvenue"
+                    title="Fermer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
               )}
 
+              {accessDeniedNotice && (
+                <div className="mx-3 mt-2 p-3 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs flex items-center justify-between gap-2 shrink-0 z-30 animate-in fade-in duration-200">
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--erreur)]" />
+                    <span className="font-semibold">{accessDeniedNotice}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAccessDeniedNotice(null)}
+                    className="p-1 rounded-md hover:bg-[rgba(255,255,255,0.08)] cursor-pointer"
+                    aria-label="Fermer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Rangée 2 : Zone centrale active (seule zone défilante / interactive) */}
+            <div className="min-h-0 flex flex-col overflow-hidden relative">
+              {activeTab === 'studio' && (
+                <MediaStudio
+                  embedded={true}
+                  isOpen={true}
+                  onClose={() => setActiveTab('chat')}
+                  user={user}
+                  credits={credits}
+                  onCreditsChange={(c) => setCredits(c)}
+                  onOpenRecharge={() => setIsRechargeOpen(true)}
+                  initialTab={studioTabRequest?.tab || 'video'}
+                  tabSwitchRequest={studioTabRequest}
+                  onConsumeTabSwitchRequest={() => setStudioTabRequest(null)}
+                  reeditMotionProject={motionReeditTrigger}
+                  onConsumeReeditMotionProject={() => setMotionReeditTrigger(null)}
+                  externalMobileDrawerOpen={studioMobileDrawerOpen}
+                  onExternalMobileDrawerOpenChange={setStudioMobileDrawerOpen}
+                />
+              )}
+
               {activeTab === 'chat' && (
                 <Chat
+                  embedded={true}
                   user={user}
                   onSignOut={handleSignOut}
                   isCloudReady={isCloudReady}
@@ -466,29 +647,41 @@ export default function App() {
                   activeTab="chat"
                   onTabChange={(tab) => setActiveTab(tab)}
                   onOpenMenu={() => setIsMenuOpen(true)}
+                  credits={credits}
+                  creditsError={creditsError}
+                  onRefreshCredits={refreshCredits}
                   onCreditsChange={(c) => setCredits(c)}
-                  createImageTrigger={createImageTrigger}
-                  onImageCreated={handleImageCreated}
+                  onOpenCredits={() => setIsCreditsModalOpen(true)}
+                  onOpenHelpModal={() => setIsHelpOpen(true)}
+                  onOpenCreateImageModal={handleOpenCreateImageModal}
+                  onOpenStudioType={handleOpenStudioType}
                   onOpenRecharge={() => setIsRechargeOpen(true)}
+                  pendingHelpFile={pendingHelpFile}
+                  onConsumePendingHelpFile={() => setPendingHelpFile(null)}
+                  externalCreatedImage={externalCreatedImage}
+                  onConsumeExternalCreatedImage={() => setExternalCreatedImage(null)}
+                  motionReeditTrigger={motionReeditTrigger}
+                  onConsumeMotionReedit={() => setMotionReeditTrigger(null)}
                 />
               )}
 
               <React.Suspense
                 fallback={
-                  <div className="flex-1 flex items-center justify-center p-8">
-                    <Loader2 className="w-8 h-8 animate-spin text-purple-600" />
+                  <div className="flex-1 flex items-center justify-center p-8 bg-[var(--fond)]">
+                    <Loader2 className="w-8 h-8 animate-spin text-[var(--accent)]" />
                   </div>
                 }
               >
                 {activeTab === 'tools' && (
                   <ToolsScreen
+                    embedded={true}
                     user={user}
                     credits={credits}
                     onGoToChat={() => setActiveTab('chat')}
                     onGoToHistory={() => setActiveTab('history')}
                     onOpenMenu={() => setIsMenuOpen(true)}
                     onTabChange={(tab) => setActiveTab(tab)}
-                    onOpenCreateImage={handleOpenCreateImage}
+                    onOpenCreateImage={() => handleOpenCreateImageModal({ mode: 'image' })}
                     onOpenRecharge={() => setIsRechargeOpen(true)}
                     onCreditsChange={(c) => setCredits(c)}
                   />
@@ -496,13 +689,15 @@ export default function App() {
 
                 {activeTab === 'history' && (
                   <HistoryScreen
+                    embedded={true}
                     user={user}
                     refreshTrigger={historyRefreshKey}
                     onGoToChat={() => setActiveTab('chat')}
                     activeTab="history"
                     onTabChange={(tab) => setActiveTab(tab)}
                     onOpenMenu={() => setIsMenuOpen(true)}
-                    onOpenCreateImage={handleOpenCreateImage}
+                    onOpenCreateImage={() => handleOpenCreateImageModal({ mode: 'image' })}
+                    onReeditMotionProject={handleReeditMotionFromHistory}
                     images={images}
                     loadingImages={loadingImages}
                     imagesError={imagesError}
@@ -514,9 +709,10 @@ export default function App() {
 
               {activeTab === 'profile' && (
                 <ProfileScreen
+                  embedded={true}
                   user={user}
                   onUpdateUser={setUser}
-                  onGoBack={() => setActiveTab('chat')}
+                  onGoBack={() => setActiveTab('studio')}
                   onOpenMenu={() => setIsMenuOpen(true)}
                   credits={credits}
                 />
@@ -524,8 +720,9 @@ export default function App() {
 
               {activeTab === 'settings' && (
                 <SettingsScreen
+                  embedded={true}
                   user={user}
-                  onGoBack={() => setActiveTab('chat')}
+                  onGoBack={() => setActiveTab('studio')}
                   onOpenMenu={() => setIsMenuOpen(true)}
                   onSignOut={handleSignOut}
                   isCloudReady={isCloudReady}
@@ -534,6 +731,7 @@ export default function App() {
 
               {activeTab === 'admin' && (
                 <AdminScreen
+                  embedded={true}
                   currentUser={user}
                   onGoHome={handleAdminAccessDenied}
                   onOpenMenu={() => setIsMenuOpen(true)}
@@ -541,7 +739,17 @@ export default function App() {
               )}
             </div>
 
-            {/* Menu latéral (Drawer) pour mobile/tablette */}
+            {/* Rangée 3 : Barre de navigation mobile fixe en bas (masquée si clavier ouvert) */}
+            {!isKeyboardOpen ? (
+              <BottomNav
+                activeTab={getBottomNavTab(activeTab)}
+                onTabChange={(tab) => setActiveTab(tab)}
+              />
+            ) : (
+              <div className="h-0 overflow-hidden" aria-hidden="true" />
+            )}
+
+            {/* Menu latéral mobile (Drawer) */}
             <SidebarDrawer
               isOpen={isMenuOpen}
               onClose={() => setIsMenuOpen(false)}
@@ -550,7 +758,9 @@ export default function App() {
               user={user}
               credits={credits}
               onSignOut={handleSignOut}
-              onOpenCreateImage={handleOpenCreateImage}
+              onOpenCreateImage={() => handleOpenCreateImageModal({ mode: 'image' })}
+              onOpenRecharge={() => setIsRechargeOpen(true)}
+              onOpenHelp={() => setIsHelpOpen(true)}
             />
           </div>
         </div>
@@ -570,7 +780,7 @@ export default function App() {
           />
         </div>
       ) : (
-        <div className="flex-1 min-h-0 w-full h-full overflow-y-auto overscroll-contain">
+        <div className="flex-1 min-h-0 w-full h-full overflow-y-auto overscroll-contain bg-[var(--fond)]">
           <AuthScreen
             onAuthSuccess={handleAuthSuccess}
             isCloudReady={isCloudReady}
@@ -591,25 +801,65 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-md w-[92%] px-4 py-3 rounded-2xl bg-emerald-600 text-white shadow-xl flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top-4 duration-300 select-none"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-md w-[92%] px-4 py-3 rounded-[16px] bg-[var(--carte-2)] border border-[rgba(47,211,154,0.45)] text-[var(--texte)] shadow-xl flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top-4 duration-300 select-none"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-4 h-4 text-white" />
+            <div className="w-7 h-7 rounded-full bg-[rgba(47,211,154,0.18)] flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-4 h-4 text-[var(--ok)]" />
             </div>
-            <span className="text-xs sm:text-sm font-bold font-['Sora',sans-serif] truncate">
+            <span className="font-title text-xs sm:text-sm font-bold truncate">
               {safetyNetToast}
             </span>
           </div>
           <button
             type="button"
             onClick={() => setSafetyNetToast(null)}
-            className="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0 min-h-[32px] min-w-[32px] flex items-center justify-center"
+            className="p-1 rounded-lg text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[rgba(255,255,255,0.08)] transition cursor-pointer shrink-0 min-h-[32px] min-w-[32px] flex items-center justify-center"
             aria-label="Fermer le message"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
+      )}
+
+      {/* Modales partagées pour tout l'espace connecté */}
+      {user && (
+        <>
+          <CreditsModal
+            user={user}
+            credits={credits}
+            isOpen={isCreditsModalOpen}
+            onClose={() => setIsCreditsModalOpen(false)}
+            onRefreshCredits={refreshCredits}
+            onOpenRecharge={() => setIsRechargeOpen(true)}
+          />
+
+          <VisoraHelpModal
+            isOpen={isHelpOpen}
+            onClose={() => setIsHelpOpen(false)}
+            onAddFileSelect={(file) => {
+              setPendingHelpFile({ token: Date.now() + Math.random(), file });
+              setActiveTab('chat');
+            }}
+            onRecharge={() => setIsRechargeOpen(true)}
+            onGoToHistory={() => setActiveTab('history')}
+          />
+
+          <CreateImageModal
+            isOpen={isCreateImageModalOpen}
+            onClose={() => setIsCreateImageModalOpen(false)}
+            user={user}
+            credits={credits}
+            onCreditsChange={(c) => setCredits(c)}
+            onImageGenerated={handleImageCreated}
+            onOpenRecharge={() => setIsRechargeOpen(true)}
+            initialMode={createImageInitialData.mode}
+            initialPhotoUrl={createImageInitialData.photoUrl}
+            initialPrompt={createImageInitialData.prompt}
+            initialFormat={createImageInitialData.format}
+            initialQuality={createImageInitialData.quality}
+          />
+        </>
       )}
 
       {/* Modale d'achat de crédits SasPay Mobile Money */}

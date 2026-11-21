@@ -29,35 +29,43 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in select-none">
-      <div className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden border border-slate-100 dark:border-slate-800">
+    <div className="studio-modal-backdrop select-none" onClick={onClose}>
+      <div
+        className="studio-modal-shell max-w-lg bg-[var(--carte)] border-[var(--bord-fort)] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2.5">
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-[var(--bord)] bg-[var(--fond-2)] shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 -ml-1.5 rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center -ml-2 rounded-[12px] text-[var(--texte-doux)] hover:bg-[var(--carte-2)] hover:text-[var(--texte)] transition cursor-pointer"
               aria-label="Retour"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Historique des documents</h2>
-              <p className="text-xs text-slate-500">
+            <div className="min-w-0">
+              <h2 className="font-title text-base font-bold text-[var(--texte)] truncate">
+                Historique des documents
+              </h2>
+              <p className="text-xs text-[var(--texte-doux)]">
                 {documents.length} document{documents.length > 1 ? 's' : ''} enregistré{documents.length > 1 ? 's' : ''}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[12px] text-[var(--texte-doux)] hover:bg-[var(--carte-2)] hover:text-[var(--texte)] transition cursor-pointer"
+            aria-label="Fermer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Notice */}
-        <div className="bg-blue-50 px-5 py-2.5 text-xs text-blue-800 border-b border-blue-100/60 font-medium flex items-center gap-2">
+        <div className="bg-[var(--accent-doux)] px-4 sm:px-5 py-2.5 text-xs text-[#8fb3ff] border-b border-[rgba(26,92,255,0.28)] font-semibold flex items-center gap-2 shrink-0">
           <span>🔒 Tes fichiers sont supprimés après 24 h.</span>
         </div>
 
@@ -65,12 +73,12 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {documents.length === 0 ? (
             <div className="py-16 text-center">
-              <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+              <div className="w-12 h-12 rounded-[14px] bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte-doux)] flex items-center justify-center mx-auto mb-3">
                 <FileText className="w-6 h-6" />
               </div>
-              <p className="text-sm font-semibold text-slate-700">Aucun document pour le moment</p>
-              <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
-                Envoie un document PDF ou une photo dans le chat pour commencer l'extraction.
+              <p className="text-sm font-bold text-[var(--texte)]">Aucun document pour le moment</p>
+              <p className="text-xs text-[var(--texte-doux)] mt-1 max-w-xs mx-auto leading-relaxed">
+                Envoie un document PDF ou une photo dans Documents pour commencer l'extraction.
               </p>
             </div>
           ) : (
@@ -88,29 +96,29 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
               return (
                 <div
                   key={doc.id}
-                  className="p-4 rounded-2xl border border-slate-200/80 hover:border-slate-300 transition bg-slate-50/50 flex items-center justify-between gap-3"
+                  className="p-3.5 sm:p-4 rounded-[14px] border border-[var(--bord)] hover:border-[var(--bord-fort)] transition bg-[var(--fond-2)] flex items-center justify-between gap-3"
                 >
                   <div className="flex items-start gap-3 min-w-0">
-                    <div className="p-2.5 rounded-xl bg-white border border-slate-200 text-blue-600 shrink-0 mt-0.5">
+                    <div className="p-2.5 rounded-[12px] bg-[var(--carte)] border border-[var(--bord)] text-[#8fb3ff] shrink-0 mt-0.5">
                       <FileText className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-900 truncate">
+                      <p className="text-sm font-bold text-[var(--texte)] truncate">
                         {doc.nom_fichier}
                       </p>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="flex items-center gap-1 text-[11px] text-slate-500">
-                          <Clock className="w-3 h-3" />
+                      <div className="flex flex-wrap items-center gap-2 mt-1">
+                        <span className="flex items-center gap-1 text-[11px] text-[var(--texte-doux)]">
+                          <Clock className="w-3 h-3 text-[var(--texte-tres-discret)]" />
                           {dateStr}
                         </span>
                         {isSuccess && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--ok)] bg-[rgba(47,211,154,0.14)] border border-[rgba(47,211,154,0.3)] px-2 py-0.5 rounded-full">
                             <CheckCircle2 className="w-3 h-3" />
                             Prêt
                           </span>
                         )}
                         {isError && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-red-600 bg-red-50 px-2 py-0.5 rounded-full">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--danger-texte)] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] px-2 py-0.5 rounded-full">
                             <AlertTriangle className="w-3 h-3" />
                             Erreur
                           </span>
@@ -135,10 +143,14 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-slate-100 bg-slate-50">
+        <div
+          className="p-4 border-t border-[var(--bord)] bg-[var(--fond-2)] shrink-0"
+          style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+        >
           <button
+            type="button"
             onClick={onClose}
-            className="w-full py-3 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-semibold rounded-xl text-sm transition"
+            className="w-full min-h-[44px] py-2.5 bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] font-bold rounded-[12px] text-sm transition cursor-pointer"
           >
             Fermer
           </button>

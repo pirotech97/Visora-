@@ -1,15 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Megaphone,
   Plus,
   RefreshCw,
   Edit2,
   Trash2,
   AlertTriangle,
   CheckCircle2,
-  Eye,
   Loader2,
-  Calendar,
   Link as LinkIcon,
   ArrowLeft,
   X
@@ -307,7 +304,7 @@ export const AdminAnnoncesTab: React.FC = () => {
       return {
         label: 'Terminée',
         badge:
-          'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900/50'
+          'bg-[var(--avertissement-fond)] text-[var(--alerte)] border border-[var(--avertissement-bordure)]'
       };
     }
 
@@ -316,7 +313,7 @@ export const AdminAnnoncesTab: React.FC = () => {
       return {
         label: 'Désactivée',
         badge:
-          'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700'
+          'bg-[var(--carte-2)] text-[var(--texte-doux)] border border-[var(--bord-fort)]'
       };
     }
 
@@ -325,7 +322,7 @@ export const AdminAnnoncesTab: React.FC = () => {
       return {
         label: 'Programmée',
         badge:
-          'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/50'
+          'bg-[var(--accent-doux)] text-[#93c5fd] border border-[var(--accent)]/30'
       };
     }
 
@@ -333,7 +330,7 @@ export const AdminAnnoncesTab: React.FC = () => {
     return {
       label: 'En ligne',
       badge:
-        'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/50'
+        'bg-[var(--ok)]/15 text-[var(--ok)] border border-[var(--ok)]/30'
     };
   };
 
@@ -382,18 +379,18 @@ export const AdminAnnoncesTab: React.FC = () => {
   };
 
   return (
-    <div className="space-y-4 max-w-5xl mx-auto select-none">
+    <div className="space-y-4 max-w-5xl mx-auto select-none text-[var(--texte)]">
       {/* Messages de succès / erreur */}
       {successNotice && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-xs flex items-center justify-between gap-2 shadow-2xs animate-in fade-in">
+        <div className="p-3.5 rounded-[14px] bg-[var(--ok)]/15 border border-[var(--ok)]/30 text-[var(--ok)] text-xs flex items-center justify-between gap-2 animate-in fade-in">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span className="font-semibold">{successNotice}</span>
           </div>
           <button
             type="button"
             onClick={() => setSuccessNotice(null)}
-            className="p-1 rounded-md hover:bg-emerald-100 dark:hover:bg-emerald-900/60 cursor-pointer"
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[8px] hover:bg-black/20 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -401,15 +398,15 @@ export const AdminAnnoncesTab: React.FC = () => {
       )}
 
       {error && (
-        <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs flex items-center justify-between gap-2 shadow-2xs">
+        <div className="p-3.5 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-red-600 dark:text-red-400" />
+            <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--erreur)]" />
             <span>{error}</span>
           </div>
           <button
             type="button"
             onClick={loadAnnonces}
-            className="px-2.5 py-1 rounded-lg bg-red-100 dark:bg-red-900/50 hover:bg-red-200 font-semibold cursor-pointer text-xs shrink-0"
+            className="px-3 py-1.5 min-h-[36px] rounded-[10px] bg-black/20 hover:bg-black/30 font-semibold cursor-pointer text-xs shrink-0"
           >
             Réessayer
           </button>
@@ -421,23 +418,23 @@ export const AdminAnnoncesTab: React.FC = () => {
       {/* =================================================================== */}
       {isFormOpen ? (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={handleCloseForm}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer p-1 -ml-1 rounded-lg"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--texte-doux)] hover:text-[var(--texte)] transition cursor-pointer px-2 py-2 min-h-[44px] -ml-2 rounded-[10px]"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Retour à la liste des annonces</span>
             </button>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+            <h3 className="font-title text-sm font-bold text-[var(--texte)]">
               {editingAnnonce ? 'Modifier l’annonce' : 'Nouvelle annonce'}
             </h3>
           </div>
 
           {formError && (
-            <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
+            <div className="p-3 rounded-[12px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--erreur)]" />
               <span>{formError}</span>
             </div>
           )}
@@ -447,19 +444,19 @@ export const AdminAnnoncesTab: React.FC = () => {
             {/* Formulaire à gauche */}
             <form
               onSubmit={handleSubmitForm}
-              className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 p-4 sm:p-5 shadow-2xs space-y-4"
+              className="bg-[var(--carte)] rounded-[16px] border border-[var(--bord)] p-4 sm:p-5 space-y-4"
             >
               {/* 1. Titre (max 80 car.) */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Titre <span className="text-red-500">*</span>
+                  <label className="text-xs font-bold text-[var(--texte)]">
+                    Titre <span className="text-[var(--erreur)]">*</span>
                   </label>
                   <span
                     className={`text-[11px] font-mono ${
                       formTitre.length > 80
-                        ? 'text-red-600 font-bold'
-                        : 'text-slate-400 dark:text-slate-500'
+                        ? 'text-[var(--erreur)] font-bold'
+                        : 'text-[var(--texte-tres-discret)]'
                     }`}
                   >
                     {formTitre.length} / 80
@@ -471,7 +468,7 @@ export const AdminAnnoncesTab: React.FC = () => {
                   onChange={(e) => setFormTitre(e.target.value)}
                   maxLength={80}
                   placeholder="Ex : Nouveauté : Crée tes affiches en 1 clic !"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--fond)] border border-[var(--bord-fort)] text-base sm:text-sm text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] focus:outline-none focus:border-[var(--accent)]"
                   required
                 />
               </div>
@@ -479,14 +476,14 @@ export const AdminAnnoncesTab: React.FC = () => {
               {/* 2. Message (max 600 car., texte simple) */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Message <span className="text-red-500">*</span>
+                  <label className="text-xs font-bold text-[var(--texte)]">
+                    Message <span className="text-[var(--erreur)]">*</span>
                   </label>
                   <span
                     className={`text-[11px] font-mono ${
                       formMessage.length > 600
-                        ? 'text-red-600 font-bold'
-                        : 'text-slate-400 dark:text-slate-500'
+                        ? 'text-[var(--erreur)] font-bold'
+                        : 'text-[var(--texte-tres-discret)]'
                     }`}
                   >
                     {formMessage.length} / 600
@@ -498,14 +495,14 @@ export const AdminAnnoncesTab: React.FC = () => {
                   maxLength={600}
                   rows={4}
                   placeholder="Écris ton message ici. Il sera affiché comme du texte simple sans balise HTML."
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500 resize-y"
+                  className="w-full px-3 py-2.5 rounded-[12px] bg-[var(--fond)] border border-[var(--bord-fort)] text-base sm:text-sm text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] focus:outline-none focus:border-[var(--accent)] resize-y"
                   required
                 />
               </div>
 
               {/* 3. Type d'annonce */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                <label className="block text-xs font-bold text-[var(--texte)] mb-1.5">
                   Type d'annonce
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -514,10 +511,10 @@ export const AdminAnnoncesTab: React.FC = () => {
                       key={t}
                       type="button"
                       onClick={() => setFormType(t)}
-                      className={`p-2.5 rounded-xl border text-xs font-bold transition flex items-center justify-center cursor-pointer ${
+                      className={`min-h-[44px] p-2.5 rounded-[12px] border text-xs font-bold transition flex items-center justify-center cursor-pointer ${
                         formType === t
-                          ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 shadow-2xs'
-                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-slate-300'
+                          ? 'border-[var(--accent)] bg-[var(--accent-doux)] text-[#93c5fd]'
+                          : 'border-[var(--bord)] bg-[var(--fond)] text-[var(--texte-doux)] hover:border-[var(--bord-fort)] hover:text-[var(--texte)]'
                       }`}
                     >
                       {t === 'info' && 'Info'}
@@ -530,17 +527,17 @@ export const AdminAnnoncesTab: React.FC = () => {
               </div>
 
               {/* 4. Bouton facultatif : Texte + Lien */}
-              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+              <div className="p-3.5 rounded-[14px] bg-[var(--fond-2)] border border-[var(--bord)] space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[var(--texte)]">
                     Bouton d'action (facultatif)
                   </span>
-                  <span className="text-[11px] text-slate-400">Remplir les 2 champs ou aucun</span>
+                  <span className="text-[11px] text-[var(--texte-tres-discret)]">Remplir les 2 champs ou aucun</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    <label className="block text-[11px] font-semibold text-[var(--texte-doux)] mb-1">
                       Texte du bouton (max 30)
                     </label>
                     <input
@@ -549,12 +546,12 @@ export const AdminAnnoncesTab: React.FC = () => {
                       onChange={(e) => setFormBoutonLibelle(e.target.value)}
                       maxLength={30}
                       placeholder="Ex : Découvrir, Voir l'offre"
-                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+                      className="w-full min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--fond)] border border-[var(--bord-fort)] text-base sm:text-sm text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] focus:outline-none focus:border-[var(--accent)]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    <label className="block text-[11px] font-semibold text-[var(--texte-doux)] mb-1">
                       Lien de redirection
                     </label>
                     <input
@@ -562,49 +559,49 @@ export const AdminAnnoncesTab: React.FC = () => {
                       value={formBoutonLien}
                       onChange={(e) => setFormBoutonLien(e.target.value)}
                       placeholder="https://… ou /outils"
-                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+                      className="w-full min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--fond)] border border-[var(--bord-fort)] text-base sm:text-sm text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] focus:outline-none focus:border-[var(--accent)]"
                     />
                   </div>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Aide : commence par <code className="text-blue-600 font-mono">https://</code> pour un site externe ou par <code className="text-blue-600 font-mono">/</code> pour naviguer dans l'app (ex : <code className="font-mono">/outils</code>).
+                <p className="text-[11px] text-[var(--texte-doux)]">
+                  Aide : commence par <code className="text-[#93c5fd] font-mono">https://</code> pour un site externe ou par <code className="text-[#93c5fd] font-mono">/</code> pour naviguer dans l'app (ex : <code className="font-mono">/outils</code>).
                 </p>
               </div>
 
               {/* 5. Période de diffusion : Début & Fin */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                  <label className="block text-[11px] font-semibold text-[var(--texte-doux)] mb-1">
                     Début (vide = maintenant)
                   </label>
                   <input
                     type="datetime-local"
                     value={formDebutLe}
                     onChange={(e) => setFormDebutLe(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--fond)] border border-[var(--bord-fort)] text-base sm:text-sm text-[var(--texte)] focus:outline-none focus:border-[var(--accent)] cursor-pointer"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                  <label className="block text-[11px] font-semibold text-[var(--texte-doux)] mb-1">
                     Fin (facultatif)
                   </label>
                   <input
                     type="datetime-local"
                     value={formFinLe}
                     onChange={(e) => setFormFinLe(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--fond)] border border-[var(--bord-fort)] text-base sm:text-sm text-[var(--texte)] focus:outline-none focus:border-[var(--accent)] cursor-pointer"
                   />
                 </div>
               </div>
 
               {/* 6. Interrupteur "Publier tout de suite" */}
-              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800">
+              <div className="flex items-center justify-between p-3.5 rounded-[14px] bg-[var(--fond-2)] border border-[var(--bord)]">
                 <div>
-                  <span className="block text-xs font-bold text-slate-900 dark:text-white">
+                  <span className="block text-xs font-bold text-[var(--texte)]">
                     Publier tout de suite
                   </span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="text-[11px] text-[var(--texte-doux)]">
                     Si désactivé, l’annonce sera enregistrée mais restera inactive
                   </span>
                 </div>
@@ -616,7 +613,7 @@ export const AdminAnnoncesTab: React.FC = () => {
                     onChange={(e) => setFormActif(e.target.checked)}
                     className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-slate-300 peer-focus:outline-hidden peer-focus:ring-2 peer-focus:ring-blue-500 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                  <div className="w-11 h-6 bg-[var(--bord-fort)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--accent)]"></div>
                 </label>
               </div>
 
@@ -626,14 +623,14 @@ export const AdminAnnoncesTab: React.FC = () => {
                   type="button"
                   onClick={handleCloseForm}
                   disabled={submitting}
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                  className="px-4 py-2 min-h-[44px] rounded-[12px] text-xs font-semibold bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] transition cursor-pointer"
                 >
                   Annuler
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-bold shadow-xs transition active:scale-95 cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-2 px-5 py-2 min-h-[44px] rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer disabled:opacity-50"
                 >
                   {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{editingAnnonce ? 'Mettre à jour' : 'Enregistrer l’annonce'}</span>
@@ -644,13 +641,13 @@ export const AdminAnnoncesTab: React.FC = () => {
             {/* Aperçu en direct à droite (ou dessous sur mobile) */}
             <div className="space-y-2">
               <div className="flex items-center justify-between px-1">
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                <span className="text-xs font-bold text-[var(--texte-doux)] uppercase tracking-wider">
                   Aperçu en direct (rendu utilisateur)
                 </span>
-                <span className="text-[11px] text-slate-400">Boutons inactifs en aperçu</span>
+                <span className="text-[11px] text-[var(--texte-tres-discret)]">Boutons inactifs en aperçu</span>
               </div>
 
-              <div className="p-4 sm:p-6 bg-slate-100 dark:bg-slate-950/80 rounded-3xl border border-slate-200/80 dark:border-slate-800 flex items-center justify-center min-h-[380px]">
+              <div className="p-4 sm:p-6 bg-[var(--fond)] rounded-[18px] border border-[var(--bord)] flex items-center justify-center min-h-[380px]">
                 <AnnonceCarte
                   titre={formTitre || 'Titre de l’annonce'}
                   message={
@@ -674,10 +671,10 @@ export const AdminAnnoncesTab: React.FC = () => {
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
+              <h2 className="font-title text-base font-bold text-[var(--texte)] leading-tight">
                 Gestion des annonces
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[var(--texte-doux)] mt-0.5">
                 Publie des fenêtres popups (nouveautés, promos, alertes) visibles une fois par compte
               </p>
             </div>
@@ -687,7 +684,7 @@ export const AdminAnnoncesTab: React.FC = () => {
                 type="button"
                 onClick={loadAnnonces}
                 disabled={loading}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs transition active:scale-95 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-xs font-semibold text-[var(--texte)] transition active:scale-95 cursor-pointer disabled:opacity-50"
                 title="Actualiser les annonces"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -697,7 +694,7 @@ export const AdminAnnoncesTab: React.FC = () => {
               <button
                 type="button"
                 onClick={handleOpenCreate}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-bold shadow-2xs transition active:scale-95 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Nouvelle annonce</span>
@@ -706,29 +703,29 @@ export const AdminAnnoncesTab: React.FC = () => {
           </div>
 
           {/* Tableau sur ordinateur >= 768 px */}
-          <div className="hidden md:block bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-2xs overflow-hidden">
+          <div className="hidden md:block bg-[var(--carte)] rounded-[14px] border border-[var(--bord)] overflow-hidden">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-semibold">
+                <tr className="bg-[var(--fond-2)] border-b border-[var(--bord)] text-[var(--texte-doux)] font-semibold">
                   <th className="py-3 px-3.5">Titre</th>
                   <th className="py-3 px-3.5 w-28">Type</th>
                   <th className="py-3 px-3.5 w-32">État</th>
                   <th className="py-3 px-3.5 w-36">Audience</th>
                   <th className="py-3 px-3.5 w-44">Période</th>
-                  <th className="py-3 px-3.5 text-right w-36">Actions</th>
+                  <th className="py-3 px-3.5 text-right w-40">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-[var(--bord)]">
                 {loading && annonces.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-400">
-                      <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-600" />
+                    <td colSpan={6} className="py-12 text-center text-[var(--texte-doux)]">
+                      <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[var(--accent)]" />
                       Chargement des annonces…
                     </td>
                   </tr>
                 ) : annonces.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-400">
+                    <td colSpan={6} className="py-12 text-center text-[var(--texte-doux)]">
                       Aucune annonce publiée pour le moment.
                     </td>
                   </tr>
@@ -738,17 +735,17 @@ export const AdminAnnoncesTab: React.FC = () => {
                     return (
                       <tr
                         key={item.id}
-                        className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors"
+                        className="hover:bg-[var(--carte-2)] transition-colors"
                       >
                         <td className="py-3 px-3.5">
-                          <div className="font-bold text-slate-900 dark:text-white">
+                          <div className="font-bold text-[var(--texte)]">
                             {item.titre}
                           </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
+                          <div className="text-[11px] text-[var(--texte-doux)] line-clamp-1 mt-0.5">
                             {item.message}
                           </div>
                           {item.bouton_libelle && (
-                            <div className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold mt-0.5 flex items-center gap-1">
+                            <div className="text-[10px] text-[#93c5fd] font-semibold mt-0.5 flex items-center gap-1">
                               <LinkIcon className="w-3 h-3" />
                               <span>{item.bouton_libelle}</span>
                             </div>
@@ -759,18 +756,18 @@ export const AdminAnnoncesTab: React.FC = () => {
                         </td>
                         <td className="py-3 px-3.5 whitespace-nowrap">
                           <span
-                            className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${st.badge}`}
+                            className={`inline-block px-2.5 py-0.5 rounded-[8px] text-[11px] font-semibold ${st.badge}`}
                           >
                             {st.label}
                           </span>
                         </td>
-                        <td className="py-3 px-3.5 text-slate-600 dark:text-slate-300 font-medium whitespace-nowrap">
+                        <td className="py-3 px-3.5 text-[var(--texte)] font-medium whitespace-nowrap">
                           {(() => {
                             const count = item.vues_count ?? item.vues ?? 0;
                             return `Vue par ${count} personne${count > 1 ? 's' : ''}`;
                           })()}
                         </td>
-                        <td className="py-3 px-3.5 text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                        <td className="py-3 px-3.5 text-[11px] text-[var(--texte-doux)] whitespace-nowrap">
                           <div>Du : {formatDateSimple(item.debut_at || item.debut_le)}</div>
                           <div>Au : {formatDateSimple(item.fin_at || item.fin_le)}</div>
                         </td>
@@ -788,14 +785,14 @@ export const AdminAnnoncesTab: React.FC = () => {
                                 disabled={togglingId === item.id}
                                 className="sr-only peer"
                               />
-                              <div className="w-8 h-4 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600"></div>
+                              <div className="w-9 h-5 bg-[var(--bord-fort)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--accent)]"></div>
                             </label>
 
                             {/* Modifier */}
                             <button
                               type="button"
                               onClick={() => handleOpenEdit(item)}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                              className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[10px] text-[var(--texte-doux)] hover:text-[#93c5fd] hover:bg-[var(--accent-doux)] transition cursor-pointer"
                               title="Modifier cette annonce"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
@@ -805,7 +802,7 @@ export const AdminAnnoncesTab: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => setDeleteConfirmId(item.id)}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition cursor-pointer"
+                              className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[10px] text-[var(--texte-doux)] hover:text-[var(--erreur)] hover:bg-[var(--danger-fond)] transition cursor-pointer"
                               title="Supprimer cette annonce"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -823,12 +820,12 @@ export const AdminAnnoncesTab: React.FC = () => {
           {/* Cartes sur mobile (< 768 px) : sans défilement horizontal */}
           <div className="md:hidden space-y-3">
             {loading && annonces.length === 0 ? (
-              <div className="py-10 text-center text-slate-400 bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
-                <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-600" />
+              <div className="py-10 text-center text-[var(--texte-doux)] bg-[var(--carte)] rounded-[14px] border border-[var(--bord)] p-6">
+                <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[var(--accent)]" />
                 Chargement des annonces…
               </div>
             ) : annonces.length === 0 ? (
-              <div className="py-10 text-center text-slate-400 bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+              <div className="py-10 text-center text-[var(--texte-doux)] bg-[var(--carte)] rounded-[14px] border border-[var(--bord)] p-6">
                 Aucune annonce publiée pour le moment.
               </div>
             ) : (
@@ -837,14 +834,14 @@ export const AdminAnnoncesTab: React.FC = () => {
                 return (
                   <div
                     key={item.id}
-                    className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 p-4 shadow-2xs space-y-2.5 text-xs"
+                    className="bg-[var(--carte)] rounded-[14px] border border-[var(--bord)] p-4 space-y-2.5 text-xs"
                   >
                     {/* Pastilles en haut */}
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         {renderTypeBadge(item.type)}
                         <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${st.badge}`}
+                          className={`inline-block px-2.5 py-0.5 rounded-[8px] text-[10px] font-semibold ${st.badge}`}
                         >
                           {st.label}
                         </span>
@@ -859,23 +856,23 @@ export const AdminAnnoncesTab: React.FC = () => {
                           disabled={togglingId === item.id}
                           className="sr-only peer"
                         />
-                        <div className="w-8 h-4 bg-slate-300 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600"></div>
+                        <div className="w-9 h-5 bg-[var(--bord-fort)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--accent)]"></div>
                       </label>
                     </div>
 
                     {/* Titre & extrait */}
                     <div>
-                      <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+                      <h4 className="font-bold text-sm text-[var(--texte)]">
                         {item.titre}
                       </h4>
-                      <p className="text-slate-600 dark:text-slate-300 line-clamp-2 mt-0.5 leading-relaxed">
+                      <p className="text-[var(--texte-doux)] line-clamp-2 mt-0.5 leading-relaxed">
                         {item.message}
                       </p>
                     </div>
 
                     {/* Audience & Dates */}
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 gap-2">
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">
+                    <div className="pt-2 border-t border-[var(--bord)] flex flex-wrap items-center justify-between text-[11px] text-[var(--texte-doux)] gap-2">
+                      <span className="font-semibold text-[var(--texte)]">
                         {(() => {
                           const count = item.vues_count ?? item.vues ?? 0;
                           return `Vue par ${count} personne${count > 1 ? 's' : ''}`;
@@ -887,11 +884,11 @@ export const AdminAnnoncesTab: React.FC = () => {
                     </div>
 
                     {/* Actions Modifier / Supprimer */}
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
+                    <div className="pt-2 border-t border-[var(--bord)] flex items-center justify-end gap-2">
                       <button
                         type="button"
                         onClick={() => handleOpenEdit(item)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] font-semibold cursor-pointer"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
                         <span>Modifier</span>
@@ -900,7 +897,7 @@ export const AdminAnnoncesTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setDeleteConfirmId(item.id)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-[12px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--danger-texte)] font-semibold cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>Supprimer</span>
@@ -918,14 +915,14 @@ export const AdminAnnoncesTab: React.FC = () => {
       {/* MODAL DE CONFIRMATION DE SUPPRESSION */}
       {/* =================================================================== */}
       {deleteConfirmId && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 backdrop-blur-2xs animate-in fade-in duration-150">
-          <div className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-2xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-            <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Trash2 className="w-4 h-4 text-red-600" />
+        <div className="studio-modal-backdrop fixed inset-0 z-60 flex items-center justify-center p-4">
+          <div className="studio-modal-shell w-full max-w-sm bg-[var(--carte)] rounded-[18px] p-5 shadow-2xl border border-[var(--bord-fort)] space-y-4 text-[var(--texte)]">
+            <h4 className="font-title text-sm font-bold text-[var(--texte)] flex items-center gap-2">
+              <Trash2 className="w-4 h-4 text-[var(--erreur)]" />
               <span>Supprimer l’annonce</span>
             </h4>
 
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="text-xs text-[var(--texte-doux)] leading-relaxed">
               Supprimer cette annonce ? Les utilisateurs ne la verront plus.
             </p>
 
@@ -934,7 +931,7 @@ export const AdminAnnoncesTab: React.FC = () => {
                 type="button"
                 onClick={() => setDeleteConfirmId(null)}
                 disabled={deleting}
-                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 min-h-[44px] rounded-[12px] text-xs font-semibold bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] cursor-pointer disabled:opacity-50"
               >
                 Annuler
               </button>
@@ -942,7 +939,7 @@ export const AdminAnnoncesTab: React.FC = () => {
                 type="button"
                 onClick={handleConfirmDelete}
                 disabled={deleting}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 active:bg-red-800 text-white text-xs font-bold shadow-xs transition active:scale-95 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] rounded-[12px] bg-[var(--erreur)] text-white text-xs font-bold transition active:scale-95 cursor-pointer disabled:opacity-50"
               >
                 {deleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Confirmer</span>

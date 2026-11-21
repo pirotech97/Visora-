@@ -15,10 +15,7 @@ import {
   CheckCircle2,
   Lock,
   Unlock,
-  PlusCircle,
-  MinusCircle,
   ExternalLink,
-  Clock,
   Film,
   Music,
   Mic,
@@ -31,9 +28,7 @@ import type {
   UserProfile,
   AdminDashboardStats,
   AdminUserSummary,
-  AdminUserDetail,
-  AdminCreditTransaction,
-  AdminUserCreation
+  AdminUserDetail
 } from '../types';
 import {
   checkIsAdmin,
@@ -51,6 +46,7 @@ interface AdminScreenProps {
   currentUser: UserProfile;
   onGoHome: (errorNotice?: string) => void;
   onOpenMenu: () => void;
+  embedded?: boolean;
 }
 
 type AdminTab = 'stats' | 'users' | 'journal' | 'annonces';
@@ -58,7 +54,8 @@ type AdminTab = 'stats' | 'users' | 'journal' | 'annonces';
 export const AdminScreen: React.FC<AdminScreenProps> = ({
   currentUser,
   onGoHome,
-  onOpenMenu
+  onOpenMenu,
+  embedded = false
 }) => {
   // 1. Accès & vérification initiale : ne rien afficher avant confirmation par la fonction
   const [checkingAccess, setCheckingAccess] = useState(true);
@@ -450,13 +447,13 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
   const getMediaIcon = (type: string) => {
     switch (type) {
       case 'video':
-        return <Film className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />;
+        return <Film className="w-3.5 h-3.5 text-[#93c5fd]" />;
       case 'audio':
-        return <Mic className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />;
+        return <Mic className="w-3.5 h-3.5 text-purple-300" />;
       case 'musique':
-        return <Music className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />;
+        return <Music className="w-3.5 h-3.5 text-[var(--alerte)]" />;
       default:
-        return <FileText className="w-3.5 h-3.5 text-slate-500" />;
+        return <FileText className="w-3.5 h-3.5 text-[var(--texte-doux)]" />;
     }
   };
 
@@ -465,14 +462,14 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
   // ----------------------------------------------------
   if (checkingAccess) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-6 text-center select-none bg-slate-50 dark:bg-slate-900">
-        <div className="w-12 h-12 rounded-2xl bg-blue-600/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-4">
+      <div className="flex-1 flex flex-col items-center justify-center p-6 text-center select-none bg-[var(--fond)] text-[var(--texte)]">
+        <div className="w-12 h-12 rounded-[14px] bg-[var(--accent-doux)] text-[#93c5fd] border border-[var(--accent)]/30 flex items-center justify-center mb-4">
           <ShieldCheck className="w-6 h-6 animate-pulse" />
         </div>
-        <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+        <p className="text-sm font-semibold text-[var(--texte)]">
           Vérification des droits d'administration…
         </p>
-        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+        <p className="text-xs text-[var(--texte-doux)] mt-1">
           Connexion sécurisée à l'interface d'administration.
         </p>
       </div>
@@ -483,55 +480,86 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
   const fcfaEquiv = Math.abs(deltaVal) * 20;
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-slate-50 dark:bg-slate-900 overflow-hidden text-slate-900 dark:text-slate-100">
-      {/* En-tête de la page Admin */}
-      <header className="px-4 py-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0 flex items-center justify-between gap-3 shadow-2xs">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <button
-            type="button"
-            onClick={() => onGoHome()}
-            className="p-2 -ml-1 rounded-xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95 cursor-pointer"
-            title="Retour à l'accueil"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h1 className="font-bold text-base text-slate-900 dark:text-white truncate leading-tight">
-                Administration
-              </h1>
-              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900/50">
-                Admin
-              </span>
+    <div className="flex-1 flex flex-col h-full bg-[var(--fond)] overflow-hidden text-[var(--texte)]">
+      {/* En-tête autonome si non intégré dans AppShell */}
+      {!embedded && (
+        <header className="px-4 py-3 bg-[var(--fond-2)] border-b border-[var(--bord)] shrink-0 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => onGoHome()}
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center -ml-1 rounded-[12px] text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition active:scale-95 cursor-pointer"
+              title="Retour à l'accueil"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="font-title font-bold text-base text-[var(--texte)] truncate leading-tight">
+                  Administration
+                </h1>
+                <span className="px-2 py-0.5 rounded-[8px] text-[10px] font-bold uppercase tracking-wider bg-[var(--danger-fond)] text-[var(--danger-texte)] border border-[var(--danger-bordure)]">
+                  Admin
+                </span>
+              </div>
+              <p className="text-[11px] text-[var(--texte-doux)] truncate">
+                Tableau de bord & gestion Visorax Studio
+              </p>
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-              Tableau de bord & gestion Visorax Studio
-            </p>
           </div>
-        </div>
 
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={onOpenMenu}
-            className="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95 cursor-pointer"
-            title="Menu principal"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-        </div>
-      </header>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenMenu}
+              className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[12px] text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition active:scale-95 cursor-pointer"
+              title="Menu principal"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+          </div>
+        </header>
+      )}
 
       {/* Barre d'onglets Admin */}
-      <div className="px-3 py-2 bg-white/70 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-800 shrink-0 backdrop-blur-xs">
-        <nav className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl overflow-x-auto">
+      <div className="px-3 sm:px-4 py-2.5 bg-[var(--fond-2)] border-b border-[var(--bord)] shrink-0 space-y-2.5">
+        {embedded && (
+          <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => onGoHome()}
+                className="min-w-[44px] min-h-[44px] px-3 rounded-[12px] bg-[var(--carte)] hover:bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte-doux)] hover:text-[var(--texte)] inline-flex items-center gap-1.5 text-xs font-semibold transition cursor-pointer"
+                title="Retour au studio"
+              >
+                <ArrowLeft className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">Studio</span>
+              </button>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h1 className="font-title font-bold text-sm sm:text-base text-[var(--texte)] truncate">
+                    Administration
+                  </h1>
+                  <span className="px-2 py-0.5 rounded-[8px] text-[10px] font-bold uppercase tracking-wider bg-[var(--danger-fond)] text-[var(--danger-texte)] border border-[var(--danger-bordure)]">
+                    Admin
+                  </span>
+                </div>
+                <p className="text-[11px] text-[var(--texte-doux)] truncate">
+                  Tableau de bord & gestion Visorax Studio
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <nav className="max-w-5xl mx-auto flex items-center gap-1.5 p-1 bg-[var(--carte)] border border-[var(--bord)] rounded-[14px] overflow-x-auto">
           <button
             type="button"
             onClick={() => handleTabChange('stats')}
-            className={`flex-1 min-w-[90px] flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+            className={`flex-1 min-w-[110px] min-h-[44px] flex items-center justify-center gap-1.5 py-2 px-3 rounded-[10px] text-xs font-semibold transition cursor-pointer ${
               activeTab === 'stats'
-                ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-2xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-[var(--accent)] text-white shadow-sm'
+                : 'text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)]'
             }`}
           >
             <LayoutDashboard className="w-4 h-4 shrink-0" />
@@ -541,10 +569,10 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
           <button
             type="button"
             onClick={() => handleTabChange('users')}
-            className={`flex-1 min-w-[90px] flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+            className={`flex-1 min-w-[100px] min-h-[44px] flex items-center justify-center gap-1.5 py-2 px-3 rounded-[10px] text-xs font-semibold transition cursor-pointer ${
               activeTab === 'users'
-                ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-2xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-[var(--accent)] text-white shadow-sm'
+                : 'text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)]'
             }`}
           >
             <Users className="w-4 h-4 shrink-0" />
@@ -554,10 +582,10 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
           <button
             type="button"
             onClick={() => handleTabChange('journal')}
-            className={`flex-1 min-w-[90px] flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+            className={`flex-1 min-w-[90px] min-h-[44px] flex items-center justify-center gap-1.5 py-2 px-3 rounded-[10px] text-xs font-semibold transition cursor-pointer ${
               activeTab === 'journal'
-                ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-2xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-[var(--accent)] text-white shadow-sm'
+                : 'text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)]'
             }`}
           >
             <ScrollText className="w-4 h-4 shrink-0" />
@@ -567,10 +595,10 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
           <button
             type="button"
             onClick={() => handleTabChange('annonces')}
-            className={`flex-1 min-w-[90px] flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+            className={`flex-1 min-w-[95px] min-h-[44px] flex items-center justify-center gap-1.5 py-2 px-3 rounded-[10px] text-xs font-semibold transition cursor-pointer ${
               activeTab === 'annonces'
-                ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-2xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-[var(--accent)] text-white shadow-sm'
+                : 'text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)]'
             }`}
           >
             <Megaphone className="w-4 h-4 shrink-0" />
@@ -581,15 +609,15 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
 
       {/* Message d'erreur global */}
       {globalError && (
-        <div className="mx-3 mt-3 p-3 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs flex items-center justify-between gap-2 shrink-0">
+        <div className="mx-3 sm:mx-4 mt-3 p-3 rounded-[12px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-red-600 dark:text-red-400" />
+            <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--erreur)]" />
             <span>{globalError}</span>
           </div>
           <button
             type="button"
             onClick={() => setGlobalError(null)}
-            className="p-1 rounded-md hover:bg-red-100 dark:hover:bg-red-900/50 cursor-pointer"
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[8px] hover:bg-black/20 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -597,18 +625,18 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
       )}
 
       {/* Contenu principal de l'onglet */}
-      <main className="flex-1 overflow-y-auto p-3 sm:p-4 min-h-0">
+      <main className="flex-1 overflow-y-auto p-3 sm:p-5 min-h-0">
         {/* ================================================================= */}
         {/* ONGLET 1 : TABLEAU DE BORD (STATS) */}
         {/* ================================================================= */}
         {activeTab === 'stats' && (
-          <div className="space-y-4 max-w-4xl mx-auto">
-            <div className="flex items-center justify-between">
+          <div className="space-y-4 max-w-5xl mx-auto">
+            <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                <h2 className="font-title text-sm sm:text-base font-bold text-[var(--texte)]">
                   Métriques d'activité
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-[var(--texte-doux)]">
                   Vue consolidée des 30 derniers jours
                 </p>
               </div>
@@ -617,7 +645,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                 type="button"
                 onClick={loadStats}
                 disabled={loadingStats}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/60 shadow-2xs transition active:scale-95 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-xs font-semibold text-[var(--texte)] transition active:scale-95 cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loadingStats ? 'animate-spin' : ''}`} />
                 <span>Actualiser</span>
@@ -625,43 +653,43 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
             </div>
 
             {loadingStats && !stats ? (
-              <div className="py-12 flex flex-col items-center justify-center text-slate-400">
-                <Loader2 className="w-8 h-8 animate-spin text-blue-600 mb-2" />
+              <div className="py-12 flex flex-col items-center justify-center text-[var(--texte-doux)]">
+                <Loader2 className="w-8 h-8 animate-spin text-[var(--accent)] mb-2" />
                 <p className="text-xs">Chargement des indicateurs…</p>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {/* Carte 1 : Utilisateurs totaux */}
-                <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block truncate">
+                <div className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)]">
+                  <span className="text-[11px] font-semibold text-[var(--texte-doux)] block truncate">
                     Utilisateurs totaux
                   </span>
-                  <div className="mt-1 flex items-baseline gap-1">
-                    <span className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+                  <div className="mt-1.5 flex items-baseline gap-1">
+                    <span className="font-title text-xl sm:text-2xl font-extrabold text-[var(--texte)]">
                       {(stats?.utilisateurs ?? 0).toLocaleString('fr-FR')}
                     </span>
                   </div>
                 </div>
 
                 {/* Carte 2 : Nouveaux (7 jours) */}
-                <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-                  <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 block truncate">
+                <div className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)]">
+                  <span className="text-[11px] font-semibold text-[var(--ok)] block truncate">
                     Nouveaux (7 jours)
                   </span>
-                  <div className="mt-1 flex items-baseline gap-1">
-                    <span className="text-xl sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
+                  <div className="mt-1.5 flex items-baseline gap-1">
+                    <span className="font-title text-xl sm:text-2xl font-extrabold text-[var(--ok)]">
                       +{(stats?.nouveaux_7j ?? stats?.nouveaux ?? stats?.nouveaux_7jours ?? 0).toLocaleString('fr-FR')}
                     </span>
                   </div>
                 </div>
 
                 {/* Carte 3 : Créations terminées */}
-                <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block truncate">
+                <div className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)]">
+                  <span className="text-[11px] font-semibold text-[var(--texte-doux)] block truncate">
                     Médias terminés
                   </span>
-                  <div className="mt-1 flex items-baseline gap-1">
-                    <span className="text-xl sm:text-2xl font-extrabold text-blue-600 dark:text-blue-400">
+                  <div className="mt-1.5 flex items-baseline gap-1">
+                    <span className="font-title text-xl sm:text-2xl font-extrabold text-[#93c5fd]">
                       {(
                         stats?.medias_termines ??
                         stats?.termines ??
@@ -670,47 +698,47 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                     </span>
                   </div>
                   {(stats?.videos_terminees !== undefined || stats?.audios_termines !== undefined) && (
-                    <span className="text-[10px] text-slate-400 dark:text-slate-500 block truncate mt-0.5">
+                    <span className="text-[10px] text-[var(--texte-tres-discret)] block truncate mt-1">
                       {stats?.videos_terminees ?? 0} vid · {stats?.audios_termines ?? 0} voix · {stats?.musiques_terminees ?? 0} mus
                     </span>
                   )}
                 </div>
 
                 {/* Carte 4 : Créations en cours */}
-                <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-                  <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 block truncate">
+                <div className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)]">
+                  <span className="text-[11px] font-semibold text-[var(--alerte)] block truncate">
                     En cours
                   </span>
-                  <div className="mt-1 flex items-baseline gap-1">
-                    <span className="text-xl sm:text-2xl font-extrabold text-amber-600 dark:text-amber-400">
+                  <div className="mt-1.5 flex items-baseline gap-1">
+                    <span className="font-title text-xl sm:text-2xl font-extrabold text-[var(--alerte)]">
                       {(stats?.en_cours ?? 0).toLocaleString('fr-FR')}
                     </span>
                   </div>
                 </div>
 
                 {/* Carte 5 : Échecs (24 h) */}
-                <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-                  <span className="text-[11px] font-semibold text-red-600 dark:text-red-400 block truncate">
+                <div className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)]">
+                  <span className="text-[11px] font-semibold text-[var(--erreur)] block truncate">
                     Échecs (24 h)
                   </span>
-                  <div className="mt-1 flex items-baseline gap-1">
-                    <span className="text-xl sm:text-2xl font-extrabold text-red-600 dark:text-red-400">
+                  <div className="mt-1.5 flex items-baseline gap-1">
+                    <span className="font-title text-xl sm:text-2xl font-extrabold text-[var(--erreur)]">
                       {(stats?.echecs_24h ?? 0).toLocaleString('fr-FR')}
                     </span>
                   </div>
                 </div>
 
                 {/* Carte 6 : Crédits ajoutés (30 j) avec valeur FCFA */}
-                <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-                  <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 block truncate">
+                <div className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)]">
+                  <span className="text-[11px] font-semibold text-[var(--ok)] block truncate">
                     Crédits ajoutés (30 j)
                   </span>
-                  <div className="mt-1 flex items-baseline gap-1">
-                    <span className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+                  <div className="mt-1.5 flex items-baseline gap-1">
+                    <span className="font-title text-xl sm:text-2xl font-extrabold text-[var(--texte)]">
                       +{(stats?.credits_ajoutes_30j ?? 0).toLocaleString('fr-FR')}
                     </span>
                   </div>
-                  <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 block truncate mt-0.5">
+                  <span className="text-[11px] font-bold text-[var(--ok)] block truncate mt-1">
                     {(
                       stats?.valeur_fcfa_ajoutee_30j ??
                       (stats?.credits_ajoutes_30j ? stats.credits_ajoutes_30j * 20 : 0)
@@ -720,24 +748,24 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                 </div>
 
                 {/* Carte 7 : Crédits dépensés (30 j) */}
-                <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block truncate">
+                <div className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)]">
+                  <span className="text-[11px] font-semibold text-[var(--texte-doux)] block truncate">
                     Crédits dépensés (30 j)
                   </span>
-                  <div className="mt-1 flex items-baseline gap-1">
-                    <span className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+                  <div className="mt-1.5 flex items-baseline gap-1">
+                    <span className="font-title text-xl sm:text-2xl font-extrabold text-[var(--texte)]">
                       {(stats?.credits_depenses_30j ?? 0).toLocaleString('fr-FR')}
                     </span>
                   </div>
                 </div>
 
                 {/* Carte 8 : Crédits en circulation */}
-                <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-                  <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 block truncate">
+                <div className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)]">
+                  <span className="text-[11px] font-semibold text-[var(--alerte)] block truncate">
                     En circulation
                   </span>
-                  <div className="mt-1 flex items-baseline gap-1">
-                    <span className="text-xl sm:text-2xl font-extrabold text-amber-600 dark:text-amber-400">
+                  <div className="mt-1.5 flex items-baseline gap-1">
+                    <span className="font-title text-xl sm:text-2xl font-extrabold text-[var(--alerte)]">
                       {(stats?.credits_en_circulation ?? stats?.credits_circulation ?? 0).toLocaleString('fr-FR')}
                     </span>
                   </div>
@@ -754,45 +782,45 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
           <div className="space-y-3 max-w-5xl mx-auto">
             {/* Barre de recherche */}
             <div className="relative">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--texte-tres-discret)]" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 placeholder="Rechercher par email, nom, prénoms ou WhatsApp…"
-                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500 shadow-2xs"
+                className="w-full min-h-[44px] pl-10 pr-10 py-2.5 rounded-[12px] bg-[var(--carte)] border border-[var(--bord-fort)] text-base sm:text-sm text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] focus:outline-none focus:border-[var(--accent)] transition"
               />
               {loadingUsers && (
-                <Loader2 className="w-4 h-4 animate-spin absolute right-3 top-1/2 -translate-y-1/2 text-blue-600" />
+                <Loader2 className="w-4 h-4 animate-spin absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--accent)]" />
               )}
             </div>
 
             {/* Tableau défilable horizontalement */}
-            <div className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-2xs overflow-hidden">
+            <div className="bg-[var(--carte)] rounded-[14px] border border-[var(--bord)] overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse min-w-[640px] lg:min-w-full">
                   <thead>
-                    <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-semibold">
-                      <th className="py-2.5 px-3">Nom complet</th>
-                      <th className="py-2.5 px-3">Email</th>
-                      <th className="py-2.5 px-3">Pays</th>
-                      <th className="py-2.5 px-3 text-right">Solde</th>
-                      <th className="py-2.5 px-3">Dernière connexion</th>
-                      <th className="py-2.5 px-3">Inscription</th>
-                      <th className="py-2.5 px-3 text-center">Statut</th>
+                    <tr className="bg-[var(--fond-2)] border-b border-[var(--bord)] text-[var(--texte-doux)] font-semibold">
+                      <th className="py-3 px-3.5">Nom complet</th>
+                      <th className="py-3 px-3.5">Email</th>
+                      <th className="py-3 px-3.5">Pays</th>
+                      <th className="py-3 px-3.5 text-right">Solde</th>
+                      <th className="py-3 px-3.5">Dernière connexion</th>
+                      <th className="py-3 px-3.5">Inscription</th>
+                      <th className="py-3 px-3.5 text-center">Statut</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tbody className="divide-y divide-[var(--bord)]">
                     {loadingUsers && users.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="py-8 text-center text-slate-400">
-                          <Loader2 className="w-5 h-5 animate-spin mx-auto mb-1 text-blue-600" />
+                        <td colSpan={7} className="py-10 text-center text-[var(--texte-doux)]">
+                          <Loader2 className="w-5 h-5 animate-spin mx-auto mb-1.5 text-[var(--accent)]" />
                           Chargement des utilisateurs…
                         </td>
                       </tr>
                     ) : users.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="py-8 text-center text-slate-400">
+                        <td colSpan={7} className="py-10 text-center text-[var(--texte-doux)]">
                           Aucun utilisateur trouvé.
                         </td>
                       </tr>
@@ -805,39 +833,39 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                           <tr
                             key={u?.id || Math.random()}
                             onClick={() => u?.id && openUserDetail(u.id)}
-                            className="hover:bg-blue-50/50 dark:hover:bg-slate-700/40 transition cursor-pointer"
+                            className="hover:bg-[var(--carte-2)] transition cursor-pointer"
                           >
-                            <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                            <td className="py-3 px-3.5 font-semibold text-[var(--texte)] whitespace-nowrap">
                               {fullName}
                             </td>
-                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                            <td className="py-3 px-3.5 text-[var(--texte-doux)] whitespace-nowrap">
                               {u?.email || '-'}
                             </td>
-                            <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            <td className="py-3 px-3.5 text-[var(--texte-doux)] whitespace-nowrap">
                               {u?.pays || '-'}
                             </td>
-                            <td className="py-2.5 px-3 text-right font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                            <td className="py-3 px-3.5 text-right font-bold text-[var(--alerte)] whitespace-nowrap">
                               {soldeFormatted} cr
                             </td>
-                            <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            <td className="py-3 px-3.5 text-[var(--texte-doux)] whitespace-nowrap">
                               {formatShortDate(u?.last_sign_in_at)}
                             </td>
-                            <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            <td className="py-3 px-3.5 text-[var(--texte-doux)] whitespace-nowrap">
                               {formatShortDate(u?.created_at)}
                             </td>
-                            <td className="py-2.5 px-3 text-center whitespace-nowrap space-x-1">
+                            <td className="py-3 px-3.5 text-center whitespace-nowrap space-x-1">
                               {isBlocked && (
-                                <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300">
+                                <span className="inline-block px-2 py-0.5 rounded-[8px] text-[10px] font-bold uppercase bg-[var(--danger-fond)] text-[var(--danger-texte)] border border-[var(--danger-bordure)]">
                                   Bloqué
                                 </span>
                               )}
                               {u?.est_admin && (
-                                <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300">
+                                <span className="inline-block px-2 py-0.5 rounded-[8px] text-[10px] font-bold uppercase bg-[var(--accent-doux)] text-[#93c5fd] border border-[var(--accent)]/30">
                                   Admin
                                 </span>
                               )}
                               {!isBlocked && !u?.est_admin && (
-                                <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium text-slate-400">
+                                <span className="inline-block px-2 py-0.5 rounded-[8px] text-[10px] font-medium text-[var(--texte-tres-discret)]">
                                   Actif
                                 </span>
                               )}
@@ -851,7 +879,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
               </div>
 
               {/* Pagination */}
-              <div className="p-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <div className="p-3 border-t border-[var(--bord)] flex items-center justify-between text-xs text-[var(--texte-doux)]">
                 <span>
                   {totalUsers > 0 ? (
                     <>
@@ -874,11 +902,11 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                       }
                     }}
                     disabled={currentPage === 0 || loadingUsers}
-                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-30 cursor-pointer"
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[10px] bg-[var(--carte-2)] border border-[var(--bord-fort)] text-[var(--texte)] hover:bg-[var(--bord)] disabled:opacity-35 cursor-pointer transition"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
-                  <span className="font-semibold px-2">Page {currentPage + 1}</span>
+                  <span className="font-semibold px-2 text-[var(--texte)]">Page {currentPage + 1}</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -889,7 +917,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                       }
                     }}
                     disabled={(currentPage + 1) * PAGE_SIZE >= totalUsers || loadingUsers}
-                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-30 cursor-pointer"
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[10px] bg-[var(--carte-2)] border border-[var(--bord-fort)] text-[var(--texte)] hover:bg-[var(--bord)] disabled:opacity-35 cursor-pointer transition"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -926,19 +954,19 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
       {/* MODAL / PANNEAU LATÉRAL FICHE UTILISATEUR */}
       {/* =================================================================== */}
       {selectedUserId && (
-        <div 
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 lg:p-0 lg:justify-end bg-black/60 backdrop-blur-2xs animate-in fade-in duration-150"
+        <div
+          className="studio-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 lg:p-0 lg:justify-end"
           onClick={closeUserDetail}
         >
-          <div 
-            className="relative w-full max-w-2xl lg:max-w-[420px] lg:w-[420px] bg-white dark:bg-slate-900 rounded-2xl lg:rounded-none lg:rounded-l-3xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[92vh] lg:max-h-full lg:h-full overflow-hidden"
+          <div
+            className="relative w-full max-w-2xl lg:max-w-[440px] lg:w-[440px] bg-[var(--carte)] rounded-[18px] lg:rounded-none lg:rounded-l-[24px] shadow-2xl border border-[var(--bord-fort)] flex flex-col max-h-[92vh] lg:max-h-full lg:h-full overflow-hidden text-[var(--texte)]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header de la fiche */}
-            <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+            <div className="p-4 border-b border-[var(--bord)] flex items-center justify-between gap-3 shrink-0">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h3 className="font-bold text-base text-slate-900 dark:text-white truncate">
+                  <h3 className="font-title font-bold text-base text-[var(--texte)] truncate">
                     {userDetail?.utilisateur
                       ? [userDetail.utilisateur.prenoms, userDetail.utilisateur.nom]
                           .filter(Boolean)
@@ -946,7 +974,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                       : 'Fiche utilisateur'}
                   </h3>
                   {userDetail?.utilisateur?.est_admin && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300">
+                    <span className="px-2 py-0.5 rounded-[8px] text-[10px] font-bold bg-[var(--accent-doux)] text-[#93c5fd] border border-[var(--accent)]/30">
                       Admin
                     </span>
                   )}
@@ -954,13 +982,13 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                     userDetail?.utilisateur?.banned_until &&
                       new Date(userDetail.utilisateur.banned_until) > new Date()
                   ) && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300">
+                    <span className="px-2 py-0.5 rounded-[8px] text-[10px] font-bold bg-[var(--danger-fond)] text-[var(--danger-texte)] border border-[var(--danger-bordure)]">
                       Bloqué
                     </span>
                   )}
                 </div>
                 {userDetail?.utilisateur && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  <p className="text-xs text-[var(--texte-doux)] truncate">
                     {userDetail.utilisateur.email} · ID : {userDetail.utilisateur.id}
                   </p>
                 )}
@@ -969,7 +997,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
               <button
                 type="button"
                 onClick={closeUserDetail}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[12px] text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] cursor-pointer transition"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -978,33 +1006,33 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
             {/* Corps défilable de la fiche */}
             <div className="p-4 overflow-y-auto space-y-5">
               {detailError && (
-                <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                <div className="p-3 rounded-[12px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--erreur)]" />
                   <span>{detailError}</span>
                 </div>
               )}
 
               {detailSuccess && (
-                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-xs flex items-center gap-2">
+                <div className="p-3 rounded-[12px] bg-[var(--ok)]/15 border border-[var(--ok)]/30 text-[var(--ok)] text-xs flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>{detailSuccess}</span>
                 </div>
               )}
 
               {loadingDetail && !userDetail ? (
-                <div className="py-12 flex flex-col items-center justify-center text-slate-400">
-                  <Loader2 className="w-8 h-8 animate-spin text-blue-600 mb-2" />
+                <div className="py-12 flex flex-col items-center justify-center text-[var(--texte-doux)]">
+                  <Loader2 className="w-8 h-8 animate-spin text-[var(--accent)] mb-2" />
                   <p className="text-xs">Chargement des données de l'utilisateur…</p>
                 </div>
               ) : userDetail?.utilisateur ? (
                 <>
                   {/* Action rapide : Voir le journal de ce compte */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-900/50">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-[14px] bg-[var(--accent-doux)] border border-[var(--accent)]/30">
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-blue-950 dark:text-blue-200 truncate">
+                      <p className="text-xs font-semibold text-[var(--texte)] truncate">
                         Audit & historique
                       </p>
-                      <p className="text-[11px] text-blue-700 dark:text-blue-400 truncate">
+                      <p className="text-[11px] text-[#93c5fd] truncate">
                         Consulter toutes les actions liées à ce compte
                       </p>
                     </div>
@@ -1019,7 +1047,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                         closeUserDetail();
                         setActiveTab('journal');
                       }}
-                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-2xs transition active:scale-95 shrink-0 cursor-pointer"
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-semibold transition active:scale-95 shrink-0 cursor-pointer"
                     >
                       <ScrollText className="w-3.5 h-3.5" />
                       <span>Voir le journal de ce compte</span>
@@ -1028,54 +1056,54 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
 
                   {/* Coordonnées et solde */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-800 space-y-1.5 text-xs">
-                      <span className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    <div className="p-3.5 rounded-[14px] bg-[var(--fond-2)] border border-[var(--bord)] space-y-1.5 text-xs">
+                      <span className="font-bold text-[var(--texte)] block mb-1">
                         Coordonnées
                       </span>
                       <p>
-                        <strong className="text-slate-500">Pays :</strong>{' '}
+                        <strong className="text-[var(--texte-doux)]">Pays :</strong>{' '}
                         {userDetail.utilisateur.pays || 'Non renseigné'}
                       </p>
                       <p className="flex items-center gap-1.5">
-                        <strong className="text-slate-500">WhatsApp :</strong>{' '}
+                        <strong className="text-[var(--texte-doux)]">WhatsApp :</strong>{' '}
                         {userDetail.utilisateur.whatsapp ? (
                           <a
                             href={`https://wa.me/${userDetail.utilisateur.whatsapp.replace(/[^0-9]/g, '')}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-emerald-600 hover:text-emerald-700 font-semibold underline"
+                            className="inline-flex items-center gap-1 text-[var(--ok)] hover:underline font-semibold"
                           >
                             <span>{userDetail.utilisateur.whatsapp}</span>
                             <ExternalLink className="w-3 h-3" />
                           </a>
                         ) : (
-                          <span className="text-slate-400">Non renseigné</span>
+                          <span className="text-[var(--texte-tres-discret)]">Non renseigné</span>
                         )}
                       </p>
                       <p>
-                        <strong className="text-slate-500">Inscription :</strong>{' '}
+                        <strong className="text-[var(--texte-doux)]">Inscription :</strong>{' '}
                         {formatDate(userDetail.utilisateur.created_at)}
                       </p>
                       <p>
-                        <strong className="text-slate-500">Dernière visite :</strong>{' '}
+                        <strong className="text-[var(--texte-doux)]">Dernière visite :</strong>{' '}
                         {formatDate(userDetail.utilisateur.last_sign_in_at)}
                       </p>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/40 flex flex-col justify-between">
+                    <div className="p-3.5 rounded-[14px] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] flex flex-col justify-between">
                       <div>
-                        <span className="text-xs font-bold text-amber-800 dark:text-amber-300 block">
+                        <span className="text-xs font-bold text-[var(--alerte)] block">
                           Solde actuel
                         </span>
                         <div className="mt-1 flex items-baseline gap-2">
-                          <span className="text-2xl font-extrabold text-amber-700 dark:text-amber-300">
+                          <span className="font-title text-2xl font-extrabold text-[var(--alerte)]">
                             {userDetail.utilisateur.solde.toLocaleString('fr-FR')}
                           </span>
-                          <span className="text-xs font-semibold text-amber-700/80 dark:text-amber-400">
+                          <span className="text-xs font-semibold text-[var(--avertissement-texte)]">
                             crédits
                           </span>
                         </div>
-                        <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 block mt-0.5">
+                        <span className="text-xs font-bold text-[var(--ok)] block mt-0.5">
                           ≈ {(userDetail.utilisateur.solde * 20).toLocaleString('fr-FR')} FCFA
                         </span>
                       </div>
@@ -1083,7 +1111,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                       {/* Bouton Bloquer / Débloquer : masqué si est_admin ou propre compte */}
                       {!userDetail.utilisateur.est_admin &&
                         userDetail.utilisateur.id !== currentUser.id && (
-                          <div className="mt-3 pt-2 border-t border-amber-200/50 dark:border-amber-900/50 flex justify-end">
+                          <div className="mt-3 pt-2.5 border-t border-[var(--avertissement-bordure)] flex justify-end">
                             {Boolean(
                               userDetail.utilisateur.banned_until &&
                                 new Date(userDetail.utilisateur.banned_until) > new Date()
@@ -1095,7 +1123,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                                   setBlockReason('');
                                 }}
                                 disabled={submittingBlock}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition active:scale-95 cursor-pointer disabled:opacity-50"
+                                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-[10px] bg-[var(--ok)] text-[#06101f] text-xs font-bold transition active:scale-95 cursor-pointer disabled:opacity-50"
                               >
                                 <Unlock className="w-3.5 h-3.5" />
                                 <span>Débloquer le compte</span>
@@ -1108,7 +1136,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                                   setBlockReason('');
                                 }}
                                 disabled={submittingBlock}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold shadow-2xs transition active:scale-95 cursor-pointer disabled:opacity-50"
+                                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-[10px] bg-[var(--erreur)] text-white text-xs font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50"
                               >
                                 <Lock className="w-3.5 h-3.5" />
                                 <span>Bloquer le compte</span>
@@ -1120,16 +1148,16 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                   </div>
 
                   {/* Formulaire "Ajuster les crédits" */}
-                  <div className="p-3.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs">
-                    <h4 className="text-xs font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-1.5">
-                      <Coins className="w-4 h-4 text-amber-600" />
+                  <div className="p-4 rounded-[14px] bg-[var(--fond-2)] border border-[var(--bord)]">
+                    <h4 className="text-xs font-bold text-[var(--texte)] mb-2.5 flex items-center gap-1.5">
+                      <Coins className="w-4 h-4 text-[var(--alerte)]" />
                       <span>Ajuster les crédits</span>
                     </h4>
 
                     <form onSubmit={handleRequestAdjust} className="space-y-3">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
-                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                          <label className="block text-[11px] font-semibold text-[var(--texte-doux)] mb-1">
                             Montant (+ pour ajouter, - pour retirer)
                           </label>
                           <input
@@ -1138,17 +1166,17 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                             value={deltaInput}
                             onChange={(e) => setDeltaInput(e.target.value)}
                             placeholder="Ex : 50 ou -20"
-                            className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+                            className="w-full min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--fond)] border border-[var(--bord-fort)] text-base sm:text-sm text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] focus:outline-none focus:border-[var(--accent)]"
                           />
                           {deltaVal !== 0 && !isNaN(deltaVal) && (
-                            <span className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mt-1">
+                            <span className="block text-[11px] font-bold text-[var(--texte-doux)] mt-1">
                               Valeur : {fcfaEquiv.toLocaleString('fr-FR')} FCFA ({deltaVal > 0 ? 'Ajout' : 'Retrait'})
                             </span>
                           )}
                         </div>
 
                         <div>
-                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                          <label className="block text-[11px] font-semibold text-[var(--texte-doux)] mb-1">
                             Raison obligatoire
                           </label>
                           <input
@@ -1156,7 +1184,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                             value={noteInput}
                             onChange={(e) => setNoteInput(e.target.value)}
                             placeholder="Paiement Mobile Money 1000 F"
-                            className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+                            className="w-full min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--fond)] border border-[var(--bord-fort)] text-base sm:text-sm text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] focus:outline-none focus:border-[var(--accent)]"
                           />
                         </div>
                       </div>
@@ -1165,7 +1193,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                         <button
                           type="submit"
                           disabled={submittingAdjust || !deltaInput || !noteInput.trim()}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer disabled:opacity-40"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-semibold transition active:scale-95 cursor-pointer disabled:opacity-40"
                         >
                           <Coins className="w-3.5 h-3.5" />
                           <span>Valider l'ajustement</span>
@@ -1176,26 +1204,26 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
 
                   {/* 30 dernières transactions */}
                   <div>
-                    <h4 className="text-xs font-bold text-slate-900 dark:text-white mb-2 flex items-center justify-between">
+                    <h4 className="text-xs font-bold text-[var(--texte)] mb-2 flex items-center justify-between">
                       <span>30 dernières transactions</span>
-                      <span className="text-[11px] text-slate-400 font-normal">
+                      <span className="text-[11px] text-[var(--texte-tres-discret)] font-normal">
                         {userDetail.transactions?.length || 0} transaction(s)
                       </span>
                     </h4>
 
-                    <div className="bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden max-h-48 overflow-y-auto">
+                    <div className="bg-[var(--fond-2)] rounded-[14px] border border-[var(--bord)] overflow-hidden max-h-48 overflow-y-auto">
                       {userDetail.transactions && userDetail.transactions.length > 0 ? (
                         <table className="w-full text-left text-xs">
-                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                          <tbody className="divide-y divide-[var(--bord)]">
                             {userDetail.transactions.map((tx, idx) => (
-                              <tr key={tx.id || idx} className="hover:bg-white/60 dark:hover:bg-slate-800/80">
-                                <td className="py-2 px-3 whitespace-nowrap text-slate-500 text-[11px]">
+                              <tr key={tx.id || idx} className="hover:bg-[var(--carte-2)]">
+                                <td className="py-2 px-3 whitespace-nowrap text-[var(--texte-tres-discret)] text-[11px]">
                                   {formatDate(tx.created_at)}
                                 </td>
-                                <td className="py-2 px-3 text-slate-700 dark:text-slate-300">
+                                <td className="py-2 px-3 text-[var(--texte)]">
                                   <div className="font-semibold">{getTransactionLabel(tx.motif)}</div>
                                   {tx.note && (
-                                    <div className="text-[11px] text-slate-400 italic">
+                                    <div className="text-[11px] text-[var(--texte-doux)] italic">
                                       « {tx.note} »
                                     </div>
                                   )}
@@ -1203,8 +1231,8 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                                 <td
                                   className={`py-2 px-3 text-right font-bold whitespace-nowrap ${
                                     tx.delta > 0
-                                      ? 'text-emerald-600 dark:text-emerald-400'
-                                      : 'text-amber-600 dark:text-amber-400'
+                                      ? 'text-[var(--ok)]'
+                                      : 'text-[var(--alerte)]'
                                   }`}
                                 >
                                   {tx.delta > 0 ? `+${tx.delta}` : tx.delta} cr
@@ -1214,7 +1242,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                           </tbody>
                         </table>
                       ) : (
-                        <p className="p-4 text-center text-xs text-slate-400">
+                        <p className="p-4 text-center text-xs text-[var(--texte-doux)]">
                           Aucune transaction enregistrée.
                         </p>
                       )}
@@ -1223,43 +1251,43 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
 
                   {/* 20 dernières créations */}
                   <div>
-                    <h4 className="text-xs font-bold text-slate-900 dark:text-white mb-2 flex items-center justify-between">
+                    <h4 className="text-xs font-bold text-[var(--texte)] mb-2 flex items-center justify-between">
                       <span>20 dernières créations</span>
-                      <span className="text-[11px] text-slate-400 font-normal">
+                      <span className="text-[11px] text-[var(--texte-tres-discret)] font-normal">
                         {userDetail.creations?.length || 0} création(s)
                       </span>
                     </h4>
 
-                    <div className="bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden max-h-48 overflow-y-auto">
+                    <div className="bg-[var(--fond-2)] rounded-[14px] border border-[var(--bord)] overflow-hidden max-h-48 overflow-y-auto">
                       {userDetail.creations && userDetail.creations.length > 0 ? (
                         <table className="w-full text-left text-xs">
-                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                          <tbody className="divide-y divide-[var(--bord)]">
                             {userDetail.creations.map((cr, idx) => (
-                              <tr key={cr.id || idx} className="hover:bg-white/60 dark:hover:bg-slate-800/80">
-                                <td className="py-2 px-3 whitespace-nowrap text-slate-500 text-[11px]">
+                              <tr key={cr.id || idx} className="hover:bg-[var(--carte-2)]">
+                                <td className="py-2 px-3 whitespace-nowrap text-[var(--texte-tres-discret)] text-[11px]">
                                   {formatDate(cr.created_at)}
                                 </td>
-                                <td className="py-2 px-3 whitespace-nowrap flex items-center gap-1.5 font-semibold capitalize text-slate-700 dark:text-slate-300">
+                                <td className="py-2 px-3 whitespace-nowrap flex items-center gap-1.5 font-semibold capitalize text-[var(--texte)]">
                                   {getMediaIcon(cr.type)}
                                   <span>{cr.type}</span>
                                 </td>
-                                <td className="py-2 px-3 text-slate-500 max-w-[200px] truncate">
+                                <td className="py-2 px-3 text-[var(--texte-doux)] max-w-[200px] truncate">
                                   {cr.prompt || '-'}
                                 </td>
                                 <td className="py-2 px-3 text-center whitespace-nowrap">
                                   <span
-                                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                    className={`px-1.5 py-0.5 rounded-[8px] text-[10px] font-bold ${
                                       cr.statut === 'termine'
-                                        ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                                        ? 'bg-[var(--ok)]/15 text-[var(--ok)] border border-[var(--ok)]/30'
                                         : cr.statut === 'echec'
-                                        ? 'bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300'
-                                        : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
+                                        ? 'bg-[var(--danger-fond)] text-[var(--danger-texte)] border border-[var(--danger-bordure)]'
+                                        : 'bg-[var(--avertissement-fond)] text-[var(--alerte)] border border-[var(--avertissement-bordure)]'
                                     }`}
                                   >
                                     {cr.statut}
                                   </span>
                                 </td>
-                                <td className="py-2 px-3 text-right font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                                <td className="py-2 px-3 text-right font-bold text-[var(--texte)] whitespace-nowrap">
                                   {cr.cout ? `${cr.cout} cr` : '-'}
                                 </td>
                               </tr>
@@ -1267,7 +1295,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                           </tbody>
                         </table>
                       ) : (
-                        <p className="p-4 text-center text-xs text-slate-400">
+                        <p className="p-4 text-center text-xs text-[var(--texte-doux)]">
                           Aucune création enregistrée.
                         </p>
                       )}
@@ -1284,19 +1312,19 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
       {/* MODAL DE CONFIRMATION D'AJUSTEMENT DE CRÉDITS */}
       {/* =================================================================== */}
       {confirmAdjustOpen && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 backdrop-blur-2xs animate-in fade-in duration-150">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-            <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Coins className="w-4 h-4 text-amber-600" />
+        <div className="studio-modal-backdrop fixed inset-0 z-60 flex items-center justify-center p-4">
+          <div className="studio-modal-shell w-full max-w-md bg-[var(--carte)] rounded-[18px] p-5 shadow-2xl border border-[var(--bord-fort)] space-y-4 text-[var(--texte)]">
+            <h4 className="font-title text-sm font-bold text-[var(--texte)] flex items-center gap-2">
+              <Coins className="w-4 h-4 text-[var(--alerte)]" />
               <span>Confirmer l'ajustement</span>
             </h4>
 
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs space-y-1.5">
+            <div className="p-3.5 rounded-[12px] bg-[var(--fond-2)] border border-[var(--bord)] text-xs space-y-1.5 text-[var(--texte-doux)]">
               <p>
-                <strong>Action :</strong>{' '}
+                <strong className="text-[var(--texte)]">Action :</strong>{' '}
                 {deltaVal > 0 ? `Ajouter ${deltaVal} crédits` : `Retirer ${Math.abs(deltaVal)} crédits`}{' '}
                 à{' '}
-                <strong>
+                <strong className="text-[var(--texte)]">
                   {userDetail?.utilisateur
                     ? [userDetail.utilisateur.prenoms, userDetail.utilisateur.nom]
                         .filter(Boolean)
@@ -1306,10 +1334,10 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                 .
               </p>
               <p>
-                <strong>Équivalent :</strong> {fcfaEquiv.toLocaleString('fr-FR')} FCFA
+                <strong className="text-[var(--texte)]">Équivalent :</strong> {fcfaEquiv.toLocaleString('fr-FR')} FCFA
               </p>
               <p>
-                <strong>Raison :</strong> « {noteInput.trim()} »
+                <strong className="text-[var(--texte)]">Raison :</strong> « {noteInput.trim()} »
               </p>
             </div>
 
@@ -1318,7 +1346,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                 type="button"
                 onClick={() => setConfirmAdjustOpen(false)}
                 disabled={submittingAdjust}
-                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 min-h-[44px] rounded-[12px] text-xs font-semibold bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] cursor-pointer disabled:opacity-50"
               >
                 Annuler
               </button>
@@ -1326,7 +1354,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                 type="button"
                 onClick={executeAdjustCredits}
                 disabled={submittingAdjust}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50"
               >
                 {submittingAdjust ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1344,30 +1372,30 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
       {/* MODAL DE CONFIRMATION DE BLOCAGE / DÉBLOCAGE */}
       {/* =================================================================== */}
       {blockModalType && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 backdrop-blur-2xs animate-in fade-in duration-150">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-            <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+        <div className="studio-modal-backdrop fixed inset-0 z-60 flex items-center justify-center p-4">
+          <div className="studio-modal-shell w-full max-w-md bg-[var(--carte)] rounded-[18px] p-5 shadow-2xl border border-[var(--bord-fort)] space-y-4 text-[var(--texte)]">
+            <h4 className="font-title text-sm font-bold text-[var(--texte)] flex items-center gap-2">
               {blockModalType === 'block' ? (
                 <>
-                  <Lock className="w-4 h-4 text-red-600" />
+                  <Lock className="w-4 h-4 text-[var(--erreur)]" />
                   <span>Bloquer cet utilisateur</span>
                 </>
               ) : (
                 <>
-                  <Unlock className="w-4 h-4 text-emerald-600" />
+                  <Unlock className="w-4 h-4 text-[var(--ok)]" />
                   <span>Débloquer cet utilisateur</span>
                 </>
               )}
             </h4>
 
-            <p className="text-xs text-slate-600 dark:text-slate-400">
+            <p className="text-xs text-[var(--texte-doux)]">
               {blockModalType === 'block'
                 ? 'L’utilisateur ne pourra plus générer de documents, vidéos ou audios.'
                 : 'L’utilisateur retrouvera l’accès complet à la plateforme.'}
             </p>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+              <label className="block text-[11px] font-semibold text-[var(--texte-doux)] mb-1">
                 Raison facultative
               </label>
               <input
@@ -1375,7 +1403,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                 value={blockReason}
                 onChange={(e) => setBlockReason(e.target.value)}
                 placeholder="Ex : Utilisation abusive ou impayé"
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+                className="w-full min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--fond)] border border-[var(--bord-fort)] text-base sm:text-sm text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] focus:outline-none focus:border-[var(--accent)]"
               />
             </div>
 
@@ -1387,7 +1415,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                   setBlockReason('');
                 }}
                 disabled={submittingBlock}
-                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 min-h-[44px] rounded-[12px] text-xs font-semibold bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] cursor-pointer disabled:opacity-50"
               >
                 Annuler
               </button>
@@ -1395,10 +1423,10 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                 type="button"
                 onClick={executeBlockOrUnblock}
                 disabled={submittingBlock}
-                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer disabled:opacity-50 ${
+                className={`inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] rounded-[12px] text-xs font-bold transition active:scale-95 cursor-pointer disabled:opacity-50 ${
                   blockModalType === 'block'
-                    ? 'bg-red-600 hover:bg-red-700'
-                    : 'bg-emerald-600 hover:bg-emerald-700'
+                    ? 'bg-[var(--erreur)] text-white'
+                    : 'bg-[var(--ok)] text-[#06101f]'
                 }`}
               >
                 {submittingBlock ? (

@@ -127,7 +127,7 @@ export interface ExtractResult {
   isInsufficientCredits?: boolean;
 }
 
-export type AppTab = 'chat' | 'tools' | 'history' | 'profile' | 'settings' | 'admin';
+export type AppTab = 'studio' | 'chat' | 'tools' | 'history' | 'profile' | 'settings' | 'admin';
 
 export interface SignUpData {
   nom: string;
@@ -434,11 +434,59 @@ export interface ProjetConfig {
   style_caracteres_max?: number;
 }
 
+export interface EditeurOptionsConfig {
+  prompt_caracteres_max?: number;
+  parties_max?: number;
+}
+
 export interface MediaOptionsResponse {
   video: VideoModelOption[];
   audio: AudioOptionsConfig;
   musique?: MusiqueOptionsConfig;
   projet?: ProjetConfig;
+  editeur?: EditeurOptionsConfig;
+}
+
+export interface EditeurPartie {
+  media_id: string;
+  num: number;
+  statut: 'en_cours' | 'termine' | 'echec' | string;
+  url?: string;
+  fichier?: string;
+  prompt?: string;
+  duree?: number;
+  cout?: number;
+  error?: string;
+}
+
+export interface EditeurCreerPayload {
+  action: 'editeur_creer';
+  prompt: string;
+  modele: string;
+  duree: number;
+  resolution: string;
+  format: string;
+  son: boolean;
+  image_depart?: string;
+}
+
+export interface EditeurRegenererPayload {
+  action: 'editeur_regenerer';
+  projet_id: string;
+  prompt?: string;
+}
+
+export interface EditeurProlongerPayload {
+  action: 'editeur_prolonger';
+  projet_id: string;
+  prompt: string;
+  image_depart: string;
+  duree?: number;
+}
+
+export interface EditeurAnnulerDernierePayload {
+  action: 'editeur_annuler_derniere';
+  projet_id: string;
 }
 
 export interface PersonnageInput {
@@ -516,7 +564,7 @@ export interface AudioRepliqueInput {
 
 export interface AudioGeneratePayload {
   type: 'audio';
-  mode?: 'dialogue';
+  mode?: 'narration' | 'dialogue';
   texte?: string;
   voix: string;
   voix_2?: string;
@@ -535,6 +583,7 @@ export interface AudioGeneratePayload {
 
 export interface MusiqueDescriptionPayload {
   type: 'musique';
+  mode?: 'simple';
   description: string;
   instrumental?: boolean;
 }
@@ -552,6 +601,70 @@ export type MediaGeneratePayload =
   | AudioGeneratePayload
   | MusiqueDescriptionPayload
   | MusiqueParolesPayload;
+
+export interface StudioVideoProjectRow {
+  id: string;
+  titre?: string | null;
+  modele?: string | null;
+  created_at: string;
+}
+
+export interface StudioProjectMediaPromptRow {
+  id: string;
+  prompt?: string | null;
+  scene_num: number;
+  statut?: string | null;
+  cout?: number | null;
+}
+
+export interface StudioSingleMediaRow {
+  id: string;
+  type: 'audio' | 'musique' | 'video';
+  prompt?: string | null;
+  options?: any;
+  statut: string;
+  cout?: number | null;
+  created_at: string;
+}
+
+export interface MotionProjectConfig {
+  version: number;
+  fondType?: 'uni' | 'degrade';
+  couleurFond1?: string;
+  couleurFond2?: string;
+  angleDegrade?: number;
+  couleurTexte?: string;
+  couleurAccent?: string;
+  police?: string;
+  valeurs?: Record<string, string>;
+  logo_requis?: boolean;
+  [key: string]: any;
+}
+
+export interface MotionProjectRecord {
+  id: string;
+  modele: string;
+  nom: string;
+  format: '9:16' | '1:1' | '16:9';
+  duree: number;
+  config: MotionProjectConfig;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface StudioHistoryItem {
+  kind: 'project' | 'media' | 'motion';
+  id: string;
+  type: 'video' | 'audio' | 'musique' | 'motion';
+  title: string;
+  created_at: string;
+  statut?: string;
+  modele?: string | null;
+  prompt?: string | null;
+  options?: any;
+  cout?: number | null;
+  motionProject?: MotionProjectRecord;
+}
 
 export interface MediaRecord {
   id: string;

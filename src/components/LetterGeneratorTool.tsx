@@ -252,33 +252,33 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
   // ==========================================================================
   if (generatedDoc) {
     return (
-      <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden bg-slate-50 dark:bg-slate-900 select-text">
+      <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden bg-[var(--fond)] text-[var(--texte)] select-text">
         {/* Header */}
-        <header className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-4 py-3 flex items-center justify-between z-20">
+        <header className="shrink-0 bg-[var(--fond-2)] border-b border-[var(--bord)] px-3 sm:px-4 py-3 flex items-center justify-between gap-2 z-20">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={onBack}
-              className="p-2 -ml-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center focus:ring-2 focus:ring-blue-500"
+              className="p-2 -ml-1 text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] rounded-[12px] transition cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center focus:ring-2 focus:ring-[var(--accent)]"
               aria-label="Retour au menu Outils"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
             <div className="min-w-0">
-              <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
+              <h1 className="font-title text-sm sm:text-base font-bold text-[var(--texte)] truncate">
                 Ta lettre administrative
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-[var(--texte-doux)] truncate">
                 Aperçu et personnalisation avant export
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={handleReset}
-              className="px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition flex items-center gap-1.5 min-h-[44px] cursor-pointer focus:ring-2 focus:ring-blue-500"
+              className="px-3 py-2 text-xs font-semibold text-[var(--texte)] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] rounded-[12px] transition flex items-center gap-1.5 min-h-[44px] cursor-pointer focus:ring-2 focus:ring-[var(--accent)]"
             >
               <RotateCcw className="w-4 h-4" />
               <span>Recommencer</span>
@@ -289,15 +289,15 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
         {/* Corps déroulant */}
         <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 max-w-3xl mx-auto w-full space-y-5">
           {/* GALERIE DE MODÈLES DE DESIGN */}
-          <div className="bg-white dark:bg-slate-800/90 rounded-2xl p-4 border border-slate-200/90 dark:border-slate-700/80 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between">
+          <div className="bg-[var(--carte)] rounded-[16px] p-4 border border-[var(--bord)] space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2">
-                <Palette className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                <Palette className="w-4 h-4 text-[var(--accent-survol)]" />
+                <h3 className="font-title text-xs font-bold uppercase tracking-wider text-[var(--texte)]">
                   Modèles de lettre ({LETTER_TEMPLATES.length})
                 </h3>
               </div>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] text-[var(--texte-doux)]">
                 Changer de modèle est gratuit (0 crédit)
               </span>
             </div>
@@ -311,44 +311,44 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                     key={tmpl.id}
                     type="button"
                     onClick={() => updateDesignOptions({ templateId: tmpl.id })}
-                    className={`relative p-3 rounded-xl border-2 text-left transition flex flex-col justify-between cursor-pointer min-h-[92px] focus:ring-2 focus:ring-blue-500 ${
+                    className={`relative p-3 rounded-[12px] border text-left transition flex flex-col justify-between cursor-pointer min-h-[92px] focus:ring-2 focus:ring-[var(--accent)] ${
                       isSelected
-                        ? 'border-blue-600 dark:border-blue-400 bg-blue-50/50 dark:bg-blue-950/30 shadow-xs'
-                        : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-900/50'
+                        ? 'border-[var(--accent)] bg-[var(--accent-doux)]'
+                        : 'border-[var(--bord)] hover:border-[var(--bord-fort)] bg-[var(--carte-2)]'
                     }`}
                   >
                     {/* Miniature visuelle simplifiée */}
-                    <div className="w-full h-10 rounded-md bg-slate-100 dark:bg-slate-800 p-1.5 mb-2 flex flex-col justify-between overflow-hidden pointer-events-none">
+                    <div className="w-full h-10 rounded-md bg-[var(--fond-2)] border border-[var(--bord)] p-1.5 mb-2 flex flex-col justify-between overflow-hidden pointer-events-none">
                       {tmpl.id === 'classique' ? (
                         <>
                           <div className="flex justify-between items-start">
-                            <div className="w-1/3 h-1 bg-slate-400 dark:bg-slate-500 rounded-xs" />
-                            <div className="w-1/4 h-1 bg-slate-300 dark:bg-slate-600 rounded-xs" />
+                            <div className="w-1/3 h-1 bg-slate-500 rounded-xs" />
+                            <div className="w-1/4 h-1 bg-slate-600 rounded-xs" />
                           </div>
                           <div className="w-2/5 h-1 rounded-xs" style={{ backgroundColor: designOptions.accentColor }} />
                           <div className="space-y-0.5">
-                            <div className="w-full h-0.5 bg-slate-300 dark:bg-slate-600 rounded-xs" />
-                            <div className="w-4/5 h-0.5 bg-slate-200 dark:bg-slate-700 rounded-xs" />
+                            <div className="w-full h-0.5 bg-slate-600 rounded-xs" />
+                            <div className="w-4/5 h-0.5 bg-slate-700 rounded-xs" />
                           </div>
                         </>
                       ) : tmpl.id === 'moderne' ? (
                         <>
                           <div className="w-full h-2 rounded-xs" style={{ backgroundColor: designOptions.accentColor }} />
                           <div className="flex gap-1 h-full pt-1">
-                            <div className="w-1/4 h-full bg-slate-200 dark:bg-slate-700 rounded-xs" />
+                            <div className="w-1/4 h-full bg-slate-700 rounded-xs" />
                             <div className="w-3/4 space-y-0.5">
-                              <div className="w-full h-0.5 bg-slate-300 dark:bg-slate-600 rounded-xs" />
-                              <div className="w-4/5 h-0.5 bg-slate-200 dark:bg-slate-700 rounded-xs" />
+                              <div className="w-full h-0.5 bg-slate-600 rounded-xs" />
+                              <div className="w-4/5 h-0.5 bg-slate-700 rounded-xs" />
                             </div>
                           </div>
                         </>
                       ) : (
                         <>
-                          <div className="w-1/2 h-1.5 bg-slate-800 dark:bg-slate-200 rounded-xs" />
+                          <div className="w-1/2 h-1.5 bg-slate-300 rounded-xs" />
                           <div className="w-full h-0.5 rounded-full" style={{ backgroundColor: designOptions.accentColor }} />
                           <div className="space-y-0.5">
-                            <div className="w-full h-0.5 bg-slate-300 dark:bg-slate-600 rounded-xs" />
-                            <div className="w-3/4 h-0.5 bg-slate-200 dark:bg-slate-700 rounded-xs" />
+                            <div className="w-full h-0.5 bg-slate-600 rounded-xs" />
+                            <div className="w-3/4 h-0.5 bg-slate-700 rounded-xs" />
                           </div>
                         </>
                       )}
@@ -356,14 +356,14 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
 
                     <div className="min-w-0">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                        <span className="text-xs font-bold text-[var(--texte)] truncate">
                           {tmpl.name}
                         </span>
                         {isSelected && (
-                          <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                          <Check className="w-3.5 h-3.5 text-[var(--accent-survol)] shrink-0" />
                         )}
                       </div>
-                      <p className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                      <p className="text-[10px] text-[var(--texte-doux)] line-clamp-2">
                         {tmpl.description}
                       </p>
                     </div>
@@ -374,10 +374,10 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
           </div>
 
           {/* RÉGLAGES DE PERSONNALISATION DU STYLE */}
-          <div className="bg-white dark:bg-slate-800/90 rounded-2xl p-4 border border-slate-200/90 dark:border-slate-700/80 shadow-2xs space-y-4">
+          <div className="bg-[var(--carte)] rounded-[16px] p-4 border border-[var(--bord)] space-y-4">
             <div className="flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+              <Sliders className="w-4 h-4 text-[var(--accent-survol)]" />
+              <h3 className="font-title text-xs font-bold uppercase tracking-wider text-[var(--texte)]">
                 Personnalisation du style
               </h3>
             </div>
@@ -385,10 +385,10 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
             {/* Couleur d'accent */}
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-slate-700 dark:text-slate-300">
+                <span className="font-semibold text-[var(--texte)]">
                   Couleur d'accent
                 </span>
-                <span className="text-slate-400 text-[11px] font-mono uppercase">
+                <span className="text-[var(--texte-doux)] text-[11px] font-mono uppercase">
                   {designOptions.accentColor}
                 </span>
               </div>
@@ -402,9 +402,9 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                       onClick={() => updateDesignOptions({ accentColor: preset.hex })}
                       title={preset.name}
                       aria-label={`Couleur ${preset.name}`}
-                      className={`w-7 h-7 rounded-full transition-transform cursor-pointer flex items-center justify-center min-h-[28px] min-w-[28px] focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 ${
+                      className={`w-7 h-7 rounded-full transition-transform cursor-pointer flex items-center justify-center min-h-[28px] min-w-[28px] focus:ring-2 focus:ring-offset-2 focus:ring-[var(--accent)] ${
                         isCurrent
-                          ? 'scale-110 ring-2 ring-offset-2 ring-blue-600 dark:ring-offset-slate-900'
+                          ? 'scale-110 ring-2 ring-offset-2 ring-[var(--accent)] ring-offset-[var(--carte)]'
                           : 'hover:scale-105 opacity-90'
                       }`}
                       style={{ backgroundColor: preset.hex }}
@@ -417,7 +417,7 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                 {/* Sélecteur libre */}
                 <label
                   title="Choisir une couleur personnalisée"
-                  className="w-7 h-7 rounded-full border-2 border-dashed border-slate-300 dark:border-slate-600 hover:border-slate-400 cursor-pointer flex items-center justify-center relative overflow-hidden transition"
+                  className="w-7 h-7 rounded-full border-2 border-dashed border-[var(--bord-fort)] hover:border-[var(--texte-doux)] cursor-pointer flex items-center justify-center relative overflow-hidden transition"
                 >
                   <input
                     type="color"
@@ -425,27 +425,27 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                     onChange={(e) => updateDesignOptions({ accentColor: e.target.value })}
                     className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
                   />
-                  <Palette className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300 pointer-events-none" />
+                  <Palette className="w-3.5 h-3.5 text-[var(--texte-doux)] pointer-events-none" />
                 </label>
               </div>
             </div>
 
             {/* Police & Taille du texte */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-100 dark:border-slate-700/80">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-[var(--bord)]">
               {/* Police */}
               <div className="space-y-1.5">
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <Type className="w-3.5 h-3.5 text-slate-400" />
+                <span className="text-xs font-semibold text-[var(--texte)] flex items-center gap-1.5">
+                  <Type className="w-3.5 h-3.5 text-[var(--texte-doux)]" />
                   Police d'écriture
                 </span>
-                <div className="grid grid-cols-2 gap-1.5 bg-slate-100 dark:bg-slate-700/80 p-1 rounded-xl">
+                <div className="grid grid-cols-2 gap-1.5 bg-[var(--fond-2)] border border-[var(--bord)] p-1 rounded-[12px]">
                   <button
                     type="button"
                     onClick={() => updateDesignOptions({ fontFamily: 'sans' })}
-                    className={`py-2 px-3 rounded-lg text-xs font-semibold transition min-h-[38px] cursor-pointer ${
+                    className={`py-2 px-3 rounded-[9px] text-xs font-semibold transition min-h-[40px] cursor-pointer ${
                       designOptions.fontFamily === 'sans'
-                        ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                        ? 'bg-[var(--accent)] text-white shadow-xs'
+                        : 'text-[var(--texte-doux)] hover:text-[var(--texte)]'
                     }`}
                   >
                     Sans (Moderne)
@@ -453,10 +453,10 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                   <button
                     type="button"
                     onClick={() => updateDesignOptions({ fontFamily: 'serif' })}
-                    className={`py-2 px-3 rounded-lg text-xs font-serif font-semibold transition min-h-[38px] cursor-pointer ${
+                    className={`py-2 px-3 rounded-[9px] text-xs font-serif font-semibold transition min-h-[40px] cursor-pointer ${
                       designOptions.fontFamily === 'serif'
-                        ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                        ? 'bg-[var(--accent)] text-white shadow-xs'
+                        : 'text-[var(--texte-doux)] hover:text-[var(--texte)]'
                     }`}
                   >
                     Sérif (Élégant)
@@ -466,17 +466,17 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
 
               {/* Taille */}
               <div className="space-y-1.5">
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <span className="text-xs font-semibold text-[var(--texte)]">
                   Taille du texte
                 </span>
-                <div className="grid grid-cols-2 gap-1.5 bg-slate-100 dark:bg-slate-700/80 p-1 rounded-xl">
+                <div className="grid grid-cols-2 gap-1.5 bg-[var(--fond-2)] border border-[var(--bord)] p-1 rounded-[12px]">
                   <button
                     type="button"
                     onClick={() => updateDesignOptions({ fontSize: 'normal' })}
-                    className={`py-2 px-3 rounded-lg text-xs font-semibold transition min-h-[38px] cursor-pointer ${
+                    className={`py-2 px-3 rounded-[9px] text-xs font-semibold transition min-h-[40px] cursor-pointer ${
                       designOptions.fontSize === 'normal'
-                        ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                        ? 'bg-[var(--accent)] text-white shadow-xs'
+                        : 'text-[var(--texte-doux)] hover:text-[var(--texte)]'
                     }`}
                   >
                     Normale
@@ -484,10 +484,10 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                   <button
                     type="button"
                     onClick={() => updateDesignOptions({ fontSize: 'compact' })}
-                    className={`py-2 px-3 rounded-lg text-xs font-semibold transition min-h-[38px] cursor-pointer ${
+                    className={`py-2 px-3 rounded-[9px] text-xs font-semibold transition min-h-[40px] cursor-pointer ${
                       designOptions.fontSize === 'compact'
-                        ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                        ? 'bg-[var(--accent)] text-white shadow-xs'
+                        : 'text-[var(--texte-doux)] hover:text-[var(--texte)]'
                     }`}
                   >
                     Compacte (A4)
@@ -510,7 +510,7 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
               <button
                 type="button"
                 onClick={() => downloadLettrePdf(generatedDoc, designOptions)}
-                className="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl shadow-xs transition flex items-center justify-center gap-2 cursor-pointer min-h-[48px] focus:ring-2 focus:ring-blue-500"
+                className="w-full py-3.5 px-4 bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-bold rounded-[12px] transition flex items-center justify-center gap-2 cursor-pointer min-h-[48px] focus:ring-2 focus:ring-[var(--accent)]"
               >
                 <FileDown className="w-5 h-5" />
                 <span>Télécharger en PDF</span>
@@ -519,14 +519,14 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
               <button
                 type="button"
                 onClick={() => downloadLettreDocx(generatedDoc, designOptions)}
-                className="w-full py-3.5 px-4 bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold rounded-2xl shadow-xs transition flex items-center justify-center gap-2 cursor-pointer min-h-[48px] focus:ring-2 focus:ring-slate-500"
+                className="w-full py-3.5 px-4 bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] font-bold rounded-[12px] transition flex items-center justify-center gap-2 cursor-pointer min-h-[48px] focus:ring-2 focus:ring-[var(--accent)]"
               >
                 <FileText className="w-5 h-5" />
                 <span>Télécharger en Word (.docx)</span>
               </button>
             </div>
 
-            <p className="text-center text-xs text-slate-500 dark:text-slate-400 italic">
+            <p className="text-center text-xs text-[var(--texte-doux)] italic">
               Relis toujours ton document avant de l'envoyer.
             </p>
           </div>
@@ -541,49 +541,49 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
   const progressPercent = Math.round((step / 6) * 100);
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden bg-slate-50 dark:bg-slate-900 select-none">
+    <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden bg-[var(--fond)] text-[var(--texte)] select-none">
       {/* Top Header */}
-      <header className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-4 py-3 flex items-center justify-between z-20">
+      <header className="shrink-0 bg-[var(--fond-2)] border-b border-[var(--bord)] px-3 sm:px-4 py-3 flex items-center justify-between gap-2 z-20">
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={onBack}
-            className="p-2 -ml-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center focus:ring-2 focus:ring-blue-500"
+            className="p-2 -ml-1 text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] rounded-[12px] transition cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center focus:ring-2 focus:ring-[var(--accent)]"
             aria-label="Retour au menu Outils"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div className="min-w-0">
-            <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-tight">
+            <h1 className="font-title text-sm sm:text-base font-bold text-[var(--texte)] leading-tight truncate">
               Lettre de demande ou d'emploi
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-xs text-[var(--texte-doux)] truncate">
               Assistant étape par étape
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-            <Coins className="w-3.5 h-3.5 text-amber-500" />
+          <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--carte)] border border-[var(--bord)] text-[11px] font-semibold text-[var(--texte)]">
+            <Coins className="w-3.5 h-3.5 text-[var(--alerte)]" />
             <span>{credits ?? 0}</span>
           </div>
         </div>
       </header>
 
       {/* Barre de progression */}
-      <div className="shrink-0 bg-white dark:bg-slate-900/80 border-b border-slate-100 dark:border-slate-800 px-4 py-2">
-        <div className="max-w-xl mx-auto flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1.5">
-          <span className="font-semibold text-slate-700 dark:text-slate-300">
+      <div className="shrink-0 bg-[var(--fond-2)] border-b border-[var(--bord)] px-4 py-2">
+        <div className="max-w-xl mx-auto flex items-center justify-between text-xs text-[var(--texte-doux)] mb-1.5">
+          <span className="font-semibold text-[var(--texte)]">
             Étape {step} sur 6
           </span>
-          <span className="font-semibold text-blue-600 dark:text-blue-400">
+          <span className="font-semibold text-[var(--accent-survol)]">
             {progressPercent}%
           </span>
         </div>
-        <div className="max-w-xl mx-auto w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+        <div className="max-w-xl mx-auto w-full h-1.5 bg-[var(--carte-2)] rounded-full overflow-hidden">
           <div
-            className="h-full bg-blue-600 rounded-full transition-all duration-300 ease-out"
+            className="h-full bg-[var(--accent)] rounded-full transition-all duration-300 ease-out"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
@@ -595,10 +595,10 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
         {step === 1 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+              <h2 className="font-title text-base sm:text-lg font-bold text-[var(--texte)]">
                 1. Quel type de lettre souhaites-tu rédiger ?
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[var(--texte-doux)] mt-0.5">
                 Choisis le modèle le plus adapté à ta démarche.
               </p>
             </div>
@@ -611,17 +611,17 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => setInputData({ ...inputData, type_lettre: item.id })}
-                    className={`w-full p-4 rounded-2xl border text-left transition flex items-center justify-between cursor-pointer min-h-[52px] ${
+                    className={`w-full p-4 rounded-[14px] border text-left transition flex items-center justify-between cursor-pointer min-h-[52px] ${
                       isSelected
-                        ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200 ring-2 ring-blue-500/30'
-                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-300'
+                        ? 'border-[var(--accent)] bg-[var(--accent-doux)] text-[var(--texte)]'
+                        : 'border-[var(--bord)] bg-[var(--carte)] text-[var(--texte)] hover:border-[var(--bord-fort)]'
                     }`}
                   >
                     <div>
                       <span className="text-xs sm:text-sm font-semibold block">{item.label}</span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 block">{item.description}</span>
+                      <span className="text-[11px] text-[var(--texte-doux)] mt-0.5 block">{item.description}</span>
                     </div>
-                    {isSelected && <CheckCircle2 className="w-5 h-5 text-blue-600 shrink-0" />}
+                    {isSelected && <CheckCircle2 className="w-5 h-5 text-[var(--accent-survol)] shrink-0" />}
                   </button>
                 );
               })}
@@ -633,18 +633,18 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
         {step === 2 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+              <h2 className="font-title text-base sm:text-lg font-bold text-[var(--texte)]">
                 2. Tes coordonnées (Expéditeur)
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[var(--texte-doux)] mt-0.5">
                 Placées en haut à gauche de la lettre.
               </p>
             </div>
 
             <div className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Nom complet <span className="text-red-500">*</span>
+                <label className="block text-xs font-semibold text-[var(--texte-doux)] mb-1">
+                  Nom complet <span className="text-[var(--erreur)]">*</span>
                 </label>
                 <input
                   type="text"
@@ -656,12 +656,12 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                     })
                   }
                   placeholder="ex. Koffi Mensah"
-                  className="w-full text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3.5 py-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-hidden min-h-[44px]"
+                  className="w-full text-base sm:text-sm bg-[var(--carte)] border border-[var(--bord-fort)] text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] rounded-[12px] px-3.5 py-2.5 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden min-h-[44px]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-[var(--texte-doux)] mb-1">
                   Adresse postale ou quartier
                 </label>
                 <input
@@ -674,13 +674,13 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                     })
                   }
                   placeholder="ex. Quartier Tokoin, BP 1234, Lomé"
-                  className="w-full text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3.5 py-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-hidden min-h-[44px]"
+                  className="w-full text-base sm:text-sm bg-[var(--carte)] border border-[var(--bord-fort)] text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] rounded-[12px] px-3.5 py-2.5 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden min-h-[44px]"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-[var(--texte-doux)] mb-1">
                     Téléphone
                   </label>
                   <input
@@ -693,11 +693,11 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                       })
                     }
                     placeholder="+228 90 00 00 00"
-                    className="w-full text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3.5 py-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-hidden min-h-[44px]"
+                    className="w-full text-base sm:text-sm bg-[var(--carte)] border border-[var(--bord-fort)] text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] rounded-[12px] px-3.5 py-2.5 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden min-h-[44px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-[var(--texte-doux)] mb-1">
                     Email
                   </label>
                   <input
@@ -710,7 +710,7 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                       })
                     }
                     placeholder="koffi.mensah@email.com"
-                    className="w-full text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3.5 py-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-hidden min-h-[44px]"
+                    className="w-full text-base sm:text-sm bg-[var(--carte)] border border-[var(--bord-fort)] text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] rounded-[12px] px-3.5 py-2.5 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden min-h-[44px]"
                   />
                 </div>
               </div>
@@ -722,17 +722,17 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
         {step === 3 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+              <h2 className="font-title text-base sm:text-lg font-bold text-[var(--texte)]">
                 3. Le Destinataire
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[var(--texte-doux)] mt-0.5">
                 À qui s'adresse ce document ?
               </p>
             </div>
 
             <div className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-[var(--texte-doux)] mb-1">
                   Entreprise / Organisme / Ministère
                 </label>
                 <input
@@ -745,12 +745,12 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                     })
                   }
                   placeholder="ex. Moov Africa Togo, Ministère de la Fonction Publique"
-                  className="w-full text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3.5 py-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-hidden min-h-[44px]"
+                  className="w-full text-base sm:text-sm bg-[var(--carte)] border border-[var(--bord-fort)] text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] rounded-[12px] px-3.5 py-2.5 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden min-h-[44px]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-[var(--texte-doux)] mb-1">
                   Service ou Titre du destinataire
                 </label>
                 <input
@@ -763,12 +763,12 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                     })
                   }
                   placeholder="ex. Direction des Ressources Humaines, Monsieur le Directeur"
-                  className="w-full text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3.5 py-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-hidden min-h-[44px]"
+                  className="w-full text-base sm:text-sm bg-[var(--carte)] border border-[var(--bord-fort)] text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] rounded-[12px] px-3.5 py-2.5 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden min-h-[44px]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-[var(--texte-doux)] mb-1">
                   Nom du destinataire (si connu)
                 </label>
                 <input
@@ -781,12 +781,12 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                     })
                   }
                   placeholder="ex. M. Jean Dupont (optionnel)"
-                  className="w-full text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3.5 py-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-hidden min-h-[44px]"
+                  className="w-full text-base sm:text-sm bg-[var(--carte)] border border-[var(--bord-fort)] text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] rounded-[12px] px-3.5 py-2.5 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden min-h-[44px]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-[var(--texte-doux)] mb-1">
                   Adresse postale ou Ville du destinataire
                 </label>
                 <input
@@ -799,7 +799,7 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                     })
                   }
                   placeholder="ex. Boulevard de la Paix, Lomé, Togo"
-                  className="w-full text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3.5 py-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-hidden min-h-[44px]"
+                  className="w-full text-base sm:text-sm bg-[var(--carte)] border border-[var(--bord-fort)] text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] rounded-[12px] px-3.5 py-2.5 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden min-h-[44px]"
                 />
               </div>
             </div>
@@ -810,10 +810,10 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
         {step === 4 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+              <h2 className="font-title text-base sm:text-lg font-bold text-[var(--texte)]">
                 4. Lieu, Date & Objet
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[var(--texte-doux)] mt-0.5">
                 Précise la localisation et l'objet de ta démarche.
               </p>
             </div>
@@ -821,7 +821,7 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
             <div className="space-y-3.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-[var(--texte-doux)] mb-1">
                     Ville d'envoi
                   </label>
                   <input
@@ -829,11 +829,11 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                     value={inputData.lieu}
                     onChange={(e) => setInputData({ ...inputData, lieu: e.target.value })}
                     placeholder="Lomé"
-                    className="w-full text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3.5 py-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-hidden min-h-[44px]"
+                    className="w-full text-base sm:text-sm bg-[var(--carte)] border border-[var(--bord-fort)] text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] rounded-[12px] px-3.5 py-2.5 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden min-h-[44px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-[var(--texte-doux)] mb-1">
                     Date
                   </label>
                   <input
@@ -841,23 +841,23 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                     value={inputData.date}
                     onChange={(e) => setInputData({ ...inputData, date: e.target.value })}
                     placeholder="ex. 24 octobre 2026"
-                    className="w-full text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3.5 py-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-hidden min-h-[44px]"
+                    className="w-full text-base sm:text-sm bg-[var(--carte)] border border-[var(--bord-fort)] text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] rounded-[12px] px-3.5 py-2.5 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden min-h-[44px]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Objet de la lettre <span className="text-red-500">*</span>
+                <label className="block text-xs font-semibold text-[var(--texte-doux)] mb-1">
+                  Objet de la lettre <span className="text-[var(--erreur)]">*</span>
                 </label>
                 <input
                   type="text"
                   value={inputData.objet}
                   onChange={(e) => setInputData({ ...inputData, objet: e.target.value })}
                   placeholder="ex. Candidature au poste de Chargé de clientèle — Réf. 12345"
-                  className="w-full text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3.5 py-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-hidden min-h-[44px]"
+                  className="w-full text-base sm:text-sm bg-[var(--carte)] border border-[var(--bord-fort)] text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] rounded-[12px] px-3.5 py-2.5 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden min-h-[44px]"
                 />
-                <p className="text-[11px] text-slate-400 mt-1">
+                <p className="text-[11px] text-[var(--texte-tres-discret)] mt-1">
                   Exemples : Candidature au poste de Développeur Full Stack ; Demande de stage académique ; Demande d'attestation de travail
                 </p>
               </div>
@@ -868,12 +868,12 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
         {/* ÉTAPE 5 : Points clés à aborder */}
         {step === 5 && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                <h2 className="font-title text-base sm:text-lg font-bold text-[var(--texte)]">
                   5. Arguments et points clés
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-[var(--texte-doux)] mt-0.5">
                   1 à 10 points essentiels que l'IA doit développer.
                 </p>
               </div>
@@ -881,7 +881,7 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                 type="button"
                 onClick={addPoint}
                 disabled={inputData.points.length >= 10}
-                className="px-3 py-1.5 text-xs font-bold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/50 rounded-xl transition flex items-center gap-1 cursor-pointer min-h-[44px]"
+                className="px-3 py-1.5 text-xs font-bold text-[var(--accent-survol)] bg-[var(--accent-doux)] hover:bg-[var(--accent)] hover:text-white rounded-[12px] transition flex items-center gap-1 cursor-pointer min-h-[44px] disabled:opacity-40"
               >
                 <Plus className="w-4 h-4" />
                 <span>Ajouter</span>
@@ -891,7 +891,7 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
             <div className="space-y-3">
               {inputData.points.map((pt, index) => (
                 <div key={index} className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold flex items-center justify-center shrink-0">
+                  <span className="w-6 h-6 rounded-full bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte)] text-xs font-bold flex items-center justify-center shrink-0">
                     {index + 1}
                   </span>
                   <input
@@ -905,13 +905,13 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                         ? "ex. Très motivé par les projets d'innovation portés par votre structure..."
                         : "ex. Disponible immédiatement pour un entretien..."
                     }
-                    className="flex-1 text-xs sm:text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-blue-500 min-h-[44px]"
+                    className="flex-1 text-base sm:text-sm bg-[var(--carte)] border border-[var(--bord-fort)] text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] rounded-[12px] px-3 py-2.5 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden min-h-[44px]"
                   />
                   {inputData.points.length > 1 && (
                     <button
                       type="button"
                       onClick={() => removePoint(index)}
-                      className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg transition cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
+                      className="p-1.5 text-[var(--texte-doux)] hover:text-[var(--erreur)] rounded-lg transition cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
                       title="Supprimer ce point"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -921,7 +921,7 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
               ))}
             </div>
 
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 italic">
+            <p className="text-[11px] text-[var(--texte-doux)] italic">
               Conseil : note tes arguments sous forme d'idées simples, l'IA se charge de la syntaxe et de l'élégance de la rédaction.
             </p>
           </div>
@@ -931,17 +931,17 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
         {step === 6 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+              <h2 className="font-title text-base sm:text-lg font-bold text-[var(--texte)]">
                 6. Ton & Récapitulatif
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[var(--texte-doux)] mt-0.5">
                 Choisis le style rédactionnel avant de générer.
               </p>
             </div>
 
             {/* Ton souhaité */}
-            <div className="p-4 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700/80 shadow-2xs space-y-2.5">
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+            <div className="p-4 rounded-[16px] bg-[var(--carte)] border border-[var(--bord)] space-y-2.5">
+              <label className="block text-xs font-bold text-[var(--texte)]">
                 Ton de la rédaction
               </label>
               <div className="space-y-2">
@@ -950,63 +950,63 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                     key={t.id}
                     type="button"
                     onClick={() => setInputData({ ...inputData, ton: t.id })}
-                    className={`w-full p-3.5 rounded-xl border text-left transition flex items-center justify-between cursor-pointer min-h-[44px] ${
+                    className={`w-full p-3.5 rounded-[12px] border text-left transition flex items-center justify-between cursor-pointer min-h-[44px] ${
                       inputData.ton === t.id
-                        ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200 ring-2 ring-blue-500/30'
-                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                        ? 'border-[var(--accent)] bg-[var(--accent-doux)] text-[var(--texte)]'
+                        : 'border-[var(--bord)] bg-[var(--carte-2)] text-[var(--texte)] hover:border-[var(--bord-fort)]'
                     }`}
                   >
                     <div>
                       <span className="text-xs sm:text-sm font-semibold block">{t.label}</span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 block">{t.description}</span>
+                      <span className="text-[11px] text-[var(--texte-doux)] mt-0.5 block">{t.description}</span>
                     </div>
-                    {inputData.ton === t.id && <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0" />}
+                    {inputData.ton === t.id && <CheckCircle2 className="w-4 h-4 text-[var(--accent-survol)] shrink-0" />}
                   </button>
                 ))}
               </div>
             </div>
 
             {/* Récapitulatif */}
-            <div className="p-4 rounded-3xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 space-y-2 text-xs">
-              <div className="flex justify-between text-slate-600 dark:text-slate-400">
+            <div className="p-4 rounded-[16px] bg-[var(--carte)] border border-[var(--bord)] space-y-2 text-xs">
+              <div className="flex justify-between text-[var(--texte-doux)]">
                 <span>Type de lettre :</span>
-                <span className="font-semibold text-slate-900 dark:text-white capitalize">
+                <span className="font-semibold text-[var(--texte)] capitalize">
                   {TYPES_LETTRE.find((item) => item.id === inputData.type_lettre)?.label || inputData.type_lettre}
                 </span>
               </div>
-              <div className="flex justify-between text-slate-600 dark:text-slate-400">
+              <div className="flex justify-between text-[var(--texte-doux)] gap-2">
                 <span>Destinataire :</span>
-                <span className="font-semibold text-slate-900 dark:text-white truncate max-w-[220px]">
+                <span className="font-semibold text-[var(--texte)] truncate max-w-[220px]">
                   {inputData.destinataire.organisation || inputData.destinataire.fonction || inputData.destinataire.nom || 'Non spécifié'}
                 </span>
               </div>
-              <div className="flex justify-between text-slate-600 dark:text-slate-400">
+              <div className="flex justify-between text-[var(--texte-doux)] gap-2">
                 <span>Objet :</span>
-                <span className="font-semibold text-slate-900 dark:text-white truncate max-w-[220px]">
+                <span className="font-semibold text-[var(--texte)] truncate max-w-[220px]">
                   {inputData.objet}
                 </span>
               </div>
-              <div className="flex justify-between text-slate-600 dark:text-slate-400">
+              <div className="flex justify-between text-[var(--texte-doux)]">
                 <span>Ton :</span>
-                <span className="font-semibold text-slate-900 dark:text-white capitalize">
+                <span className="font-semibold text-[var(--texte)] capitalize">
                   {TONS.find((item) => item.id === inputData.ton)?.label || inputData.ton}
                 </span>
               </div>
             </div>
 
             {/* Coût et solde */}
-            <div className="p-4 rounded-3xl bg-blue-50/60 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-900/60 flex items-center justify-between">
+            <div className="p-4 rounded-[16px] bg-[var(--accent-doux)] border border-[rgba(59,130,246,0.35)] flex items-center justify-between">
               <div className="space-y-0.5">
-                <span className="text-xs text-slate-600 dark:text-slate-400">Coût de la rédaction</span>
-                <div className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <Coins className="w-4 h-4 text-amber-500" />
+                <span className="text-xs text-[var(--texte-doux)]">Coût de la rédaction</span>
+                <div className="text-sm font-bold text-[var(--texte)] flex items-center gap-1.5">
+                  <Coins className="w-4 h-4 text-[var(--alerte)]" />
                   <span>{LETTRE_COST} crédit</span>
                 </div>
               </div>
 
               <div className="text-right space-y-0.5">
-                <span className="text-xs text-slate-600 dark:text-slate-400">Solde disponible</span>
-                <div className="text-sm font-bold text-slate-900 dark:text-white">
+                <span className="text-xs text-[var(--texte-doux)]">Solde disponible</span>
+                <div className="text-sm font-bold text-[var(--texte)]">
                   {credits ?? 0} crédit{(credits ?? 0) > 1 ? 's' : ''}
                 </div>
               </div>
@@ -1014,8 +1014,8 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
 
             {/* Message d'erreur s'il y en a */}
             {errorMsg && (
-              <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 text-xs text-red-700 dark:text-red-300 flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+              <div className="p-3.5 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-xs text-[var(--danger-texte)] flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-[var(--erreur)] shrink-0 mt-0.5" />
                 <p>{errorMsg}</p>
               </div>
             )}
@@ -1027,14 +1027,14 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                   <button
                     type="button"
                     disabled
-                    className="w-full py-3.5 px-4 bg-slate-300 dark:bg-slate-700 text-slate-500 font-bold rounded-2xl cursor-not-allowed text-xs sm:text-sm min-h-[48px]"
+                    className="w-full py-3.5 px-4 bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte-tres-discret)] font-bold rounded-[12px] cursor-not-allowed text-xs sm:text-sm min-h-[48px]"
                   >
                     Générer ma lettre (1 crédit) — Solde insuffisant
                   </button>
                   <button
                     type="button"
                     onClick={onOpenRecharge}
-                    className="w-full py-3 px-4 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-2xl transition flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm min-h-[48px] focus:ring-2 focus:ring-amber-400"
+                    className="w-full py-3 px-4 bg-[var(--alerte)] hover:brightness-110 text-[#06101f] font-bold rounded-[12px] transition flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm min-h-[48px] focus:ring-2 focus:ring-[var(--alerte)]"
                   >
                     <Coins className="w-4 h-4" />
                     <span>Recharger mes crédits</span>
@@ -1045,7 +1045,7 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                   type="button"
                   onClick={handleGenerate}
                   disabled={isGenerating}
-                  className="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm min-h-[48px] focus:ring-2 focus:ring-blue-500"
+                  className="w-full py-3.5 px-4 bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-bold rounded-[12px] transition flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm min-h-[48px] focus:ring-2 focus:ring-[var(--accent)] disabled:opacity-60"
                 >
                   {isGenerating ? (
                     <>
@@ -1066,13 +1066,13 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
       </div>
 
       {/* Barre de navigation inférieure */}
-      <footer className="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 p-3 sm:px-4 z-20">
+      <footer className="shrink-0 bg-[var(--fond-2)] border-t border-[var(--bord)] p-3 sm:px-4 z-20">
         <div className="max-w-xl mx-auto flex items-center justify-between gap-3">
           {step > 1 ? (
             <button
               type="button"
               onClick={() => setStep(step - 1)}
-              className="px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition flex items-center gap-1.5 cursor-pointer min-h-[44px] focus:ring-2 focus:ring-blue-500"
+              className="px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--texte)] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] rounded-[12px] transition flex items-center gap-1.5 cursor-pointer min-h-[44px] focus:ring-2 focus:ring-[var(--accent)]"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Précédent</span>
@@ -1081,7 +1081,7 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
             <button
               type="button"
               onClick={handleReset}
-              className="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-red-500 transition cursor-pointer min-h-[44px]"
+              className="px-3 py-2 text-xs font-semibold text-[var(--texte-doux)] hover:text-[var(--erreur)] transition cursor-pointer min-h-[44px]"
             >
               Effacer le brouillon
             </button>
@@ -1092,10 +1092,10 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
               type="button"
               onClick={() => setStep(step + 1)}
               disabled={!isCurrentStepValid()}
-              className={`px-5 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition flex items-center gap-1.5 min-h-[44px] focus:ring-2 focus:ring-blue-500 ${
+              className={`px-5 py-2.5 text-xs sm:text-sm font-bold rounded-[12px] transition flex items-center gap-1.5 min-h-[44px] focus:ring-2 focus:ring-[var(--accent)] ${
                 isCurrentStepValid()
-                  ? 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer shadow-xs'
-                  : 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                  ? 'bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white cursor-pointer'
+                  : 'bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte-tres-discret)] cursor-not-allowed'
               }`}
             >
               <span>Suivant</span>

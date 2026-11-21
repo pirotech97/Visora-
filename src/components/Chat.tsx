@@ -12,7 +12,7 @@ import {
   Image as ImageIcon,
   Menu
 } from 'lucide-react';
-import type { MessageRecord, DocumentRecord, UserProfile, PendingFile, ConvertedPage, AppTab, MediaRecord, VideoProjectRecord, VideoProjectScene } from '../types';
+import type { MessageRecord, DocumentRecord, UserProfile, PendingFile, ConvertedPage, AppTab, MediaRecord, VideoProjectRecord, VideoProjectScene, MotionProjectRecord } from '../types';
 import { MessageBubble } from './MessageBubble';
 import { ChatComposer } from './ChatComposer';
 import { HistoryModal } from './HistoryModal';
@@ -51,15 +51,35 @@ interface ChatProps {
   user: UserProfile;
   onSignOut: () => void;
   isCloudReady: boolean;
+  embedded?: boolean;
   onDocumentConverted?: () => void;
   onGoToHistory?: () => void;
   activeTab?: AppTab;
   onTabChange?: (tab: AppTab) => void;
   onOpenMenu?: () => void;
+  credits?: number | null;
+  creditsError?: boolean;
+  onRefreshCredits?: () => void;
   onCreditsChange?: (credits: number | null) => void;
+  onOpenCredits?: () => void;
+  onOpenHelpModal?: () => void;
+  onOpenCreateImageModal?: (data?: {
+    mode?: ImageTabMode;
+    photoUrl?: string;
+    prompt?: string;
+    format?: string;
+    quality?: QualityTier;
+  }) => void;
+  onOpenStudioType?: (tab: 'video' | 'audio' | 'musique' | 'motion') => void;
   createImageTrigger?: number;
   onImageCreated?: (payload: GeneratedImagePayload) => void;
   onOpenRecharge?: () => void;
+  pendingHelpFile?: { token: number; file: File } | null;
+  onConsumePendingHelpFile?: () => void;
+  externalCreatedImage?: { token: number; payload: GeneratedImagePayload } | null;
+  onConsumeExternalCreatedImage?: () => void;
+  motionReeditTrigger?: { token: number; project: MotionProjectRecord } | null;
+  onConsumeMotionReedit?: () => void;
 }
 
 const WELCOME_TEXT =
@@ -68,22 +88,45 @@ const WELCOME_TEXT =
 export const Chat: React.FC<ChatProps> = ({
   user,
   onSignOut,
-  isCloudReady,
+  isCloudReady: _isCloudReady,
+  embedded = false,
   onDocumentConverted,
   onGoToHistory,
   activeTab,
   onTabChange,
   onOpenMenu,
+  credits: externalCredits,
+  creditsError: externalCreditsError,
+  onRefreshCredits,
   onCreditsChange,
+  onOpenCredits: _onOpenCredits,
+  onOpenHelpModal,
+  onOpenCreateImageModal,
+  onOpenStudioType,
   createImageTrigger,
   onImageCreated,
-  onOpenRecharge
+  onOpenRecharge,
+  pendingHelpFile,
+  onConsumePendingHelpFile,
+  externalCreatedImage,
+  onConsumeExternalCreatedImage,
+  motionReeditTrigger,
+  onConsumeMotionReedit
 }) => {
   const [messages, setMessages] = useState<MessageRecord[]>([]);
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
-  const [credits, setCredits] = useState<number | null>(null);
-  const [creditsError, setCreditsError] = useState(false);
+  const [internalCredits, setInternalCredits] = useState<number | null>(externalCredits ?? null);
+  const [internalCreditsError, setInternalCreditsError] = useState(false);
   const [isCreditsModalOpen, setIsCreditsModalOpen] = useState(false);
+
+  const credits = externalCredits !== undefined ? externalCredits : internalCredits;
+  const creditsError = externalCreditsError !== undefined ? externalCreditsError : internalCreditsError;
+
+  useEffect(() => {
+    if (externalCredits !== undefined) {
+      setInternalCredits(externalCredits);
+    }
+  }, [externalCredits]);
 
   // Modal "Créer une image" et confirmation de regénération
   const [isCreateImageModalOpen, setIsCreateImageModalOpen] = useState(false);
@@ -96,21 +139,32 @@ export const Chat: React.FC<ChatProps> = ({
   }>({});
   const [confirmRegeneratePayload, setConfirmRegeneratePayload] = useState<GeneratedImagePayload | null>(null);
 
-  // Modal "Créer une vidéo / audio / musique"
+  // Modal "Créer une vidéo / audio / musique / motion" (mode autonome uniquement)
   const [isCreateMediaModalOpen, setIsCreateMediaModalOpen] = useState(false);
-  const [createMediaInitialTab, setCreateMediaInitialTab] = useState<'video' | 'audio' | 'musique'>('video');
+  const [createMediaInitialTab, setCreateMediaInitialTab] = useState<'video' | 'audio' | 'musique' | 'motion'>('video');
 
-  const handleOpenCreateMedia = (tab: 'video' | 'audio' | 'musique' = 'video') => {
+  const handleOpenCreateMedia = (tab: 'video' | 'audio' | 'musique' | 'motion' = 'video') => {
+    if (onOpenStudioType) {
+      onOpenStudioType(tab);
+      return;
+    }
     setCreateMediaInitialTab(tab);
     setIsCreateMediaModalOpen(true);
   };
 
   useEffect(() => {
-    if (createImageTrigger && createImageTrigger > 0) {
+    if (!embedded && motionReeditTrigger) {
+      setCreateMediaInitialTab('motion');
+      setIsCreateMediaModalOpen(true);
+    }
+  }, [embedded, motionReeditTrigger?.token]);
+
+  useEffect(() => {
+    if (!embedded && createImageTrigger && createImageTrigger > 0) {
       setCreateImageInitialData({ mode: 'image' });
       setIsCreateImageModalOpen(true);
     }
-  }, [createImageTrigger]);
+  }, [embedded, createImageTrigger]);
 
   const [showWelcomeBanner, setShowWelcomeBanner] = useState<boolean>(() => {
     try {
@@ -182,22 +236,19 @@ export const Chat: React.FC<ChatProps> = ({
     }
   }, []);
 
-  useEffect(() => {
-    onCreditsChange?.(credits);
-  }, [credits, onCreditsChange]);
-
   const refreshCredits = async () => {
     try {
       const c = await fetchUserCredits(user.id);
       if (c === null) {
-        setCreditsError(true);
+        setInternalCreditsError(true);
       } else {
-        setCredits(c);
-        setCreditsError(false);
+        setInternalCredits(c);
+        setInternalCreditsError(false);
         onCreditsChange?.(c);
       }
+      onRefreshCredits?.();
     } catch {
-      setCreditsError(true);
+      setInternalCreditsError(true);
     }
   };
 
@@ -325,7 +376,7 @@ export const Chat: React.FC<ChatProps> = ({
         );
 
         if (typeof reponse.credits_restants === 'number') {
-          setCredits(reponse.credits_restants);
+          setInternalCredits(reponse.credits_restants);
           onCreditsChange?.(reponse.credits_restants);
         } else {
           refreshCredits();
@@ -356,7 +407,7 @@ export const Chat: React.FC<ChatProps> = ({
         );
 
         if (typeof reponse.credits_restants === 'number') {
-          setCredits(reponse.credits_restants);
+          setInternalCredits(reponse.credits_restants);
           onCreditsChange?.(reponse.credits_restants);
         } else {
           refreshCredits();
@@ -513,10 +564,11 @@ export const Chat: React.FC<ChatProps> = ({
 
       setDocuments(fetchedDocs);
       if (userCredits === null) {
-        setCreditsError(true);
+        setInternalCreditsError(true);
       } else {
-        setCredits(userCredits);
-        setCreditsError(false);
+        setInternalCredits(userCredits);
+        setInternalCreditsError(false);
+        onCreditsChange?.(userCredits);
       }
 
       const docMap = new Map<string, DocumentRecord>();
@@ -734,7 +786,8 @@ export const Chat: React.FC<ChatProps> = ({
       const result = await invokeExtractFunction(images, file.name);
 
       if (typeof result.credits_restants === 'number') {
-        setCredits(result.credits_restants);
+        setInternalCredits(result.credits_restants);
+        onCreditsChange?.(result.credits_restants);
         localStorage.setItem('visora_local_credits_' + user.id, String(result.credits_restants));
       }
 
@@ -841,6 +894,10 @@ export const Chat: React.FC<ChatProps> = ({
     format?: string;
     quality?: QualityTier;
   }) => {
+    if (onOpenCreateImageModal) {
+      onOpenCreateImageModal(data || { mode: 'image' });
+      return;
+    }
     if (data) {
       setCreateImageInitialData(data);
     } else {
@@ -849,9 +906,7 @@ export const Chat: React.FC<ChatProps> = ({
     setIsCreateImageModalOpen(true);
   };
 
-  const handleImageGenerated = async (payload: GeneratedImagePayload) => {
-    onImageCreated?.(payload);
-
+  const appendImageToMessages = async (payload: GeneratedImagePayload) => {
     const userMsg = await insertMessageRecord(
       user.id,
       'utilisateur',
@@ -868,6 +923,32 @@ export const Chat: React.FC<ChatProps> = ({
     setMessages((prev) => [...prev, userMsg, savedMsg]);
     setTimeout(() => scrollToBottom(), 100);
   };
+
+  const handleImageGenerated = async (payload: GeneratedImagePayload) => {
+    onImageCreated?.(payload);
+    await appendImageToMessages(payload);
+  };
+
+  const consumedHelpTokenRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (pendingHelpFile && pendingHelpFile.token !== consumedHelpTokenRef.current) {
+      consumedHelpTokenRef.current = pendingHelpFile.token;
+      handleTriggerExtract(pendingHelpFile.file);
+      onConsumePendingHelpFile?.();
+    }
+  }, [pendingHelpFile?.token]);
+
+  const consumedExternalImageTokenRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (
+      externalCreatedImage &&
+      externalCreatedImage.token !== consumedExternalImageTokenRef.current
+    ) {
+      consumedExternalImageTokenRef.current = externalCreatedImage.token;
+      appendImageToMessages(externalCreatedImage.payload);
+      onConsumeExternalCreatedImage?.();
+    }
+  }, [externalCreatedImage?.token]);
 
 
 
@@ -1014,14 +1095,14 @@ export const Chat: React.FC<ChatProps> = ({
         }
         setMessages((prev) => prev.filter((m) => m.id !== tempLoadingId).concat(errMsg));
         if (typeof result.credits_restants === 'number') {
-          setCredits(result.credits_restants);
+          setInternalCredits(result.credits_restants);
           onCreditsChange?.(result.credits_restants);
         }
         return;
       }
 
       if (typeof result.credits_restants === 'number') {
-        setCredits(result.credits_restants);
+        setInternalCredits(result.credits_restants);
         onCreditsChange?.(result.credits_restants);
       }
 
@@ -1070,83 +1151,81 @@ export const Chat: React.FC<ChatProps> = ({
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden">
-      {/* Top Header Épinglé */}
-      <header className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between z-30 select-none">
-        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-          {onOpenMenu && (
-            <button
-              type="button"
-              onClick={onOpenMenu}
-              className="lg:hidden p-1.5 sm:p-2 -ml-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer"
-              aria-label="Ouvrir le menu"
-              title="Menu principal"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-          )}
-          <div className="flex items-center gap-2 min-w-0">
-            <VisoraxLogo variant="ligne" size={32} />
-            <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-100 dark:border-blue-900/50 shrink-0">
-              Word .docx
-            </span>
-          </div>
-        </div>
-
-        {/* Action buttons : pastille de crédits et bouton Recharger à droite */}
-        <div className="flex items-center gap-1.5 shrink-0 ml-2">
-          {/* Crédits Button (texte qui ne passe jamais à la ligne, ellipse si manque de place) */}
-          {creditsError ? (
-            <div className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/50 text-amber-800 dark:text-amber-300 text-xs font-bold shadow-2xs whitespace-nowrap">
-              <Coins className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-              <span className="truncate max-w-[80px] sm:max-w-none">Crédits : …</span>
+    <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden bg-[var(--fond)] text-[var(--texte)]">
+      {/* Top Header Épinglé (masqué en mode embedded car géré par AppHeader) */}
+      {!embedded && (
+        <header className="shrink-0 bg-[var(--fond-2)] border-b border-[var(--bord)] px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between z-30 select-none">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            {onOpenMenu && (
               <button
                 type="button"
-                onClick={refreshCredits}
-                className="ml-0.5 text-[11px] underline hover:text-amber-900 dark:hover:text-amber-200 cursor-pointer font-semibold shrink-0"
-                title="Réessayer de charger le solde"
+                onClick={onOpenMenu}
+                className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center -ml-1 text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] rounded-[12px] transition cursor-pointer"
+                aria-label="Ouvrir le menu"
+                title="Menu principal"
               >
-                Réessayer
+                <Menu className="w-5 h-5" />
               </button>
+            )}
+            <div className="flex items-center gap-2 min-w-0">
+              <VisoraxLogo variant="ligne" size={32} />
+              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-[6px] text-[10px] font-semibold bg-[var(--accent-doux)] text-[#8fb3ff] border border-[rgba(26,92,255,0.3)] shrink-0">
+                Word .docx
+              </span>
             </div>
-          ) : (
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0 ml-2">
+            {creditsError ? (
+              <div className="flex items-center gap-1 px-2.5 min-h-[38px] rounded-[12px] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] text-[var(--avertissement-texte)] text-xs font-bold whitespace-nowrap">
+                <Coins className="w-3.5 h-3.5 text-[var(--alerte)] shrink-0" />
+                <span className="truncate max-w-[80px] sm:max-w-none">Crédits : …</span>
+                <button
+                  type="button"
+                  onClick={refreshCredits}
+                  className="ml-0.5 text-[11px] underline hover:opacity-80 cursor-pointer font-semibold shrink-0"
+                  title="Réessayer de charger le solde"
+                >
+                  Réessayer
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsCreditsModalOpen(true)}
+                className="flex items-center gap-1.5 px-2.5 min-h-[38px] rounded-[12px] bg-[var(--carte)] hover:bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte)] transition active:scale-95 cursor-pointer font-bold text-xs whitespace-nowrap shrink-0 max-w-[120px] sm:max-w-none"
+                title="Consulter l'historique de tes crédits"
+              >
+                <Coins className="w-3.5 h-3.5 text-[var(--alerte)] shrink-0" />
+                <span className="truncate">Crédits : {credits === null ? '…' : credits}</span>
+              </button>
+            )}
+
+            <RechargeButton email={user.email} credits={credits ?? 0} variant="header" />
+            <PWAInstallButton />
+
             <button
-              type="button"
-              onClick={() => setIsCreditsModalOpen(true)}
-              className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 active:bg-amber-200 border border-amber-200/80 dark:border-amber-800/50 text-amber-800 dark:text-amber-300 transition active:scale-95 cursor-pointer font-bold text-xs shadow-2xs whitespace-nowrap shrink-0 max-w-[120px] sm:max-w-none"
-              title="Consulter l'historique de tes crédits"
+              onClick={handleSignOut}
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-[12px] text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition cursor-pointer shrink-0"
+              title="Se déconnecter"
             >
-              <Coins className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-              <span className="truncate">Crédits : {credits === null ? '…' : credits}</span>
+              <LogOut className="w-4 h-4" />
             </button>
-          )}
+          </div>
+        </header>
+      )}
 
-          {/* Bouton Recharger à droite */}
-          <RechargeButton email={user.email} credits={credits ?? 0} variant="header" />
-
-          <PWAInstallButton />
-
-          <button
-            onClick={handleSignOut}
-            className="p-1.5 sm:p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
-            title="Se déconnecter"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
-        </div>
-      </header>
-
-      {/* Bannière de bienvenue : 1 seule ligne compacte, fermable avec la croix, non réaffichée dans la session */}
-      {showWelcomeBanner && (
-        <div className="shrink-0 bg-blue-50/90 dark:bg-blue-950/60 border-b border-blue-100 dark:border-blue-900/50 px-3 py-1.5 flex items-center justify-between text-xs text-blue-900 dark:text-blue-200">
+      {/* Bannière de bienvenue (masquée en mode embedded car affichée en haut d'App) */}
+      {!embedded && showWelcomeBanner && (
+        <div className="shrink-0 bg-[var(--accent-doux)] border-b border-[rgba(26,92,255,0.28)] px-3 py-1.5 flex items-center justify-between text-xs text-[var(--texte)]">
           <div className="flex items-center gap-1.5 truncate mr-2">
-            <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+            <Sparkles className="w-3.5 h-3.5 text-[#8fb3ff] shrink-0" />
             <span className="truncate">Bienvenue sur Visorax Studio ! Convertis tes documents (PDF ou photo) en fichiers Word fidèles.</span>
           </div>
           <button
             type="button"
             onClick={handleCloseWelcomeBanner}
-            className="p-1 text-blue-600 dark:text-blue-400 hover:text-blue-900 dark:hover:text-blue-100 rounded-md transition cursor-pointer shrink-0"
+            className="p-1 text-[var(--texte-doux)] hover:text-[var(--texte)] rounded-md transition cursor-pointer shrink-0"
             aria-label="Fermer la bannière de bienvenue"
             title="Fermer"
           >
@@ -1156,7 +1235,7 @@ export const Chat: React.FC<ChatProps> = ({
       )}
 
       {/* Zone Centrale : la SEULE zone qui défile */}
-      <div className="flex-1 min-h-0 relative flex flex-col">
+      <div className="flex-1 min-h-0 relative flex flex-col bg-[var(--fond)]">
         <main
           ref={messagesContainerRef}
           onScroll={handleContainerScroll}
@@ -1184,12 +1263,14 @@ export const Chat: React.FC<ChatProps> = ({
 
           {/* Error alert toast if any (défile avec les messages) */}
           {errorMessage && (
-            <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-start gap-2 shadow-xs shrink-0">
-              <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+            <div className="p-3 rounded-[14px] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] text-[var(--avertissement-texte)] text-xs flex items-start gap-2 shrink-0">
+              <AlertCircle className="w-4 h-4 shrink-0 text-[var(--alerte)] mt-0.5" />
               <div className="flex-1 font-medium">{errorMessage}</div>
               <button
+                type="button"
                 onClick={() => setErrorMessage(null)}
-                className="text-amber-600 font-bold hover:text-amber-800 ml-1 cursor-pointer"
+                className="text-[var(--alerte)] font-bold hover:opacity-80 ml-1 cursor-pointer min-w-[28px] min-h-[28px] flex items-center justify-center"
+                aria-label="Fermer l'alerte"
               >
                 ✕
               </button>
@@ -1201,99 +1282,99 @@ export const Chat: React.FC<ChatProps> = ({
             <div className="flex-1 my-auto flex flex-col items-center justify-center py-4 px-1 sm:px-2 w-full empty-chat-container">
               <div className="w-full max-w-[560px] lg:max-w-2xl mx-auto text-center">
                 <div className="empty-chat-title-group mb-5 sm:mb-6">
-                  <h1 className="text-2xl sm:text-[28px] font-bold text-slate-900 tracking-tight leading-snug">
-                    Que veux-tu convertir aujourd'hui ?
+                  <h1 className="font-title text-2xl sm:text-[28px] font-bold text-[var(--texte)] tracking-tight leading-snug">
+                    Convertis un document
                   </h1>
-                  <p className="empty-chat-subtitle text-sm sm:text-base text-slate-500 mt-2">
-                    Ajoute un document, je l'extrais et je le mets en Word.
+                  <p className="empty-chat-subtitle text-sm sm:text-base text-[var(--texte-doux)] mt-2">
+                    PDF, JPG, PNG · 20 pages et 20 Mo max · 1 crédit = 1 page
                   </p>
                 </div>
 
                 {/* 4 cartes : empilées sur mobile (<sm), grille 2 colonnes sur tablette/desktop */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left w-full">
-                  {/* 1. "Extraire un document" / "PDF ou photo → fichier Word" : même action que "Extract" du menu "+". */}
+                  {/* 1. "Extraire un document" */}
                   <button
                     type="button"
                     onClick={handleCardExtractClick}
-                    className="empty-chat-card w-full bg-white rounded-2xl border border-slate-200/90 shadow-2xs px-4 flex items-center gap-3.5 select-none cursor-pointer text-left"
+                    className="empty-chat-card w-full bg-[var(--carte)] hover:bg-[var(--carte-2)] rounded-[14px] border border-[var(--bord)] hover:border-[var(--bord-fort)] px-4 flex items-center gap-3.5 select-none cursor-pointer text-left transition"
                     title="Extraire un document"
                   >
-                    <div className="empty-chat-icon w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                    <div className="empty-chat-icon w-10 h-10 rounded-[12px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center shrink-0">
                       <Zap className="w-5 h-5 fill-current" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="font-bold text-sm text-slate-900 truncate">
+                      <div className="font-title font-bold text-sm text-[var(--texte)] truncate">
                         Extraire un document
                       </div>
-                      <div className="text-xs text-slate-500 truncate mt-0.5">
+                      <div className="text-xs text-[var(--texte-doux)] truncate mt-0.5">
                         PDF ou photo → fichier Word
                       </div>
                     </div>
                   </button>
 
-                  {/* 2. "Mes documents" / "Retrouve tes conversions" : ouvre l'onglet Historique. */}
+                  {/* 2. "Mes documents" */}
                   <button
                     type="button"
                     onClick={() => {
                       if (onGoToHistory) onGoToHistory();
                       else onTabChange?.('history');
                     }}
-                    className="empty-chat-card w-full bg-white rounded-2xl border border-slate-200/90 shadow-2xs px-4 flex items-center gap-3.5 select-none cursor-pointer text-left"
+                    className="empty-chat-card w-full bg-[var(--carte)] hover:bg-[var(--carte-2)] rounded-[14px] border border-[var(--bord)] hover:border-[var(--bord-fort)] px-4 flex items-center gap-3.5 select-none cursor-pointer text-left transition"
                     title="Mes documents"
                   >
-                    <div className="empty-chat-icon w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                    <div className="empty-chat-icon w-10 h-10 rounded-[12px] bg-[rgba(99,102,241,0.16)] text-[#a5b4fc] flex items-center justify-center shrink-0">
                       <FileText className="w-5 h-5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="font-bold text-sm text-slate-900 truncate">
+                      <div className="font-title font-bold text-sm text-[var(--texte)] truncate">
                         Mes documents
                       </div>
-                      <div className="text-xs text-slate-500 truncate mt-0.5">
+                      <div className="text-xs text-[var(--texte-doux)] truncate mt-0.5">
                         Retrouve tes conversions
                       </div>
                     </div>
                   </button>
 
-                  {/* 3. "Recharger mes crédits" : ouvre la modale de recharge Mobile Money */}
+                  {/* 3. "Recharger mes crédits" */}
                   <button
                     type="button"
                     onClick={() => (onOpenRecharge ? onOpenRecharge() : triggerOpenRecharge())}
-                    className="empty-chat-card w-full bg-white dark:bg-slate-800 rounded-2xl border border-slate-200/90 dark:border-slate-700 shadow-2xs px-4 flex items-center gap-3.5 select-none cursor-pointer text-left hover:border-blue-300 dark:hover:border-blue-600 transition"
+                    className="empty-chat-card w-full bg-[var(--carte)] hover:bg-[var(--carte-2)] rounded-[14px] border border-[var(--bord)] hover:border-[var(--bord-fort)] px-4 flex items-center gap-3.5 select-none cursor-pointer text-left transition"
                     title="Recharger mes crédits"
                   >
-                    <div className="empty-chat-icon w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#2563EB] dark:text-blue-400 flex items-center justify-center shrink-0">
+                    <div className="empty-chat-icon w-10 h-10 rounded-[12px] bg-[rgba(255,176,32,0.16)] text-[var(--alerte)] flex items-center justify-center shrink-0">
                       <Coins className="w-5 h-5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                      <div className="font-title font-bold text-sm text-[var(--texte)] truncate">
                         Recharger mes crédits
                       </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      <div className="text-xs text-[var(--texte-doux)] truncate mt-0.5">
                         Paiement Mobile Money sécurisé par SasPay
                       </div>
                     </div>
                   </button>
 
-                  {/* 4. "Créer une image" : carte cliquable active */}
+                  {/* 4. "Créer une image" */}
                   <button
                     type="button"
                     onClick={() => handleOpenCreateImage({ mode: 'image' })}
-                    className="empty-chat-card w-full bg-white dark:bg-slate-800 rounded-2xl border border-slate-200/90 dark:border-slate-700 shadow-2xs px-4 flex items-center gap-3.5 select-none cursor-pointer text-left hover:border-blue-300 dark:hover:border-blue-600 transition"
+                    className="empty-chat-card w-full bg-[var(--carte)] hover:bg-[var(--carte-2)] rounded-[14px] border border-[var(--bord)] hover:border-[var(--bord-fort)] px-4 flex items-center gap-3.5 select-none cursor-pointer text-left transition"
                     title="Créer une image avec Visorax Studio"
                   >
-                    <div className="empty-chat-icon w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                    <div className="empty-chat-icon w-10 h-10 rounded-[12px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center shrink-0">
                       <ImageIcon className="w-5 h-5" />
                     </div>
                     <div className="min-w-0 flex-1 flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                        <div className="font-title font-bold text-sm text-[var(--texte)] truncate">
                           Créer une image
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        <div className="text-xs text-[var(--texte-doux)] truncate mt-0.5">
                           Affiches, fiches produits et visuels IA
                         </div>
                       </div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 uppercase tracking-wide shrink-0">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-[6px] bg-[var(--accent-doux)] text-[#8fb3ff] uppercase tracking-wide shrink-0">
                         Nouveau
                       </span>
                     </div>
@@ -1302,7 +1383,7 @@ export const Chat: React.FC<ChatProps> = ({
               </div>
             </div>
           ) : (
-            <div className="w-full max-w-[640px] lg:max-w-3xl xl:max-w-4xl mx-auto space-y-3">
+            <div className="w-full max-w-[680px] lg:max-w-3xl xl:max-w-4xl mx-auto space-y-3">
               {/* Chat Messages Feed */}
               {messages.map((message) => (
                 <MessageBubble
@@ -1331,7 +1412,7 @@ export const Chat: React.FC<ChatProps> = ({
               setShowScrollBottomBtn(false);
               scrollToBottom('smooth');
             }}
-            className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 w-8 h-8 rounded-full bg-white/95 text-slate-700 shadow-md border border-slate-200/90 flex items-center justify-center hover:bg-slate-50 active:scale-95 transition-all cursor-pointer backdrop-blur-xs"
+            className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 w-10 h-10 rounded-full bg-[var(--carte-2)] text-[var(--texte)] shadow-md border border-[var(--bord-fort)] flex items-center justify-center hover:bg-[var(--bord)] active:scale-95 transition-all cursor-pointer"
             aria-label="Faire défiler jusqu'au dernier message"
             title="Dernier message"
           >
@@ -1342,18 +1423,24 @@ export const Chat: React.FC<ChatProps> = ({
         {/* Bouton Flottant Mascotte "Aide Visorax" */}
         <button
           type="button"
-          onClick={() => setIsHelpOpen((prev) => !prev)}
-          className="absolute bottom-3 right-3 z-30 w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-white dark:bg-slate-800 shadow-md hover:shadow-lg border border-slate-200/90 dark:border-slate-700 flex items-center justify-center transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          onClick={() => {
+            if (onOpenHelpModal) {
+              onOpenHelpModal();
+            } else {
+              setIsHelpOpen((prev) => !prev);
+            }
+          }}
+          className="absolute bottom-3 right-3 z-30 w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[var(--carte)] hover:bg-[var(--carte-2)] shadow-md border border-[var(--bord-fort)] flex items-center justify-center transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
           aria-label="Aide Visorax"
           title="Aide Visorax"
         >
-          <VisoraxMascot size={40} mood={isHelpOpen ? 'content' : 'normal'} decorative />
+          <VisoraxMascot size={36} mood={isHelpOpen ? 'content' : 'normal'} decorative />
         </button>
       </div>
 
       {/* Pied de Page Épinglé */}
-      <footer className="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 z-30 px-2 pt-1.5 pb-1 lg:py-3 lg:px-4 select-none">
-        <div className="max-w-[640px] lg:max-w-3xl xl:max-w-4xl mx-auto w-full">
+      <footer className="shrink-0 bg-[var(--fond-2)] border-t border-[var(--bord)] z-30 px-2.5 py-2 lg:py-3 lg:px-4 select-none">
+        <div className="max-w-[680px] lg:max-w-3xl xl:max-w-4xl mx-auto w-full">
           <ChatComposer
             inputText={inputText}
             setInputText={setInputText}
@@ -1371,112 +1458,118 @@ export const Chat: React.FC<ChatProps> = ({
             onOpenCreateMedia={handleOpenCreateMedia}
           />
 
-          <div className="mt-0.5 lg:hidden">
-            <BottomNav
-              activeTab="chat"
-              onTabChange={(tab) => {
-                if (tab === 'history') {
-                  if (onGoToHistory) onGoToHistory();
-                  else onTabChange?.('history');
-                } else if (tab === 'tools') {
-                  onTabChange?.('tools');
-                } else {
-                  onTabChange?.('chat');
-                }
-              }}
-            />
-          </div>
+          {!embedded && (
+            <div className="mt-0.5 lg:hidden">
+              <BottomNav
+                activeTab="chat"
+                onTabChange={(tab) => {
+                  if (tab === 'history') {
+                    if (onGoToHistory) onGoToHistory();
+                    else onTabChange?.('history');
+                  } else if (tab === 'tools') {
+                    onTabChange?.('tools');
+                  } else if (tab === 'studio') {
+                    onTabChange?.('studio');
+                  } else {
+                    onTabChange?.('chat');
+                  }
+                }}
+              />
+            </div>
+          )}
         </div>
       </footer>
 
-      {/* Panneau d'Aide FAQ Visora */}
-      <VisoraHelpModal
-        isOpen={isHelpOpen}
-        onClose={() => setIsHelpOpen(false)}
-        onAddFileSelect={(file) => {
-          handleTriggerExtract(file);
-        }}
-        onRecharge={onOpenRecharge || triggerOpenRecharge}
-        onGoToHistory={() => {
-          if (onGoToHistory) onGoToHistory();
-          else onTabChange?.('history');
-        }}
-      />
+      {/* Modales autonomes (désactivées en mode embedded car gérées par App) */}
+      {!embedded && (
+        <>
+          <VisoraHelpModal
+            isOpen={isHelpOpen}
+            onClose={() => setIsHelpOpen(false)}
+            onAddFileSelect={(file) => {
+              handleTriggerExtract(file);
+            }}
+            onRecharge={onOpenRecharge || triggerOpenRecharge}
+            onGoToHistory={() => {
+              if (onGoToHistory) onGoToHistory();
+              else onTabChange?.('history');
+            }}
+          />
 
-      {/* Credits History Modal */}
-      <CreditsModal
-        user={user}
-        credits={credits}
-        isOpen={isCreditsModalOpen}
-        onClose={() => setIsCreditsModalOpen(false)}
-        onRefreshCredits={refreshCredits}
-        onOpenRecharge={onOpenRecharge || triggerOpenRecharge}
-      />
+          <CreditsModal
+            user={user}
+            credits={credits}
+            isOpen={isCreditsModalOpen}
+            onClose={() => setIsCreditsModalOpen(false)}
+            onRefreshCredits={refreshCredits}
+            onOpenRecharge={onOpenRecharge || triggerOpenRecharge}
+          />
 
-      {/* History Modal */}
-      <HistoryModal
-        isOpen={historyOpen}
-        onClose={() => setHistoryOpen(false)}
-        documents={documents}
-        onRefresh={loadData}
-      />
+          <HistoryModal
+            isOpen={historyOpen}
+            onClose={() => setHistoryOpen(false)}
+            documents={documents}
+            onRefresh={loadData}
+          />
 
-      {/* Modal Créer une image */}
-      <CreateImageModal
-        isOpen={isCreateImageModalOpen}
-        onClose={() => setIsCreateImageModalOpen(false)}
-        user={user}
-        credits={credits}
-        onCreditsChange={(c) => {
-          setCredits(c);
-          onCreditsChange?.(c);
-        }}
-        onImageGenerated={handleImageGenerated}
-        onOpenRecharge={onOpenRecharge || triggerOpenRecharge}
-        initialMode={createImageInitialData.mode}
-        initialPhotoUrl={createImageInitialData.photoUrl}
-        initialPrompt={createImageInitialData.prompt}
-        initialFormat={createImageInitialData.format}
-        initialQuality={createImageInitialData.quality}
-      />
+          <CreateImageModal
+            isOpen={isCreateImageModalOpen}
+            onClose={() => setIsCreateImageModalOpen(false)}
+            user={user}
+            credits={credits}
+            onCreditsChange={(c) => {
+              setInternalCredits(c);
+              onCreditsChange?.(c);
+            }}
+            onImageGenerated={handleImageGenerated}
+            onOpenRecharge={onOpenRecharge || triggerOpenRecharge}
+            initialMode={createImageInitialData.mode}
+            initialPhotoUrl={createImageInitialData.photoUrl}
+            initialPrompt={createImageInitialData.prompt}
+            initialFormat={createImageInitialData.format}
+            initialQuality={createImageInitialData.quality}
+          />
 
-      {/* Modal Créer une vidéo / audio */}
-      <CreateMediaModal
-        isOpen={isCreateMediaModalOpen}
-        onClose={() => setIsCreateMediaModalOpen(false)}
-        user={user}
-        credits={credits}
-        onCreditsChange={(c) => {
-          setCredits(c);
-          onCreditsChange?.(c);
-        }}
-        onMediaGenerated={handleMediaGenerated}
-        onProjectGenerated={handleProjectGenerated}
-        onOpenRecharge={onOpenRecharge || triggerOpenRecharge}
-        initialTab={createMediaInitialTab}
-      />
+          <CreateMediaModal
+            isOpen={isCreateMediaModalOpen}
+            onClose={() => setIsCreateMediaModalOpen(false)}
+            user={user}
+            credits={credits}
+            onCreditsChange={(c) => {
+              setInternalCredits(c);
+              onCreditsChange?.(c);
+            }}
+            onMediaGenerated={handleMediaGenerated}
+            onProjectGenerated={handleProjectGenerated}
+            onOpenRecharge={onOpenRecharge || triggerOpenRecharge}
+            initialTab={createMediaInitialTab}
+            reeditMotionProject={motionReeditTrigger}
+            onConsumeReeditMotionProject={onConsumeMotionReedit}
+          />
+        </>
+      )}
 
       {/* Confirmation préalable du coût pour la régénération */}
       {confirmRegeneratePayload && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-2xs animate-in fade-in">
-          <div className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in zoom-in-95">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs animate-in fade-in">
+          <div className="w-full max-w-sm bg-[var(--carte)] rounded-[16px] p-5 shadow-2xl border border-[var(--bord-fort)] space-y-4 animate-in zoom-in-95">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-[12px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center shrink-0">
                 <Sparkles className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+                <h3 className="font-title font-bold text-sm sm:text-base text-[var(--texte)]">
                   Regénérer cette création ?
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-[var(--texte-doux)]">
                   Relance avec les mêmes paramètres
                 </p>
               </div>
             </div>
 
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p className="text-xs text-[var(--texte-doux)] leading-relaxed">
               Cette action débitera{' '}
-              <strong className="text-slate-900 dark:text-white">
+              <strong className="text-[var(--texte)]">
                 {confirmRegeneratePayload.cout || (confirmRegeneratePayload.qualite === 'premium' || confirmRegeneratePayload.resolution === '2K' ? 2 : 1)} crédit
                 {(confirmRegeneratePayload.cout || (confirmRegeneratePayload.qualite === 'premium' || confirmRegeneratePayload.resolution === '2K' ? 2 : 1)) > 1 ? 's' : ''}
               </strong>{' '}
@@ -1487,7 +1580,7 @@ export const Chat: React.FC<ChatProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmRegeneratePayload(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded-[12px] text-xs font-semibold text-[var(--texte-doux)] hover:text-[var(--texte)] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord)] transition cursor-pointer"
               >
                 Annuler
               </button>
@@ -1498,7 +1591,7 @@ export const Chat: React.FC<ChatProps> = ({
                   setConfirmRegeneratePayload(null);
                   handleExecuteRegenerate(target);
                 }}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-xs transition cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded-[12px] text-xs font-bold bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white shadow-xs transition cursor-pointer"
               >
                 Confirmer
               </button>

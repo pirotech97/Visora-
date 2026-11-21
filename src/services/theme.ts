@@ -3,7 +3,7 @@ export type ThemeMode = 'auto' | 'light' | 'dark';
 const STORAGE_KEY = 'visora_theme';
 
 /**
- * Récupère le mode de thème enregistré (avec protection try/catch pour le localStorage)
+ * Récupère le mode de thème enregistré (toujours sombre dans Visorax Studio)
  */
 export function getStoredTheme(): ThemeMode {
   try {
@@ -14,7 +14,7 @@ export function getStoredTheme(): ThemeMode {
   } catch (err) {
     console.warn('Impossible de lire visora_theme depuis localStorage:', err);
   }
-  return 'auto';
+  return 'dark';
 }
 
 /**
@@ -24,60 +24,27 @@ export function setStoredTheme(theme: ThemeMode): void {
   try {
     localStorage.setItem(STORAGE_KEY, theme);
   } catch (err) {
-    console.warn('Impossible d\'écrire visora_theme dans localStorage:', err);
+    console.warn("Impossible d'écrire visora_theme dans localStorage:", err);
   }
   applyTheme(theme);
 }
 
 /**
- * Applique le thème sur documentElement (classe .dark et attribut data-theme)
+ * Applique le thème sombre unifié Visorax Studio sur documentElement
  */
-export function applyTheme(theme: ThemeMode): void {
+export function applyTheme(_theme: ThemeMode = 'dark'): void {
   if (typeof document === 'undefined') return;
 
   const root = document.documentElement;
-  const prefersDark =
-    typeof window !== 'undefined' &&
-    window.matchMedia &&
-    window.matchMedia('(prefers-color-scheme: dark)').matches;
-
-  const isDark = theme === 'dark' || (theme === 'auto' && prefersDark);
-
-  if (isDark) {
-    root.classList.add('dark');
-  } else {
-    root.classList.remove('dark');
-  }
-
-  root.setAttribute('data-theme', theme);
+  root.classList.add('dark');
+  root.setAttribute('data-theme', 'dark');
+  root.style.colorScheme = 'dark';
 }
 
 /**
- * Initialise le thème au chargement et écoute les changements système si mode auto
+ * Initialise le thème sombre Visorax Studio au chargement
  */
 export function initTheme(): () => void {
-  const current = getStoredTheme();
-  applyTheme(current);
-
-  if (typeof window === 'undefined' || !window.matchMedia) {
-    return () => {};
-  }
-
-  const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-  const listener = () => {
-    const theme = getStoredTheme();
-    if (theme === 'auto') {
-      applyTheme('auto');
-    }
-  };
-
-  if (typeof mediaQuery.addEventListener === 'function') {
-    mediaQuery.addEventListener('change', listener);
-    return () => mediaQuery.removeEventListener('change', listener);
-  } else if (typeof (mediaQuery as any).addListener === 'function') {
-    (mediaQuery as any).addListener(listener);
-    return () => (mediaQuery as any).removeListener(listener);
-  }
-
+  applyTheme('dark');
   return () => {};
 }

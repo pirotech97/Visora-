@@ -395,17 +395,21 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="recharge-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto animate-in fade-in select-none"
+      className="studio-modal-backdrop select-none"
+      onClick={() => !loadingPayment && onClose()}
     >
-      <div className="w-full max-w-lg bg-[#F8FAFC] dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200/80 dark:border-slate-800 flex flex-col max-h-[92vh] overflow-hidden my-auto text-[#0F172A] dark:text-slate-100 font-['Plus_Jakarta_Sans',sans-serif]">
+      <div
+        className="studio-modal-shell max-w-lg bg-[var(--carte)] border-[var(--bord-fort)] shadow-2xl text-[var(--texte)] font-body"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* En-tête avec bouton de fermeture */}
-        <div className="relative pt-6 px-6 pb-4 bg-white dark:bg-slate-850 border-b border-slate-100 dark:border-slate-800 text-center shrink-0">
+        <div className="relative pt-6 px-5 sm:px-6 pb-4 bg-[var(--fond-2)] border-b border-[var(--bord)] text-center shrink-0">
           <button
             type="button"
             onClick={onClose}
             disabled={loadingPayment}
             aria-label="Fermer la fenêtre de recharge"
-            className="absolute top-4 right-4 p-2 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-50 min-h-[44px] min-w-[44px] flex items-center justify-center"
+            className="absolute top-3.5 right-3.5 rounded-[12px] text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition cursor-pointer disabled:opacity-50 min-h-[44px] min-w-[44px] flex items-center justify-center"
           >
             <X className="w-5 h-5" />
           </button>
@@ -430,27 +434,27 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
 
           <h2
             id="recharge-title"
-            className="text-xl sm:text-2xl font-bold text-[#0F172A] dark:text-white leading-tight font-['Sora',sans-serif]"
+            className="text-xl sm:text-2xl font-bold text-[var(--texte)] leading-tight font-title"
           >
             Recharge tes crédits
           </h2>
-          <p className="mt-1 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium max-w-md mx-auto">
+          <p className="mt-1 text-xs sm:text-sm text-[var(--texte-doux)] font-medium max-w-md mx-auto">
             1 crédit = 20 FCFA. Paiement par Mobile Money, sécurisé par SasPay.
           </p>
 
           {currentCredits !== null && (
-            <div className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800/40 text-amber-800 dark:text-amber-300 text-xs font-semibold">
-              <Zap className="w-3.5 h-3.5 fill-current text-amber-500" />
+            <div className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] text-[var(--alerte)] text-xs font-bold">
+              <Zap className="w-3.5 h-3.5 fill-current" />
               <span>Solde actuel : {currentCredits} crédit{currentCredits > 1 ? 's' : ''}</span>
             </div>
           )}
         </div>
 
         {/* Corps défilable */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
           {/* Grille responsive des 4 choix rapides */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">
+            <label className="block text-xs font-bold uppercase tracking-wider text-[var(--texte-doux)] mb-2.5">
               Choix rapide
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -461,24 +465,24 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
                     key={pack.credits}
                     type="button"
                     onClick={() => handleSelectPack(pack.credits)}
-                    className={`relative min-h-[72px] sm:min-h-[80px] p-3 rounded-2xl flex flex-col items-center justify-center text-center transition cursor-pointer ${
+                    className={`relative min-h-[76px] sm:min-h-[82px] p-3 rounded-[14px] flex flex-col items-center justify-center text-center transition cursor-pointer ${
                       isSelected
-                        ? 'border-2 border-[#2563EB] bg-blue-50/90 dark:bg-blue-950/60 text-[#2563EB] dark:text-blue-300 shadow-sm ring-2 ring-blue-500/20'
-                        : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-200'
+                        ? 'border-2 border-[var(--accent)] bg-[var(--accent-doux)] text-[var(--texte)] ring-1 ring-[var(--accent)]'
+                        : 'border border-[var(--bord)] bg-[var(--fond-2)] hover:border-[var(--bord-fort)] hover:bg-[var(--carte-2)] text-[var(--texte)]'
                     }`}
                   >
                     {pack.populaire && (
-                      <span className="absolute -top-2 px-2 py-0.5 rounded-full bg-[#FFB020] text-[#0F172A] font-extrabold text-[10px] tracking-wide shadow-2xs">
+                      <span className="absolute -top-2.5 px-2 py-0.5 rounded-full bg-[var(--alerte)] text-[#06101f] font-extrabold text-[10px] tracking-wide">
                         Populaire
                       </span>
                     )}
-                    <span className="text-base sm:text-lg font-bold font-['Sora',sans-serif] leading-tight">
+                    <span className="text-base sm:text-lg font-bold font-title leading-tight">
                       {pack.credits}
                     </span>
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                    <span className="text-[11px] text-[var(--texte-doux)] font-medium">
                       crédits
                     </span>
-                    <span className="mt-1 text-xs font-bold text-slate-700 dark:text-slate-300 font-['Sora',sans-serif]">
+                    <span className="mt-1 text-xs font-bold text-[#8fb3ff] font-title">
                       {formatFcfa(pack.montant)} F
                     </span>
                   </button>
@@ -490,17 +494,17 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
           {/* Carte « Autre montant » */}
           <div
             onClick={handleSelectCustom}
-            className={`p-4 rounded-2xl transition cursor-pointer border ${
+            className={`p-4 rounded-[14px] transition cursor-pointer border ${
               isCustom
-                ? 'border-2 border-[#2563EB] bg-blue-50/90 dark:bg-blue-950/60 ring-2 ring-blue-500/20'
-                : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800'
+                ? 'border-2 border-[var(--accent)] bg-[var(--accent-doux)] ring-1 ring-[var(--accent)]'
+                : 'border-[var(--bord)] bg-[var(--fond-2)] hover:border-[var(--bord-fort)] hover:bg-[var(--carte-2)]'
             }`}
           >
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--texte)]">
                 Autre montant
               </span>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] text-[var(--texte-doux)]">
                 10 à 500 crédits
               </span>
             </div>
@@ -516,18 +520,18 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
                   onChange={handleCustomChange}
                   placeholder="10 à 500"
                   aria-label="Nombre personnalisé de crédits (entre 10 et 500)"
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold font-['Sora',sans-serif] text-base focus:outline-hidden focus:ring-2 focus:ring-[#2563EB] transition"
+                  className="w-full min-h-[44px] px-3.5 pr-16 rounded-[12px] border border-[var(--bord-fort)] bg-[var(--fond)] text-[var(--texte)] font-bold font-title text-base focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition"
                 />
-                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">
+                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-[var(--texte-doux)]">
                   crédits
                 </span>
               </div>
 
               <div className="text-right shrink-0">
-                <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                <div className="text-xs text-[var(--texte-doux)] font-medium">
                   Prix indicatif
                 </div>
-                <div className="text-sm sm:text-base font-bold font-['Sora',sans-serif] text-slate-900 dark:text-white">
+                <div className="text-sm sm:text-base font-bold font-title text-[var(--texte)]">
                   {formatFcfa(indicativeAmount)} FCFA
                 </div>
               </div>
@@ -535,8 +539,8 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
 
             {/* Validation en direct */}
             {isCustom && validationError && (
-              <p className="mt-2 text-xs text-red-600 dark:text-red-400 font-medium flex items-center gap-1 animate-in fade-in">
-                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <p className="mt-2 text-xs text-[var(--danger-texte)] font-medium flex items-center gap-1">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[var(--erreur)]" />
                 <span>{validationError}</span>
               </p>
             )}
@@ -544,8 +548,8 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
 
           {/* Affichage d'erreur globale (429 ou serveur) */}
           {errorMessage && (
-            <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/70 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs sm:text-sm font-medium flex items-start gap-2.5 shadow-2xs animate-in fade-in">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+            <div className="p-3.5 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs sm:text-sm font-medium flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--erreur)]" />
               <div className="flex-1">{errorMessage}</div>
             </div>
           )}
@@ -556,7 +560,7 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
               type="button"
               onClick={handlePayer}
               disabled={!isFormValid || loadingPayment}
-              className="w-full h-12 max-h-12 rounded-xl bg-[#2563EB] hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-base font-['Sora',sans-serif] shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed select-none min-h-[44px]"
+              className="w-full min-h-[48px] rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-bold text-base font-title transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed select-none"
             >
               {loadingPayment ? (
                 <>
@@ -574,21 +578,21 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
             </button>
 
             {/* Mention sous le bouton */}
-            <p className="mt-2 text-center text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-md mx-auto">
+            <p className="mt-2 text-center text-[11px] sm:text-xs text-[var(--texte-doux)] leading-relaxed max-w-md mx-auto">
               Tu seras redirigé vers la page sécurisée de SasPay pour choisir ton opérateur Mobile Money (Orange, MTN, Moov, Wave…).
             </p>
           </div>
 
           {/* Section affichée après la création du paiement */}
           {paymentInitiated && pendingCheckoutUrl && (
-            <div className="p-4 rounded-2xl bg-blue-50/90 dark:bg-blue-950/60 border border-blue-200/90 dark:border-blue-900/60 space-y-3 animate-in fade-in">
+            <div className="p-4 rounded-[14px] bg-[var(--accent-doux)] border border-[rgba(26,92,255,0.35)] space-y-3">
               <div className="flex items-start gap-2.5">
-                <Clock className="w-5 h-5 text-[#2563EB] dark:text-blue-400 shrink-0 mt-0.5" />
+                <Clock className="w-5 h-5 text-[#8fb3ff] shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-sm font-bold text-slate-900 dark:text-white leading-tight font-['Sora',sans-serif]">
+                  <p className="text-sm font-bold text-[var(--texte)] leading-tight font-title">
                     Paiement en cours dans l'autre onglet. Quand tu as fini, reviens ici
                   </p>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 font-medium mt-0.5">
+                  <p className="text-xs text-[var(--texte-doux)] font-medium mt-0.5">
                     SasPay traite ton règlement Mobile Money en toute sécurité.
                   </p>
                 </div>
@@ -599,7 +603,7 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
                   href={pendingCheckoutUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full h-12 max-h-12 rounded-xl bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-900 font-bold text-base font-['Sora',sans-serif] shadow-md transition flex items-center justify-center gap-2 cursor-pointer no-underline select-none min-h-[44px]"
+                  className="w-full min-h-[48px] rounded-[12px] bg-[var(--alerte)] hover:brightness-110 text-[#06101f] font-bold text-base font-title transition flex items-center justify-center gap-2 cursor-pointer no-underline select-none"
                 >
                   <ExternalLink className="w-5 h-5" />
                   <span>Ouvrir la page de paiement</span>
@@ -607,17 +611,17 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
               )}
 
               {verificationStatus === 'polling' ? (
-                <div className="w-full h-12 max-h-12 rounded-xl bg-blue-100 dark:bg-blue-900/70 border border-blue-300 dark:border-blue-700 text-[#2563EB] dark:text-blue-200 font-bold text-sm font-['Sora',sans-serif] flex items-center justify-center gap-2 select-none min-h-[44px]">
+                <div className="w-full min-h-[44px] rounded-[12px] bg-[var(--fond-2)] border border-[var(--bord-fort)] text-[#8fb3ff] font-bold text-sm font-title flex items-center justify-center gap-2 select-none">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Vérification en cours… ({verifyAttempt} / 30)</span>
                 </div>
               ) : verificationStatus === 'success' ? (
-                <div className="p-3.5 rounded-xl bg-emerald-100 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-center space-y-2 animate-in zoom-in-95">
-                  <div className="flex items-center justify-center gap-1.5 font-bold font-['Sora',sans-serif] text-sm text-emerald-800 dark:text-emerald-200">
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                <div className="p-3.5 rounded-[14px] bg-[rgba(47,211,154,0.14)] border border-[rgba(47,211,154,0.35)] text-[var(--texte)] text-center space-y-2">
+                  <div className="flex items-center justify-center gap-1.5 font-bold font-title text-sm text-[var(--ok)]">
+                    <CheckCircle2 className="w-5 h-5" />
                     <span>Paiement reçu !</span>
                   </div>
-                  <p className="text-xs font-semibold">
+                  <p className="text-xs font-semibold text-[var(--texte)]">
                     {newSolde !== null
                       ? `Ton solde est maintenant de ${newSolde} crédits`
                       : 'Tes crédits ont bien été ajoutés à ton compte.'}
@@ -625,22 +629,22 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs font-['Sora',sans-serif] transition flex items-center justify-center gap-1 cursor-pointer min-h-[40px]"
+                    className="w-full min-h-[44px] rounded-[12px] bg-[var(--ok)] hover:brightness-110 text-[#06101f] font-bold text-xs font-title transition flex items-center justify-center gap-1 cursor-pointer"
                   >
                     Continuer
                   </button>
                 </div>
               ) : verificationStatus === 'timeout' ? (
-                <div className="space-y-2 pt-1">
-                  <div className="text-xs text-slate-600 dark:text-slate-300 text-center">
-                    <p className="font-bold text-slate-800 dark:text-white font-['Sora',sans-serif]">Paiement en cours de confirmation</p>
+                <div className="space-y-2.5 pt-1">
+                  <div className="text-xs text-[var(--texte-doux)] text-center">
+                    <p className="font-bold text-[var(--texte)] font-title">Paiement en cours de confirmation</p>
                     <p className="mt-0.5">Si tu as payé, tes crédits arriveront dans quelques minutes. Tu peux fermer cette page.</p>
                   </div>
                   <div className="flex gap-2">
                     <button
                       type="button"
                       onClick={() => startVerification()}
-                      className="flex-1 h-11 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs sm:text-sm font-['Sora',sans-serif] shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px]"
+                      className="flex-1 min-h-[44px] rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-bold text-xs sm:text-sm font-title transition flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <RefreshCw className="w-4 h-4" />
                       <span>Réessayer</span>
@@ -648,21 +652,21 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
                     <button
                       type="button"
                       onClick={onClose}
-                      className="flex-1 h-11 rounded-xl bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs sm:text-sm transition cursor-pointer min-h-[44px]"
+                      className="flex-1 min-h-[44px] rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] font-semibold text-xs sm:text-sm transition cursor-pointer"
                     >
                       Fermer
                     </button>
                   </div>
                 </div>
               ) : verificationStatus === 'failed' ? (
-                <div className="space-y-2 pt-1 text-center">
-                  <p className="text-xs font-semibold text-red-600 dark:text-red-400">
+                <div className="space-y-2.5 pt-1 text-center">
+                  <p className="text-xs font-semibold text-[var(--danger-texte)]">
                     {verifyError || 'Paiement non terminé. Tu peux réessayer.'}
                   </p>
                   <button
                     type="button"
                     onClick={() => startVerification()}
-                    className="w-full h-11 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs sm:text-sm font-['Sora',sans-serif] shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px]"
+                    className="w-full min-h-[44px] rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-bold text-xs sm:text-sm font-title transition flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <RefreshCw className="w-4 h-4" />
                     <span>Réessayer la vérification</span>
@@ -672,20 +676,19 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
                 <button
                   type="button"
                   onClick={() => startVerification()}
-                  className="w-full h-12 max-h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-base font-['Sora',sans-serif] shadow-md transition flex items-center justify-center gap-2 cursor-pointer select-none min-h-[44px]"
+                  className="w-full min-h-[48px] rounded-[12px] bg-[var(--ok)] hover:brightness-110 text-[#06101f] font-bold text-base font-title transition flex items-center justify-center gap-2 cursor-pointer select-none"
                 >
                   <RefreshCw className="w-5 h-5" />
                   <span>J'ai payé, vérifier</span>
                 </button>
               )}
 
-              {/* Dans tous les cas, garder aussi ce lien visible sous le bouton « Payer » après la création : « La page de paiement ne s'est pas ouverte ? Touche ici » */}
               <div className="text-center pt-1">
                 <a
                   href={pendingCheckoutUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-semibold text-[#8fb3ff] hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
                   <span>La page de paiement ne s'est pas ouverte ? Touche ici</span>
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -695,18 +698,18 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
           )}
 
           {/* Section : Historique des achats */}
-          <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800">
+          <div className="pt-2 border-t border-[var(--bord)]">
             <button
               type="button"
               onClick={() => setHistoryOpen(!historyOpen)}
-              className="w-full flex items-center justify-between py-2 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 cursor-pointer min-h-[44px]"
+              className="w-full flex items-center justify-between py-2 text-xs font-bold uppercase tracking-wider text-[var(--texte-doux)] hover:text-[var(--texte)] cursor-pointer min-h-[44px]"
             >
               <span>Historique de tes achats ({commandes.length})</span>
               {historyOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             </button>
 
             {verifyNotice && (
-              <div className="mb-2.5 p-2.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900/60 text-xs text-blue-900 dark:text-blue-200 font-medium">
+              <div className="mb-2.5 p-2.5 rounded-[12px] bg-[var(--accent-doux)] border border-[rgba(26,92,255,0.3)] text-xs text-[var(--texte)] font-medium">
                 {verifyNotice}
               </div>
             )}
@@ -714,12 +717,12 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
             {historyOpen && (
               <div className="space-y-2 mt-1">
                 {loadingHistory ? (
-                  <div className="py-6 flex items-center justify-center gap-2 text-slate-400 text-xs">
-                    <Loader2 className="w-4 h-4 animate-spin text-[#2563EB]" />
+                  <div className="py-6 flex items-center justify-center gap-2 text-[var(--texte-doux)] text-xs">
+                    <Loader2 className="w-4 h-4 animate-spin text-[var(--accent)]" />
                     <span>Chargement de l'historique…</span>
                   </div>
                 ) : commandes.length === 0 ? (
-                  <div className="py-6 text-center text-slate-400 text-xs font-medium">
+                  <div className="py-6 text-center text-[var(--texte-doux)] text-xs font-medium">
                     Aucun achat de crédits enregistré pour l'instant.
                   </div>
                 ) : (
@@ -728,37 +731,37 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
                       const canVerify = c.statut === 'en_attente' && isOrderWithin24Hours(c.created_at);
                       const isVerifyingThis = verifyingCommandeId === c.id;
 
-                      let badgeClass = 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
+                      let badgeClass = 'bg-[var(--carte-2)] text-[var(--texte-doux)] border border-[var(--bord)]';
                       let badgeLabel = 'Expiré';
 
                       if (c.statut === 'payee') {
-                        badgeClass = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/70';
+                        badgeClass = 'bg-[rgba(47,211,154,0.14)] text-[var(--ok)] border border-[rgba(47,211,154,0.3)]';
                         badgeLabel = 'Payé';
                       } else if (c.statut === 'en_attente') {
-                        badgeClass = 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/70';
+                        badgeClass = 'bg-[var(--avertissement-fond)] text-[var(--avertissement-texte)] border border-[var(--avertissement-bordure)]';
                         badgeLabel = 'En attente';
                       } else if (c.statut === 'echouee') {
-                        badgeClass = 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300 border border-red-200/70';
+                        badgeClass = 'bg-[var(--danger-fond)] text-[var(--danger-texte)] border border-[var(--danger-bordure)]';
                         badgeLabel = 'Échoué';
                       } else if (c.statut === 'expiree') {
-                        badgeClass = 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
+                        badgeClass = 'bg-[var(--carte-2)] text-[var(--texte-doux)] border border-[var(--bord)]';
                         badgeLabel = 'Expiré';
                       }
 
                       return (
                         <div
                           key={c.id}
-                          className="p-3 rounded-xl bg-white dark:bg-slate-850 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3 text-xs"
+                          className="p-3 rounded-[12px] bg-[var(--fond-2)] border border-[var(--bord)] flex items-center justify-between gap-3 text-xs"
                         >
                           <div className="min-w-0">
-                            <div className="font-bold font-['Sora',sans-serif] text-slate-900 dark:text-white flex items-center gap-1.5">
+                            <div className="font-bold font-title text-[var(--texte)] flex items-center gap-1.5">
                               <span>+{c.credits} crédits</span>
-                              <span className="text-slate-400 font-normal">·</span>
-                              <span className="text-slate-600 dark:text-slate-300 font-medium">
+                              <span className="text-[var(--texte-tres-discret)] font-normal">·</span>
+                              <span className="text-[var(--texte-doux)] font-medium">
                                 {formatFcfa(c.montant_fcfa)} FCFA
                               </span>
                             </div>
-                            <div className="text-[11px] text-slate-400 mt-0.5">
+                            <div className="text-[11px] text-[var(--texte-tres-discret)] mt-0.5">
                               {formatDate(c.created_at)}
                             </div>
                           </div>
@@ -773,7 +776,7 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
                                 type="button"
                                 onClick={() => handleVerifierCommande(c)}
                                 disabled={isVerifyingThis}
-                                className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950 hover:bg-blue-100 dark:hover:bg-blue-900 border border-blue-200 dark:border-blue-800 text-[#2563EB] dark:text-blue-300 text-[11px] font-bold transition flex items-center gap-1 cursor-pointer disabled:opacity-50 min-h-[36px]"
+                                className="px-2.5 py-1 rounded-[10px] bg-[var(--accent-doux)] hover:brightness-110 border border-[rgba(26,92,255,0.35)] text-[#8fb3ff] text-[11px] font-bold transition flex items-center gap-1 cursor-pointer disabled:opacity-50 min-h-[36px]"
                                 title="Vérifier la confirmation de paiement"
                               >
                                 {isVerifyingThis ? (

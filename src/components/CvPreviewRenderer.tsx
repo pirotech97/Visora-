@@ -328,7 +328,7 @@ export const CvPreviewRenderer: React.FC<CvPreviewRendererProps> = ({
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium ${
                 darkBg
                   ? 'bg-white/20 text-white'
-                  : 'bg-slate-100 text-slate-800 border border-slate-200'
+                  : 'bg-[#F1F5F9] text-slate-800 border border-slate-200'
               }`}
             >
               <input
@@ -423,7 +423,7 @@ export const CvPreviewRenderer: React.FC<CvPreviewRendererProps> = ({
 
   return (
     <div
-      className={`w-full bg-white text-slate-900 rounded-3xl shadow-md border border-slate-200/90 overflow-hidden transition-all duration-200 ${fontClass} ${
+      className={`printable-paper w-full bg-white text-slate-900 rounded-[16px] shadow-lg border border-slate-200 overflow-hidden transition-all duration-200 ${fontClass} ${
         isCompact ? 'text-[12px] p-5 sm:p-7' : 'text-sm p-6 sm:p-9'
       }`}
       style={{ minHeight: '800px' }}
@@ -532,7 +532,7 @@ export const CvPreviewRenderer: React.FC<CvPreviewRendererProps> = ({
           </div>
 
           {/* Colonne principale 68% blanche */}
-          <div className="md:w-[68%] p-6 sm:p-8 space-y-5 bg-white">
+          <div className="printable-paper md:w-[68%] p-6 sm:p-8 space-y-5 bg-white">
             <div className="space-y-1 border-b border-slate-100 pb-4">
               <input
                 type="text"
@@ -616,7 +616,7 @@ export const CvPreviewRenderer: React.FC<CvPreviewRendererProps> = ({
                     rows={3}
                     value={doc.resume}
                     onChange={(e) => updateResume(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs sm:text-sm text-slate-700 leading-relaxed focus:outline-hidden"
+                    className="w-full bg-[#F8FAFC] border border-slate-200 rounded-xl p-2.5 text-xs sm:text-sm text-slate-700 leading-relaxed focus:outline-hidden"
                   />
                 </div>
               )}
@@ -711,7 +711,7 @@ export const CvPreviewRenderer: React.FC<CvPreviewRendererProps> = ({
           </div>
 
           {doc.resume && (
-            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 text-xs sm:text-sm text-slate-700 leading-relaxed">
+            <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200 text-xs sm:text-sm text-slate-700 leading-relaxed">
               <textarea
                 rows={2}
                 value={doc.resume}

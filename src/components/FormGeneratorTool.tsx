@@ -236,23 +236,23 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
   // ==========================================================================
   if (generatedDoc) {
     return (
-      <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden bg-slate-50 dark:bg-slate-900 select-text">
+      <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden bg-[var(--fond)] text-[var(--texte)] select-text">
         {/* Header */}
-        <header className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-4 py-3 flex items-center justify-between z-20">
+        <header className="shrink-0 bg-[var(--fond-2)] border-b border-[var(--bord)] px-3 sm:px-4 py-3 flex items-center justify-between z-20">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={onBack}
-              className="p-2 -ml-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center focus:ring-2 focus:ring-blue-500"
+              className="p-2 -ml-1 text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] rounded-[12px] transition cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center focus:ring-2 focus:ring-[var(--accent)]"
               aria-label="Retour au menu Outils"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
             <div className="min-w-0">
-              <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
+              <h1 className="font-title text-sm sm:text-base font-bold text-[var(--texte)] truncate">
                 {generatedDoc.titre || 'Formulaire généré'}
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-[var(--texte-doux)]">
                 Personnalise et télécharge ton formulaire
               </p>
             </div>
@@ -262,7 +262,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
             <button
               type="button"
               onClick={handleReset}
-              className="px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition flex items-center gap-1.5 min-h-[44px] cursor-pointer focus:ring-2 focus:ring-blue-500"
+              className="px-3 py-2 text-xs font-semibold text-[var(--texte)] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] rounded-[12px] transition flex items-center gap-1.5 min-h-[44px] cursor-pointer focus:ring-2 focus:ring-[var(--accent)]"
             >
               <RotateCcw className="w-4 h-4" />
               <span className="hidden sm:inline">Nouveau formulaire</span>
@@ -274,31 +274,31 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
         <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 max-w-3xl mx-auto w-full space-y-5">
           {/* CARTE : Analyse de ton idée */}
           {generatedDoc.analyse && (
-            <div className="bg-white dark:bg-slate-800 rounded-3xl p-4 sm:p-6 border border-slate-200/90 dark:border-slate-700/80 shadow-xs space-y-3.5">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+            <div className="bg-[var(--carte)] rounded-[16px] p-4 sm:p-6 border border-[var(--bord)] space-y-3.5">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-[12px] bg-[var(--accent-doux)] text-[var(--accent-survol)] flex items-center justify-center shrink-0">
                   <Sparkles className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                  <h3 className="font-title text-xs sm:text-sm font-bold text-[var(--texte)]">
                     Analyse de ton idée
                   </h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[11px] text-[var(--texte-doux)]">
                     Objectif et recommandations de conformité
                   </p>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs">
-                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800 space-y-1">
-                  <span className="text-[10px] uppercase font-bold text-slate-400">Objectif</span>
-                  <p className="text-slate-700 dark:text-slate-300 font-medium leading-relaxed">
+                <div className="p-3 rounded-[12px] bg-[var(--fond-2)] border border-[var(--bord)] space-y-1">
+                  <span className="text-[10px] uppercase font-bold text-[var(--texte-tres-discret)]">Objectif</span>
+                  <p className="text-[var(--texte)] font-medium leading-relaxed">
                     {generatedDoc.analyse.objectif}
                   </p>
                 </div>
-                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800 space-y-1">
-                  <span className="text-[10px] uppercase font-bold text-slate-400">Public visé</span>
-                  <p className="text-slate-700 dark:text-slate-300 font-medium leading-relaxed">
+                <div className="p-3 rounded-[12px] bg-[var(--fond-2)] border border-[var(--bord)] space-y-1">
+                  <span className="text-[10px] uppercase font-bold text-[var(--texte-tres-discret)]">Public visé</span>
+                  <p className="text-[var(--texte)] font-medium leading-relaxed">
                     {generatedDoc.analyse.public}
                   </p>
                 </div>
@@ -306,12 +306,12 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
 
               {Array.isArray(generatedDoc.analyse.points_attention) &&
                 generatedDoc.analyse.points_attention.length > 0 && (
-                  <div className="p-3.5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-900/50 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-300">
-                      <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+                  <div className="p-3.5 rounded-[14px] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--avertissement-texte)]">
+                      <ShieldAlert className="w-4 h-4 text-[var(--alerte)] shrink-0" />
                       <span>Points d'attention (consentement, protection des données) :</span>
                     </div>
-                    <ul className="text-xs text-amber-800 dark:text-amber-300/90 space-y-1 pl-5 list-disc">
+                    <ul className="text-xs text-[var(--avertissement-texte)] space-y-1 pl-5 list-disc">
                       {generatedDoc.analyse.points_attention.map((pt, pIdx) => (
                         <li key={pIdx} className="leading-relaxed">
                           {pt}
@@ -324,15 +324,15 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
           )}
 
           {/* Onglets : Éditeur vs Aperçu */}
-          <div className="flex items-center justify-between gap-3">
-            <div className="inline-flex rounded-2xl bg-white dark:bg-slate-800 p-1 border border-slate-200/90 dark:border-slate-700 shadow-2xs">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="inline-flex rounded-[12px] bg-[var(--carte)] p-1 border border-[var(--bord)]">
               <button
                 type="button"
                 onClick={() => setActiveView('editeur')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 min-h-[38px] cursor-pointer ${
+                className={`px-4 py-2 rounded-[8px] text-xs font-bold transition flex items-center gap-1.5 min-h-[40px] cursor-pointer ${
                   activeView === 'editeur'
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                    ? 'bg-[var(--accent)] text-white'
+                    : 'text-[var(--texte-doux)] hover:text-[var(--texte)]'
                 }`}
               >
                 <Edit3 className="w-3.5 h-3.5" />
@@ -341,10 +341,10 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveView('apercu')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 min-h-[38px] cursor-pointer ${
+                className={`px-4 py-2 rounded-[8px] text-xs font-bold transition flex items-center gap-1.5 min-h-[40px] cursor-pointer ${
                   activeView === 'apercu'
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                    ? 'bg-[var(--accent)] text-white'
+                    : 'text-[var(--texte-doux)] hover:text-[var(--texte)]'
                 }`}
               >
                 <Eye className="w-3.5 h-3.5" />
@@ -352,7 +352,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
               </button>
             </div>
 
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 italic hidden sm:inline">
+            <span className="text-[11px] text-[var(--texte-doux)] italic hidden sm:inline">
               Modifications gratuites dans le navigateur
             </span>
           </div>
@@ -361,27 +361,27 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
           {activeView === 'editeur' && (
             <div className="space-y-5">
               {/* Titre & Description du formulaire */}
-              <div className="bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-200/90 dark:border-slate-700 shadow-xs space-y-3">
+              <div className="bg-[var(--carte)] rounded-[16px] p-5 border border-[var(--bord)] space-y-3">
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-slate-400 mb-1">
+                  <label className="block text-[11px] font-bold uppercase text-[var(--texte-doux)] mb-1.5">
                     Titre du formulaire
                   </label>
                   <input
                     type="text"
                     value={generatedDoc.titre}
                     onChange={(e) => setGeneratedDoc({ ...generatedDoc, titre: e.target.value })}
-                    className="w-full text-base sm:text-lg font-bold text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500"
+                    className="w-full text-base sm:text-lg font-bold text-[var(--texte)] bg-[var(--fond-2)] border border-[var(--bord-fort)] rounded-[12px] px-3.5 py-2.5 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden min-h-[44px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-slate-400 mb-1">
+                  <label className="block text-[11px] font-bold uppercase text-[var(--texte-doux)] mb-1.5">
                     Description ou consigne générale
                   </label>
                   <textarea
                     rows={2}
                     value={generatedDoc.description || ''}
                     onChange={(e) => setGeneratedDoc({ ...generatedDoc, description: e.target.value })}
-                    className="w-full text-xs sm:text-sm text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 focus:ring-2 focus:ring-blue-500 leading-relaxed"
+                    className="w-full text-base sm:text-sm text-[var(--texte)] bg-[var(--fond-2)] border border-[var(--bord-fort)] rounded-[12px] p-3 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden leading-relaxed"
                   />
                 </div>
               </div>
@@ -390,11 +390,11 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
               {generatedDoc.sections.map((section, sIdx) => (
                 <div
                   key={sIdx}
-                  className="bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-200/90 dark:border-slate-700 shadow-xs space-y-4"
+                  className="bg-[var(--carte)] rounded-[16px] p-5 border border-[var(--bord)] space-y-4"
                 >
-                  <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
+                  <div className="flex items-center justify-between border-b border-[var(--bord)] pb-3">
                     <div className="flex-1 mr-2">
-                      <span className="text-[10px] uppercase font-bold text-blue-600 dark:text-blue-400 block mb-1">
+                      <span className="text-[10px] uppercase font-bold text-[var(--accent-survol)] block mb-1">
                         Section {sIdx + 1}
                       </span>
                       <input
@@ -405,14 +405,14 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                           newSections[sIdx].titre = e.target.value;
                           setGeneratedDoc({ ...generatedDoc, sections: newSections });
                         }}
-                        className="text-sm sm:text-base font-bold text-slate-900 dark:text-white bg-transparent border-b border-dashed border-slate-300 dark:border-slate-600 py-0.5 focus:outline-hidden focus:border-blue-500 w-full"
+                        className="text-base sm:text-base font-bold text-[var(--texte)] bg-transparent border-b border-dashed border-[var(--bord-fort)] py-0.5 focus:outline-hidden focus:border-[var(--accent)] w-full"
                       />
                     </div>
                     {generatedDoc.sections.length > 1 && (
                       <button
                         type="button"
                         onClick={() => removeSection(sIdx)}
-                        className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg transition cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+                        className="p-1.5 text-[var(--texte-doux)] hover:text-[var(--erreur)] rounded-[10px] transition cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
                         title="Supprimer cette section"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -425,7 +425,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                     {section.champs.map((champ, fIdx) => (
                       <div
                         key={fIdx}
-                        className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-900/40 border border-slate-200/70 dark:border-slate-700/60 space-y-2.5"
+                        className="p-3.5 rounded-[14px] bg-[var(--fond-2)] border border-[var(--bord)] space-y-2.5"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <input
@@ -433,16 +433,16 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                             value={champ.libelle}
                             onChange={(e) => updateField(sIdx, fIdx, { libelle: e.target.value })}
                             placeholder="Libellé de la question"
-                            className="flex-1 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 focus:ring-2 focus:ring-blue-500"
+                            className="flex-1 text-base sm:text-sm font-semibold text-[var(--texte)] bg-[var(--carte)] border border-[var(--bord-fort)] rounded-[10px] px-3 py-2 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden min-h-[44px]"
                           />
 
                           {/* Monter / Descendre */}
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-0.5">
                             <button
                               type="button"
                               onClick={() => moveField(sIdx, fIdx, 'up')}
                               disabled={fIdx === 0}
-                              className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 disabled:opacity-30 cursor-pointer min-h-[32px] min-w-[32px] flex items-center justify-center"
+                              className="p-1 text-[var(--texte-doux)] hover:text-[var(--texte)] disabled:opacity-30 cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
                               title="Monter"
                             >
                               <ChevronUp className="w-4 h-4" />
@@ -451,7 +451,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                               type="button"
                               onClick={() => moveField(sIdx, fIdx, 'down')}
                               disabled={fIdx === section.champs.length - 1}
-                              className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 disabled:opacity-30 cursor-pointer min-h-[32px] min-w-[32px] flex items-center justify-center"
+                              className="p-1 text-[var(--texte-doux)] hover:text-[var(--texte)] disabled:opacity-30 cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
                               title="Descendre"
                             >
                               <ChevronDown className="w-4 h-4" />
@@ -459,7 +459,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                             <button
                               type="button"
                               onClick={() => removeField(sIdx, fIdx)}
-                              className="p-1 text-slate-400 hover:text-red-500 cursor-pointer min-h-[32px] min-w-[32px] flex items-center justify-center"
+                              className="p-1 text-[var(--texte-doux)] hover:text-[var(--erreur)] cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
                               title="Supprimer ce champ"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -467,9 +467,9 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                           <div>
-                            <label className="block text-[10px] uppercase font-bold text-slate-400 mb-0.5">
+                            <label className="block text-[10px] uppercase font-bold text-[var(--texte-tres-discret)] mb-1">
                               Type de champ
                             </label>
                             <select
@@ -485,7 +485,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                                       : undefined
                                 })
                               }
-                              className="w-full text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1.5 focus:ring-2 focus:ring-blue-500"
+                              className="w-full text-base sm:text-xs bg-[var(--carte)] text-[var(--texte)] border border-[var(--bord-fort)] rounded-[10px] px-3 py-2 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden min-h-[44px]"
                             >
                               {(Object.keys(FIELD_TYPE_LABELS) as FormFieldType[]).map((t) => (
                                 <option key={t} value={t}>
@@ -495,13 +495,13 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                             </select>
                           </div>
 
-                          <div className="flex items-center sm:justify-end gap-2 pt-4">
-                            <label className="flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          <div className="flex items-center sm:justify-end gap-2 pt-2 sm:pt-4">
+                            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[var(--texte)] min-h-[40px]">
                               <input
                                 type="checkbox"
                                 checked={Boolean(champ.obligatoire)}
                                 onChange={(e) => updateField(sIdx, fIdx, { obligatoire: e.target.checked })}
-                                className="w-4 h-4 text-blue-600 rounded-sm border-slate-300 focus:ring-blue-500"
+                                className="w-4 h-4 accent-[var(--accent)] rounded-sm focus:ring-[var(--accent)]"
                               />
                               <span>Champ obligatoire</span>
                             </label>
@@ -510,8 +510,8 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
 
                         {/* Options pour choix unique ou multiple */}
                         {(champ.type === 'choix_unique' || champ.type === 'choix_multiple') && (
-                          <div className="space-y-1.5 pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
-                            <label className="block text-[10px] uppercase font-bold text-slate-400">
+                          <div className="space-y-1.5 pt-2 border-t border-[var(--bord)]">
+                            <label className="block text-[10px] uppercase font-bold text-[var(--texte-tres-discret)]">
                               Options de réponse (séparées par des virgules) :
                             </label>
                             <input
@@ -523,7 +523,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                                 })
                               }
                               placeholder="ex. Option A, Option B, Option C"
-                              className="w-full text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1.5 focus:ring-2 focus:ring-blue-500"
+                              className="w-full text-base sm:text-xs bg-[var(--carte)] text-[var(--texte)] border border-[var(--bord-fort)] rounded-[10px] px-3 py-2 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden min-h-[44px]"
                             />
                           </div>
                         )}
@@ -535,7 +535,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                             value={champ.aide || ''}
                             onChange={(e) => updateField(sIdx, fIdx, { aide: e.target.value })}
                             placeholder="Texte d'aide ou consigne (optionnel)"
-                            className="w-full text-[11px] text-slate-500 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1 focus:ring-2 focus:ring-blue-500"
+                            className="w-full text-base sm:text-[11px] text-[var(--texte-doux)] placeholder:text-[var(--texte-tres-discret)] bg-[var(--carte)] border border-[var(--bord)] rounded-[10px] px-3 py-2 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden min-h-[40px]"
                           />
                         </div>
                       </div>
@@ -545,7 +545,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                   <button
                     type="button"
                     onClick={() => addField(sIdx)}
-                    className="w-full py-2 border border-dashed border-blue-300 dark:border-blue-800 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[40px]"
+                    className="w-full py-2.5 border border-dashed border-[var(--bord-fort)] hover:border-[var(--accent)] text-[var(--accent-survol)] hover:bg-[var(--accent-doux)] rounded-[12px] text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px]"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Ajouter un champ dans cette section</span>
@@ -556,23 +556,23 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
               <button
                 type="button"
                 onClick={addSection}
-                className="w-full py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px]"
+                className="w-full py-3 bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] rounded-[12px] text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px]"
               >
-                <Plus className="w-4 h-4" />
-                <span>+ Ajouter une nouvelle section</span>
+                <Plus className="w-4 h-4 text-[var(--accent-survol)]" />
+                <span>Ajouter une nouvelle section</span>
               </button>
             </div>
           )}
 
           {/* VUE 2 : APERÇU EN DIRECT DU FORMULAIRE */}
           {activeView === 'apercu' && (
-            <div className="bg-white dark:bg-slate-800 rounded-3xl p-5 sm:p-8 border border-slate-200/90 dark:border-slate-700 shadow-xs space-y-6">
-              <div className="border-b border-slate-100 dark:border-slate-700 pb-4">
-                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+            <div className="bg-[var(--carte)] rounded-[16px] p-5 sm:p-8 border border-[var(--bord)] space-y-6">
+              <div className="border-b border-[var(--bord)] pb-4">
+                <h2 className="font-title text-xl sm:text-2xl font-bold text-[var(--texte)]">
                   {generatedDoc.titre}
                 </h2>
                 {generatedDoc.description && (
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[var(--texte-doux)] mt-1.5 leading-relaxed">
                     {generatedDoc.description}
                   </p>
                 )}
@@ -580,19 +580,19 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
 
               {generatedDoc.sections.map((section, sIdx) => (
                 <div key={sIdx} className="space-y-4">
-                  <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 border-b border-blue-100 dark:border-blue-900/60 pb-1">
+                  <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[var(--accent-survol)] border-b border-[var(--bord)] pb-1.5">
                     {sIdx + 1}. {section.titre}
                   </h3>
 
                   <div className="space-y-4 pl-1">
                     {section.champs.map((champ, fIdx) => (
-                      <div key={fIdx} className="space-y-1">
-                        <label className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+                      <div key={fIdx} className="space-y-1.5">
+                        <label className="block text-xs font-semibold text-[var(--texte)]">
                           {champ.libelle}
-                          {champ.obligatoire && <span className="text-red-500 font-bold ml-1">*</span>}
+                          {champ.obligatoire && <span className="text-[var(--erreur)] font-bold ml-1">*</span>}
                         </label>
                         {champ.aide && (
-                          <p className="text-[11px] text-slate-400 italic mb-1">{champ.aide}</p>
+                          <p className="text-[11px] text-[var(--texte-doux)] italic mb-1">{champ.aide}</p>
                         )}
 
                         {/* Rendu des types de champs */}
@@ -601,15 +601,15 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                             rows={3}
                             disabled
                             placeholder="Zone de texte libre..."
-                            className="w-full text-xs bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-xl p-3 cursor-not-allowed opacity-80"
+                            className="w-full text-xs bg-[var(--fond-2)] text-[var(--texte-doux)] border border-[var(--bord)] rounded-[12px] p-3 cursor-not-allowed opacity-80"
                           />
                         )}
 
                         {champ.type === 'choix_unique' && (
                           <div className="space-y-1.5 pt-1">
                             {(champ.options && champ.options.length > 0 ? champ.options : ['Oui', 'Non']).map((opt, oIdx) => (
-                              <label key={oIdx} className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
-                                <input type="radio" disabled name={`preview_${sIdx}_${fIdx}`} className="text-blue-600" />
+                              <label key={oIdx} className="flex items-center gap-2 text-xs text-[var(--texte)]">
+                                <input type="radio" disabled name={`preview_${sIdx}_${fIdx}`} className="accent-[var(--accent)]" />
                                 <span>{opt}</span>
                               </label>
                             ))}
@@ -619,8 +619,8 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                         {champ.type === 'choix_multiple' && (
                           <div className="space-y-1.5 pt-1">
                             {(champ.options && champ.options.length > 0 ? champ.options : ['Option 1', 'Option 2']).map((opt, oIdx) => (
-                              <label key={oIdx} className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
-                                <input type="checkbox" disabled className="rounded-sm text-blue-600" />
+                              <label key={oIdx} className="flex items-center gap-2 text-xs text-[var(--texte)]">
+                                <input type="checkbox" disabled className="rounded-sm accent-[var(--accent)]" />
                                 <span>{opt}</span>
                               </label>
                             ))}
@@ -628,14 +628,14 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                         )}
 
                         {champ.type === 'case' && (
-                          <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 pt-1">
-                            <input type="checkbox" disabled className="rounded-sm text-blue-600" />
+                          <label className="flex items-center gap-2 text-xs text-[var(--texte)] pt-1">
+                            <input type="checkbox" disabled className="rounded-sm accent-[var(--accent)]" />
                             <span>J'accepte et je confirme les informations saisies</span>
                           </label>
                         )}
 
                         {champ.type === 'signature' && (
-                          <div className="w-full sm:w-72 h-24 border border-dashed border-slate-300 dark:border-slate-600 rounded-2xl flex items-center justify-center text-xs text-slate-400">
+                          <div className="w-full sm:w-72 h-24 border border-dashed border-[var(--bord-fort)] rounded-[12px] flex items-center justify-center text-xs text-[var(--texte-doux)]">
                             Zone de signature
                           </div>
                         )}
@@ -649,7 +649,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                               type={champ.type === 'date' ? 'date' : champ.type === 'nombre' ? 'number' : champ.type === 'email' ? 'email' : 'text'}
                               disabled
                               placeholder={champ.type === 'date' ? '' : 'Ta réponse ici...'}
-                              className="w-full text-xs bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 cursor-not-allowed opacity-80"
+                              className="w-full text-xs bg-[var(--fond-2)] text-[var(--texte-doux)] border border-[var(--bord)] rounded-[12px] px-3 py-2 cursor-not-allowed opacity-80 min-h-[40px]"
                             />
                           )}
                       </div>
@@ -666,7 +666,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
               <button
                 type="button"
                 onClick={() => downloadFormPdf(generatedDoc)}
-                className="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl shadow-xs transition flex items-center justify-center gap-2 cursor-pointer min-h-[48px] focus:ring-2 focus:ring-blue-500"
+                className="w-full py-3.5 px-4 bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-bold rounded-[12px] transition flex items-center justify-center gap-2 cursor-pointer min-h-[48px] focus:ring-2 focus:ring-[var(--accent)]"
               >
                 <FileDown className="w-5 h-5" />
                 <span>Télécharger en PDF (Imprimable)</span>
@@ -675,14 +675,14 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
               <button
                 type="button"
                 onClick={() => downloadFormDocx(generatedDoc)}
-                className="w-full py-3.5 px-4 bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold rounded-2xl shadow-xs transition flex items-center justify-center gap-2 cursor-pointer min-h-[48px] focus:ring-2 focus:ring-slate-500"
+                className="w-full py-3.5 px-4 bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] font-bold rounded-[12px] transition flex items-center justify-center gap-2 cursor-pointer min-h-[48px] focus:ring-2 focus:ring-[var(--accent)]"
               >
                 <FileText className="w-5 h-5" />
                 <span>Télécharger en Word (.docx)</span>
               </button>
             </div>
 
-            <p className="text-center text-xs text-slate-500 dark:text-slate-400 italic">
+            <p className="text-center text-xs text-[var(--texte-doux)] italic">
               Relis toujours ton document avant de l'envoyer ou de l'imprimer.
             </p>
           </div>
@@ -695,49 +695,49 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
   // ÉTAPES DU FORMULAIRE ASSISTÉ (Étape 1 & Étape 2)
   // ==========================================================================
   return (
-    <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden bg-slate-50 dark:bg-slate-900 select-none">
+    <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden bg-[var(--fond)] text-[var(--texte)] select-none">
       {/* Top Header */}
-      <header className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-4 py-3 flex items-center justify-between z-20">
+      <header className="shrink-0 bg-[var(--fond-2)] border-b border-[var(--bord)] px-3 sm:px-4 py-3 flex items-center justify-between z-20">
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={onBack}
-            className="p-2 -ml-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center focus:ring-2 focus:ring-blue-500"
+            className="p-2 -ml-1 text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] rounded-[12px] transition cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center focus:ring-2 focus:ring-[var(--accent)]"
             aria-label="Retour au menu Outils"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div className="min-w-0">
-            <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-tight">
+            <h1 className="font-title text-sm sm:text-base font-bold text-[var(--texte)] leading-tight">
               Générer un formulaire
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-xs text-[var(--texte-doux)] truncate">
               {step === 1 ? "1. Décris ton idée" : "2. Récapitulatif"}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-            <Coins className="w-3.5 h-3.5 text-amber-500" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--carte)] border border-[var(--bord)] text-xs font-semibold text-[var(--texte)]">
+            <Coins className="w-3.5 h-3.5 text-[var(--alerte)]" />
             <span>{credits ?? 0}</span>
           </div>
         </div>
       </header>
 
       {/* Barre de progression */}
-      <div className="shrink-0 bg-white dark:bg-slate-900/80 border-b border-slate-100 dark:border-slate-800 px-4 py-2">
-        <div className="max-w-xl mx-auto flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1.5">
-          <span className="font-semibold text-slate-700 dark:text-slate-300">
+      <div className="shrink-0 bg-[var(--fond-2)] border-b border-[var(--bord)] px-4 py-2.5">
+        <div className="max-w-xl mx-auto flex items-center justify-between text-xs text-[var(--texte-doux)] mb-1.5">
+          <span className="font-semibold">
             Étape {step} sur 2
           </span>
-          <span className="font-bold text-blue-600 dark:text-blue-400">
+          <span className="font-bold text-[var(--accent-survol)]">
             {step === 1 ? '50%' : '100%'}
           </span>
         </div>
-        <div className="max-w-xl mx-auto w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+        <div className="max-w-xl mx-auto w-full h-1.5 bg-[var(--carte)] rounded-full overflow-hidden">
           <div
-            className="h-full bg-blue-600 rounded-full transition-all duration-300 ease-out"
+            className="h-full bg-[var(--accent)] rounded-full transition-all duration-300 ease-out"
             style={{ width: step === 1 ? '50%' : '100%' }}
           />
         </div>
@@ -749,18 +749,18 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
         {step === 1 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+              <h2 className="font-title text-base sm:text-lg font-bold text-[var(--texte)]">
                 1. Décris ton idée de formulaire
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[var(--texte-doux)] mt-0.5">
                 Explique ce que tu veux collecter, l'IA créera les sections et champs adaptés.
               </p>
             </div>
 
-            <div className="space-y-3.5">
+            <div className="space-y-3.5 bg-[var(--carte)] border border-[var(--bord)] rounded-[16px] p-4 sm:p-5">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Description de ton besoin <span className="text-red-500">*</span>
+                <label className="block text-xs font-semibold text-[var(--texte-doux)] mb-1.5">
+                  Description de ton besoin <span className="text-[var(--erreur)]">*</span>
                 </label>
                 <textarea
                   rows={4}
@@ -768,9 +768,9 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                   value={inputData.idee}
                   onChange={(e) => setInputData({ ...inputData, idee: e.target.value })}
                   placeholder="ex. Formulaire d'inscription pour un tournoi de basketball des jeunes de la commune, avec coordonnées du capitaine, nom de l'équipe, liste des joueurs et autorisation parentale."
-                  className="w-full text-xs sm:text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5 focus:ring-2 focus:ring-blue-500 focus:outline-hidden leading-relaxed"
+                  className="w-full text-base sm:text-sm bg-[var(--fond-2)] text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] border border-[var(--bord-fort)] rounded-[12px] p-3.5 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden leading-relaxed"
                 />
-                <div className="flex justify-between text-[11px] text-slate-400 mt-1">
+                <div className="flex justify-between text-[11px] text-[var(--texte-tres-discret)] mt-1">
                   <span>Minimum 10 caractères</span>
                   <span>{inputData.idee.length} / 1000</span>
                 </div>
@@ -778,7 +778,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
 
               {/* Exemples cliquables */}
               <div className="space-y-1.5 pt-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--texte-tres-discret)] block">
                   Ou choisis un exemple pour démarrer :
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -787,9 +787,9 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                       key={exemple}
                       type="button"
                       onClick={() => setInputData({ ...inputData, idee: exemple })}
-                      className="px-3 py-1.5 rounded-xl text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-600 text-slate-700 dark:text-slate-300 transition text-left cursor-pointer min-h-[36px]"
+                      className="px-3 py-2 rounded-[12px] text-xs bg-[var(--fond-2)] border border-[var(--bord)] hover:border-[var(--accent)] text-[var(--texte)] transition text-left cursor-pointer min-h-[40px]"
                     >
-                      💡 {exemple}
+                      {exemple}
                     </button>
                   ))}
                 </div>
@@ -798,7 +798,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
               {/* Champs facultatifs */}
               <div className="space-y-3 pt-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-[var(--texte-doux)] mb-1.5">
                     Qui va le remplir ? (facultatif)
                   </label>
                   <input
@@ -806,12 +806,12 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                     value={inputData.public || ''}
                     onChange={(e) => setInputData({ ...inputData, public: e.target.value })}
                     placeholder="ex. Parents d'élèves, Clients particuliers, Candidats..."
-                    className="w-full text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3.5 py-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-hidden min-h-[44px]"
+                    className="w-full text-base sm:text-sm bg-[var(--fond-2)] text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] border border-[var(--bord-fort)] rounded-[12px] px-3.5 py-2.5 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden min-h-[44px]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-[var(--texte-doux)] mb-1.5">
                     Contexte ou entreprise (facultatif)
                   </label>
                   <input
@@ -819,7 +819,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                     value={inputData.contexte || ''}
                     onChange={(e) => setInputData({ ...inputData, contexte: e.target.value })}
                     placeholder="ex. Club sportif municipal, Agence événementielle, Établissement scolaire..."
-                    className="w-full text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3.5 py-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-hidden min-h-[44px]"
+                    className="w-full text-base sm:text-sm bg-[var(--fond-2)] text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] border border-[var(--bord-fort)] rounded-[12px] px-3.5 py-2.5 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden min-h-[44px]"
                   />
                 </div>
               </div>
@@ -831,49 +831,49 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
         {step === 2 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+              <h2 className="font-title text-base sm:text-lg font-bold text-[var(--texte)]">
                 2. Récapitulatif avant analyse
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[var(--texte-doux)] mt-0.5">
                 L'IA analysera ton idée, créera la structure et les points d'attention légaux.
               </p>
             </div>
 
             {/* Récapitulatif */}
-            <div className="p-4 rounded-3xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 space-y-2.5 text-xs">
+            <div className="p-4 rounded-[16px] bg-[var(--carte)] border border-[var(--bord)] space-y-2.5 text-xs">
               <div>
-                <span className="text-slate-500 block mb-0.5">Ton idée :</span>
-                <p className="font-semibold text-slate-900 dark:text-white leading-relaxed">
+                <span className="text-[var(--texte-doux)] block mb-0.5">Ton idée :</span>
+                <p className="font-semibold text-[var(--texte)] leading-relaxed">
                   "{inputData.idee}"
                 </p>
               </div>
               {inputData.public && (
-                <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-2 text-slate-600 dark:text-slate-400">
+                <div className="flex justify-between border-t border-[var(--bord)] pt-2 text-[var(--texte-doux)]">
                   <span>Public :</span>
-                  <span className="font-semibold text-slate-900 dark:text-white">{inputData.public}</span>
+                  <span className="font-semibold text-[var(--texte)]">{inputData.public}</span>
                 </div>
               )}
               {inputData.contexte && (
-                <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-2 text-slate-600 dark:text-slate-400">
+                <div className="flex justify-between border-t border-[var(--bord)] pt-2 text-[var(--texte-doux)]">
                   <span>Contexte :</span>
-                  <span className="font-semibold text-slate-900 dark:text-white">{inputData.contexte}</span>
+                  <span className="font-semibold text-[var(--texte)]">{inputData.contexte}</span>
                 </div>
               )}
             </div>
 
             {/* Coût et solde */}
-            <div className="p-4 rounded-3xl bg-blue-50/60 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-900/60 flex items-center justify-between">
+            <div className="p-4 rounded-[16px] bg-[var(--accent-doux)] border border-[var(--accent)]/30 flex items-center justify-between">
               <div className="space-y-0.5">
-                <span className="text-xs text-slate-600 dark:text-slate-400">Coût de la génération</span>
-                <div className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <Coins className="w-4 h-4 text-amber-500" />
+                <span className="text-xs text-[var(--texte-doux)]">Coût de la génération</span>
+                <div className="text-sm font-bold text-[var(--texte)] flex items-center gap-1.5">
+                  <Coins className="w-4 h-4 text-[var(--alerte)]" />
                   <span>{FORM_COST} crédits</span>
                 </div>
               </div>
 
               <div className="text-right space-y-0.5">
-                <span className="text-xs text-slate-600 dark:text-slate-400">Solde disponible</span>
-                <div className="text-sm font-bold text-slate-900 dark:text-white">
+                <span className="text-xs text-[var(--texte-doux)]">Solde disponible</span>
+                <div className="text-sm font-bold text-[var(--texte)]">
                   {credits ?? 0} crédit{(credits ?? 0) > 1 ? 's' : ''}
                 </div>
               </div>
@@ -881,8 +881,8 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
 
             {/* Message d'erreur s'il y en a */}
             {errorMsg && (
-              <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 text-xs text-red-700 dark:text-red-300 flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+              <div className="p-3.5 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-xs text-[var(--danger-texte)] flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-[var(--erreur)] shrink-0 mt-0.5" />
                 <p>{errorMsg}</p>
               </div>
             )}
@@ -894,14 +894,14 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                   <button
                     type="button"
                     disabled
-                    className="w-full py-3.5 px-4 bg-slate-300 dark:bg-slate-700 text-slate-500 font-bold rounded-2xl cursor-not-allowed text-xs sm:text-sm min-h-[48px]"
+                    className="w-full py-3.5 px-4 bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte-tres-discret)] font-bold rounded-[12px] cursor-not-allowed text-xs sm:text-sm min-h-[48px]"
                   >
                     Analyser et générer (2 crédits) — Solde insuffisant
                   </button>
                   <button
                     type="button"
                     onClick={onOpenRecharge}
-                    className="w-full py-3 px-4 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-2xl transition flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm min-h-[48px] focus:ring-2 focus:ring-amber-400"
+                    className="w-full py-3 px-4 bg-[var(--alerte)] hover:opacity-95 text-[#06101f] font-bold rounded-[12px] transition flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm min-h-[48px] focus:ring-2 focus:ring-[var(--alerte)]"
                   >
                     <Coins className="w-4 h-4" />
                     <span>Recharger mes crédits</span>
@@ -912,7 +912,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                   type="button"
                   onClick={handleGenerate}
                   disabled={isGenerating}
-                  className="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm min-h-[48px] focus:ring-2 focus:ring-blue-500"
+                  className="w-full py-3.5 px-4 bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-bold rounded-[12px] transition flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm min-h-[48px] focus:ring-2 focus:ring-[var(--accent)]"
                 >
                   {isGenerating ? (
                     <>
@@ -933,13 +933,13 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
       </div>
 
       {/* Barre de navigation inférieure */}
-      <footer className="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 p-3 sm:px-4 z-20">
+      <footer className="shrink-0 bg-[var(--fond-2)] border-t border-[var(--bord)] p-3 sm:px-4 z-20">
         <div className="max-w-xl mx-auto flex items-center justify-between gap-3">
           {step > 1 ? (
             <button
               type="button"
               onClick={() => setStep(step - 1)}
-              className="px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition flex items-center gap-1.5 cursor-pointer min-h-[44px] focus:ring-2 focus:ring-blue-500"
+              className="px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--texte)] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] rounded-[12px] transition flex items-center gap-1.5 cursor-pointer min-h-[44px] focus:ring-2 focus:ring-[var(--accent)]"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Précédent</span>
@@ -948,7 +948,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
             <button
               type="button"
               onClick={handleReset}
-              className="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-red-500 transition cursor-pointer min-h-[44px]"
+              className="px-3 py-2 text-xs font-semibold text-[var(--texte-doux)] hover:text-[var(--erreur)] transition cursor-pointer min-h-[44px]"
             >
               Effacer le brouillon
             </button>
@@ -966,10 +966,10 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                 }
               }}
               disabled={inputData.idee.trim().length < 10}
-              className={`px-5 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition flex items-center gap-1.5 min-h-[44px] focus:ring-2 focus:ring-blue-500 ${
+              className={`px-5 py-2.5 text-xs sm:text-sm font-bold rounded-[12px] transition flex items-center gap-1.5 min-h-[44px] focus:ring-2 focus:ring-[var(--accent)] ${
                 inputData.idee.trim().length >= 10
-                  ? 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer shadow-xs'
-                  : 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                  ? 'bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white cursor-pointer'
+                  : 'bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte-tres-discret)] cursor-not-allowed'
               }`}
             >
               <span>Suivant</span>

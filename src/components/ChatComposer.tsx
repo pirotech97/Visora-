@@ -290,7 +290,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
 
   return (
     <div
-      className="w-full mx-auto px-2 sm:px-0"
+      className="w-full mx-auto px-1 sm:px-0"
       style={{ maxWidth: COMPOSER_MAX_WIDTH }}
     >
       {/* Inputs de fichiers cachés */}
@@ -309,42 +309,37 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         onChange={handleDirectExtractSelect}
       />
 
-      {/* CONTENEUR UNIQUE (rounded-3xl, bordure fine, légère ombre, fond surface) */}
-      <div className="relative bg-white rounded-3xl border border-slate-200/90 shadow-2xs focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100/60 transition-all">
-        
-        {/* a) BANDE D'ALERTE DES CRÉDITS (haut du bloc si active) */}
+      {/* CONTENEUR UNIQUE (rounded-[16px], fond --carte, bordure --bord) */}
+      <div className="relative bg-[var(--carte)] rounded-[16px] border border-[var(--bord)] focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-doux)] transition-all">
+        {/* a) BANDE D'ALERTE DES CRÉDITS */}
         {showAlert && (
           <div
-            className={`h-12 px-3 sm:px-4 flex items-center justify-between gap-2 select-none rounded-t-3xl transition-colors ${
+            className={`min-h-[48px] px-3 sm:px-4 py-1 flex items-center justify-between gap-2 select-none rounded-t-[15px] transition-colors ${
               isZeroOrInsufficient
-                ? 'bg-amber-100/95 text-amber-950 border-b border-amber-200/90'
-                : 'bg-amber-50/90 text-amber-900 border-b border-amber-200/70'
+                ? 'bg-[var(--avertissement-zero-fond)] text-[var(--avertissement-texte)] border-b border-[var(--avertissement-bordure)]'
+                : 'bg-[var(--avertissement-fond)] text-[var(--avertissement-texte)] border-b border-[var(--avertissement-bordure)]'
             }`}
           >
             <div className="flex items-center gap-2 min-w-0 flex-1">
-              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-              <span className="text-xs font-semibold truncate">
-                {getAlertText()}
-              </span>
+              <AlertCircle className="w-4 h-4 text-[var(--alerte)] shrink-0" />
+              <span className="text-xs font-semibold truncate">{getAlertText()}</span>
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
-              {/* Bouton "Recharger" : pilule pleine, 36 px de haut */}
               <button
                 type="button"
                 onClick={handleRechargeClick}
-                className="h-9 px-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-bold shrink-0 flex items-center gap-1.5 shadow-2xs transition active:scale-95 cursor-pointer"
-                title="Recharger mes crédits via WhatsApp"
+                className="min-h-[36px] px-3.5 rounded-[10px] bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-bold shrink-0 flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+                title="Recharger mes crédits"
               >
                 <Zap className="w-3.5 h-3.5 fill-current" />
                 <span>Recharger</span>
               </button>
 
-              {/* Bouton de fermeture "×" : zone tactile 44 px */}
               <button
                 type="button"
                 onClick={() => setIsAlertDismissed(true)}
-                className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center text-amber-700 hover:text-amber-950 rounded-full cursor-pointer hover:bg-amber-200/40 transition shrink-0"
+                className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--avertissement-texte)] hover:bg-[rgba(255,255,255,0.08)] rounded-[10px] cursor-pointer transition shrink-0"
                 aria-label="Fermer l'alerte"
                 title="Fermer"
               >
@@ -354,15 +349,15 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           </div>
         )}
 
-        {/* b) PASTILLE DU FICHIER EN ATTENTE (partie centrale si fichier présent) */}
+        {/* b) PASTILLE DU FICHIER EN ATTENTE */}
         {pendingFile && (
           <div
-            className={`px-3.5 py-2 flex items-center justify-between gap-2.5 bg-slate-50/80 transition-colors ${
-              showAlert ? 'border-t border-slate-200/70' : 'rounded-t-3xl'
+            className={`px-3.5 py-2.5 flex items-center justify-between gap-2.5 bg-[var(--fond-2)] transition-colors ${
+              showAlert ? 'border-t border-[var(--bord)]' : 'rounded-t-[15px]'
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <div className="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center shrink-0">
                 {pendingFile.file.type.startsWith('image/') ? (
                   <ImageIcon className="w-4 h-4" />
                 ) : (
@@ -371,26 +366,24 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               </div>
               <div className="min-w-0 flex-1">
                 <span
-                  className="block text-xs font-semibold text-slate-800 truncate"
+                  className="block text-xs font-semibold text-[var(--texte)] truncate"
                   title={pendingFile.file.name}
                 >
                   {pendingFile.file.name}
                 </span>
-                <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                <div className="flex items-center gap-1.5 text-[11px] text-[var(--texte-doux)]">
                   {pendingFile.isAnalyzing ? (
-                    <span className="text-blue-600 flex items-center gap-1">
+                    <span className="text-[#8fb3ff] flex items-center gap-1">
                       <Loader2 className="w-3 h-3 animate-spin inline" />
                       Analyse en cours…
                     </span>
                   ) : (
                     <>
                       <span>
-                        {pendingFile.pageCount} page
-                        {pendingFile.pageCount > 1 ? 's' : ''} ·{' '}
-                        {pendingFile.pageCount} crédit
-                        {pendingFile.pageCount > 1 ? 's' : ''}
+                        {pendingFile.pageCount} page{pendingFile.pageCount > 1 ? 's' : ''} ·{' '}
+                        {pendingFile.pageCount} crédit{pendingFile.pageCount > 1 ? 's' : ''}
                       </span>
-                      <span className="text-[10px] font-semibold text-blue-700 bg-blue-100/90 px-1.5 py-0.2 rounded">
+                      <span className="text-[10px] font-semibold text-[#8fb3ff] bg-[var(--accent-doux)] px-1.5 py-0.2 rounded-[6px]">
                         Prêt
                       </span>
                     </>
@@ -403,34 +396,32 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               type="button"
               onClick={handleRemovePendingFile}
               disabled={isProcessing}
-              className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition shrink-0 cursor-pointer disabled:opacity-40"
+              className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[10px] text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition shrink-0 cursor-pointer disabled:opacity-40"
               title="Retirer ce fichier"
               aria-label="Retirer ce fichier"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
         )}
 
-        {/* c) RANGÉE DE SAISIE (bas du bloc) */}
+        {/* c) RANGÉE DE SAISIE */}
         <div
-          className={`p-[6px] flex items-end gap-2 relative ${
-            showAlert || pendingFile
-              ? 'border-t border-slate-200/70'
-              : 'rounded-3xl'
-          } rounded-b-3xl`}
+          className={`p-1.5 flex items-end gap-2 relative ${
+            showAlert || pendingFile ? 'border-t border-[var(--bord)]' : 'rounded-[15px]'
+          } rounded-b-[15px]`}
         >
-          {/* Bouton rond "+" de 36 px (w-9 h-9) avec icône de 20 px */}
+          {/* Bouton "+" */}
           <div className="relative shrink-0">
             <button
               ref={plusButtonRef}
               type="button"
               onClick={() => setIsMenuOpen((prev) => !prev)}
               disabled={isProcessing}
-              className={`w-9 h-9 rounded-full flex items-center justify-center transition cursor-pointer shrink-0 ${
+              className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-[12px] flex items-center justify-center transition cursor-pointer shrink-0 ${
                 isMenuOpen
-                  ? 'bg-blue-100 text-blue-700'
-                  : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'
+                  ? 'bg-[var(--accent-doux)] text-[#8fb3ff]'
+                  : 'text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)]'
               } disabled:opacity-40`}
               title="Ouvrir le menu d'actions (+)"
               aria-label="Menu d'actions"
@@ -441,13 +432,12 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               />
             </button>
 
-            {/* Menu flottant sur mobile, boîte de dialogue centrée sur tablette et grand écran (md et plus) */}
             {isMenuOpen && (
               <>
                 {/* 1. Version mobile : menu au-dessus du bouton "+" */}
                 <div
                   ref={menuRef}
-                  className="md:hidden absolute bottom-full mb-2 left-0 z-50 w-72 max-w-[calc(100vw-32px)] bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200/90 dark:border-slate-800 p-1.5 animate-in fade-in zoom-in-95"
+                  className="md:hidden absolute bottom-full mb-2 left-0 z-50 w-72 max-w-[calc(100vw-32px)] bg-[var(--carte)] rounded-[16px] shadow-2xl border border-[var(--bord-fort)] p-1.5 animate-in fade-in zoom-in-95"
                 >
                   <div className="space-y-1">
                     {/* Ligne 1 : "Ajouter un fichier" */}
@@ -458,16 +448,16 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                         addFileInputRef.current?.click();
                       }}
                       disabled={isProcessing}
-                      className="w-full flex items-center gap-3 p-2 rounded-xl text-left hover:bg-slate-50 dark:hover:bg-slate-800 transition active:scale-[0.99] group cursor-pointer disabled:opacity-40"
+                      className="w-full min-h-[44px] flex items-center gap-3 p-2 rounded-[12px] text-left hover:bg-[var(--carte-2)] transition active:scale-[0.99] group cursor-pointer disabled:opacity-40"
                     >
-                      <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 group-hover:bg-slate-800 group-hover:text-white transition">
+                      <div className="w-8 h-8 rounded-[10px] bg-[var(--fond-2)] text-[var(--texte-doux)] flex items-center justify-center shrink-0 group-hover:text-[var(--texte)] transition">
                         <Paperclip className="w-4 h-4" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <span className="block text-xs font-bold text-slate-900 dark:text-white group-hover:text-slate-800">
+                        <span className="block text-xs font-bold text-[var(--texte)]">
                           Ajouter un fichier
                         </span>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        <p className="text-[11px] text-[var(--texte-doux)] truncate">
                           Mettre en attente dans la pastille
                         </p>
                       </div>
@@ -478,21 +468,21 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                       type="button"
                       onClick={handleExtractClick}
                       disabled={isProcessing}
-                      className="w-full flex items-center gap-3 p-2 rounded-xl text-left hover:bg-blue-50/80 dark:hover:bg-blue-950/60 transition active:scale-[0.99] group cursor-pointer disabled:opacity-40"
+                      className="w-full min-h-[44px] flex items-center gap-3 p-2 rounded-[12px] text-left bg-[var(--accent-doux)]/50 hover:bg-[var(--accent-doux)] transition active:scale-[0.99] group cursor-pointer disabled:opacity-40"
                     >
-                      <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 flex items-center justify-center shrink-0 group-hover:bg-blue-600 group-hover:text-white transition">
+                      <div className="w-8 h-8 rounded-[10px] bg-[var(--accent)] text-white flex items-center justify-center shrink-0">
                         <Zap className="w-4 h-4 fill-current" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-blue-700 flex items-center justify-between">
+                        <div className="text-xs font-bold text-[var(--texte)] flex items-center justify-between">
                           <span>Extract</span>
                           {pendingFile && (
-                            <span className="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded-md font-semibold">
+                            <span className="text-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] px-1.5 py-0.5 rounded-[6px] font-semibold">
                               Prêt
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        <p className="text-[11px] text-[var(--texte-doux)] truncate">
                           {pendingFile
                             ? "Lancer l'extraction du document"
                             : 'Choisir un document et extraire'}
@@ -508,20 +498,20 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                         onOpenCreateImage?.();
                       }}
                       disabled={isProcessing}
-                      className="w-full flex items-center gap-3 p-2 rounded-xl text-left hover:bg-slate-50 dark:hover:bg-slate-800 transition active:scale-[0.99] group cursor-pointer disabled:opacity-40"
-                      title="Générer une image avec Visora"
+                      className="w-full min-h-[44px] flex items-center gap-3 p-2 rounded-[12px] text-left hover:bg-[var(--carte-2)] transition active:scale-[0.99] group cursor-pointer disabled:opacity-40"
+                      title="Générer une image avec Visorax Studio"
                     >
-                      <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:bg-blue-600 group-hover:text-white transition">
+                      <div className="w-8 h-8 rounded-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center shrink-0">
                         <ImageIcon className="w-4 h-4" />
                       </div>
                       <div className="min-w-0 flex-1 flex items-center justify-between">
                         <div>
-                          <span className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+                          <span className="block text-xs font-semibold text-[var(--texte)]">
                             Créer une image
                           </span>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">Génération d'images</p>
+                          <p className="text-[11px] text-[var(--texte-doux)]">Génération d'images</p>
                         </div>
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 tracking-wide uppercase">
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-[6px] bg-[var(--accent-doux)] text-[#8fb3ff] tracking-wide uppercase">
                           Nouveau
                         </span>
                       </div>
@@ -535,21 +525,21 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                         onOpenCreateMedia?.('video');
                       }}
                       disabled={isProcessing}
-                      className="w-full flex items-center gap-3 p-2 rounded-xl text-left hover:bg-slate-50 dark:hover:bg-slate-800 transition active:scale-[0.99] group cursor-pointer disabled:opacity-40"
-                      title="Générer une vidéo par IA"
+                      className="w-full min-h-[44px] flex items-center gap-3 p-2 rounded-[12px] text-left hover:bg-[var(--carte-2)] transition active:scale-[0.99] group cursor-pointer disabled:opacity-40"
+                      title="Générer une vidéo dans le Studio"
                     >
-                      <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 group-hover:bg-indigo-600 group-hover:text-white transition">
+                      <div className="w-8 h-8 rounded-[10px] bg-[rgba(99,102,241,0.18)] text-[#a5b4fc] flex items-center justify-center shrink-0">
                         <Video className="w-4 h-4" />
                       </div>
                       <div className="min-w-0 flex-1 flex items-center justify-between">
                         <div>
-                          <span className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+                          <span className="block text-xs font-semibold text-[var(--texte)]">
                             Créer une vidéo
                           </span>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">Vidéo par IA</p>
+                          <p className="text-[11px] text-[var(--texte-doux)]">Vidéo dans le Studio</p>
                         </div>
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 tracking-wide uppercase">
-                          Nouveau
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-[6px] bg-[rgba(99,102,241,0.18)] text-[#a5b4fc] tracking-wide uppercase">
+                          Studio
                         </span>
                       </div>
                     </button>
@@ -562,21 +552,21 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                         onOpenCreateMedia?.('audio');
                       }}
                       disabled={isProcessing}
-                      className="w-full flex items-center gap-3 p-2 rounded-xl text-left hover:bg-slate-50 dark:hover:bg-slate-800 transition active:scale-[0.99] group cursor-pointer disabled:opacity-40"
+                      className="w-full min-h-[44px] flex items-center gap-3 p-2 rounded-[12px] text-left hover:bg-[var(--carte-2)] transition active:scale-[0.99] group cursor-pointer disabled:opacity-40"
                       title="Texte vers audio parlé"
                     >
-                      <div className="w-8 h-8 rounded-lg bg-teal-50 dark:bg-teal-950 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0 group-hover:bg-teal-600 group-hover:text-white transition">
+                      <div className="w-8 h-8 rounded-[10px] bg-[rgba(47,211,154,0.16)] text-[var(--ok)] flex items-center justify-center shrink-0">
                         <Mic className="w-4 h-4" />
                       </div>
                       <div className="min-w-0 flex-1 flex items-center justify-between">
                         <div>
-                          <span className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+                          <span className="block text-xs font-semibold text-[var(--texte)]">
                             Voix
                           </span>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">Texte → audio</p>
+                          <p className="text-[11px] text-[var(--texte-doux)]">Texte → audio</p>
                         </div>
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950 text-teal-600 dark:text-teal-400 tracking-wide uppercase">
-                          Nouveau
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-[6px] bg-[rgba(47,211,154,0.16)] text-[var(--ok)] tracking-wide uppercase">
+                          Studio
                         </span>
                       </div>
                     </button>
@@ -589,50 +579,50 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                         onOpenCreateMedia?.('musique');
                       }}
                       disabled={isProcessing}
-                      className="w-full flex items-center gap-3 p-2 rounded-xl text-left hover:bg-slate-50 dark:hover:bg-slate-800 transition active:scale-[0.99] group cursor-pointer disabled:opacity-40"
-                      title="Composition musicale par IA"
+                      className="w-full min-h-[44px] flex items-center gap-3 p-2 rounded-[12px] text-left hover:bg-[var(--carte-2)] transition active:scale-[0.99] group cursor-pointer disabled:opacity-40"
+                      title="Composition musicale dans le Studio"
                     >
-                      <div className="w-8 h-8 rounded-lg bg-purple-50 dark:bg-purple-950 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 group-hover:bg-purple-600 group-hover:text-white transition">
+                      <div className="w-8 h-8 rounded-[10px] bg-[rgba(168,85,247,0.18)] text-[#d8b4fe] flex items-center justify-center shrink-0">
                         <Music className="w-4 h-4" />
                       </div>
                       <div className="min-w-0 flex-1 flex items-center justify-between">
                         <div>
-                          <span className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+                          <span className="block text-xs font-semibold text-[var(--texte)]">
                             Musique
                           </span>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">Morceau musical par IA</p>
+                          <p className="text-[11px] text-[var(--texte-doux)]">Morceau musical IA</p>
                         </div>
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950 text-purple-600 dark:text-purple-400 tracking-wide uppercase">
-                          Nouveau
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-[6px] bg-[rgba(168,85,247,0.18)] text-[#d8b4fe] tracking-wide uppercase">
+                          Studio
                         </span>
                       </div>
                     </button>
                   </div>
                 </div>
 
-                {/* 2. Version tablette et grand écran (md et plus) : boîte de dialogue centrée avec fond assombri */}
+                {/* 2. Version tablette et grand écran : boîte de dialogue centrée */}
                 <div
-                  className="hidden md:fixed md:inset-0 md:z-50 md:flex md:items-center md:justify-center md:bg-black/60 md:backdrop-blur-xs md:p-4 animate-in fade-in duration-200 select-none"
+                  className="hidden md:fixed md:inset-0 md:z-50 md:flex md:items-center md:justify-center md:bg-black/75 md:backdrop-blur-xs md:p-4 animate-in fade-in duration-200 select-none"
                   onClick={() => setIsMenuOpen(false)}
                 >
                   <div
                     ref={desktopMenuRef}
                     onClick={(e) => e.stopPropagation()}
-                    className="w-full max-w-[540px] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200/90 dark:border-slate-800 p-6 animate-in zoom-in-95 duration-200"
+                    className="w-full max-w-[540px] bg-[var(--carte)] rounded-[16px] shadow-2xl border border-[var(--bord-fort)] p-6 animate-in zoom-in-95 duration-200 text-[var(--texte)]"
                     role="dialog"
                     aria-modal="true"
-                    aria-label="Menu d'actions Visora"
+                    aria-label="Menu d'actions Visorax"
                   >
-                    <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 mb-4">
+                    <div className="flex items-center justify-between pb-4 border-b border-[var(--bord)] mb-4">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
+                        <div className="w-9 h-9 rounded-[10px] bg-[var(--accent)] text-white flex items-center justify-center">
                           <Plus className="w-5 h-5" />
                         </div>
                         <div>
-                          <h3 className="font-bold text-base text-slate-900 dark:text-white leading-tight">
-                            Créer avec Visora
+                          <h3 className="font-title font-bold text-base text-[var(--texte)] leading-tight">
+                            Créer avec Visorax
                           </h3>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                          <p className="text-xs text-[var(--texte-doux)]">
                             Choisis une action ou un outil de création
                           </p>
                         </div>
@@ -640,16 +630,14 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                       <button
                         type="button"
                         onClick={() => setIsMenuOpen(false)}
-                        className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                        className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[12px] text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition cursor-pointer"
                         aria-label="Fermer"
                       >
                         <X className="w-5 h-5" />
                       </button>
                     </div>
 
-                    {/* Grille 2 colonnes sur tablette et ordinateur */}
                     <div className="grid grid-cols-2 gap-3">
-                      {/* 1. Ajouter un fichier */}
                       <button
                         type="button"
                         onClick={() => {
@@ -657,41 +645,39 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                           addFileInputRef.current?.click();
                         }}
                         disabled={isProcessing}
-                        className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-left transition cursor-pointer group"
+                        className="p-3.5 rounded-[14px] bg-[var(--fond-2)] hover:bg-[var(--carte-2)] border border-[var(--bord)] hover:border-[var(--bord-fort)] text-left transition cursor-pointer"
                       >
-                        <div className="w-8 h-8 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center mb-2.5 group-hover:bg-slate-800 group-hover:text-white transition">
+                        <div className="w-8 h-8 rounded-[10px] bg-[var(--carte-2)] text-[var(--texte)] flex items-center justify-center mb-2.5">
                           <Paperclip className="w-4 h-4" />
                         </div>
-                        <h4 className="text-xs font-bold text-slate-900 dark:text-white">Ajouter un fichier</h4>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                        <h4 className="font-title text-xs font-bold text-[var(--texte)]">Ajouter un fichier</h4>
+                        <p className="text-[11px] text-[var(--texte-doux)] mt-0.5 leading-snug">
                           Mettre en attente dans la pastille
                         </p>
                       </button>
 
-                      {/* 2. Extract */}
                       <button
                         type="button"
                         onClick={handleExtractClick}
                         disabled={isProcessing}
-                        className="p-3.5 rounded-2xl bg-blue-50/60 dark:bg-blue-950/40 hover:bg-blue-50 dark:hover:bg-blue-950/70 border border-blue-200/80 dark:border-blue-900/60 text-left transition cursor-pointer group"
+                        className="p-3.5 rounded-[14px] bg-[var(--accent-doux)] hover:bg-[rgba(26,92,255,0.22)] border border-[rgba(26,92,255,0.4)] text-left transition cursor-pointer"
                       >
                         <div className="flex items-center justify-between mb-2.5">
-                          <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center">
+                          <div className="w-8 h-8 rounded-[10px] bg-[var(--accent)] text-white flex items-center justify-center">
                             <Zap className="w-4 h-4 fill-current" />
                           </div>
                           {pendingFile && (
-                            <span className="text-[10px] bg-blue-100 dark:bg-blue-900/80 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-md font-bold">
+                            <span className="text-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] px-2 py-0.5 rounded-[6px] font-bold">
                               Prêt
                             </span>
                           )}
                         </div>
-                        <h4 className="text-xs font-bold text-slate-900 dark:text-white">Extract</h4>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                        <h4 className="font-title text-xs font-bold text-[var(--texte)]">Extract</h4>
+                        <p className="text-[11px] text-[var(--texte-doux)] mt-0.5 leading-snug">
                           Convertir un PDF ou photo en Word
                         </p>
                       </button>
 
-                      {/* 3. Créer une image */}
                       <button
                         type="button"
                         onClick={() => {
@@ -699,18 +685,17 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                           onOpenCreateImage?.();
                         }}
                         disabled={isProcessing}
-                        className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-left transition cursor-pointer group"
+                        className="p-3.5 rounded-[14px] bg-[var(--fond-2)] hover:bg-[var(--carte-2)] border border-[var(--bord)] hover:border-[var(--bord-fort)] text-left transition cursor-pointer"
                       >
-                        <div className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-950 text-purple-600 dark:text-purple-400 flex items-center justify-center mb-2.5 group-hover:bg-purple-600 group-hover:text-white transition">
+                        <div className="w-8 h-8 rounded-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center mb-2.5">
                           <ImageIcon className="w-4 h-4" />
                         </div>
-                        <h4 className="text-xs font-bold text-slate-900 dark:text-white">Créer une image</h4>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                        <h4 className="font-title text-xs font-bold text-[var(--texte)]">Créer une image</h4>
+                        <p className="text-[11px] text-[var(--texte-doux)] mt-0.5 leading-snug">
                           Images, affiches et visuels IA
                         </p>
                       </button>
 
-                      {/* 4. Créer une vidéo */}
                       <button
                         type="button"
                         onClick={() => {
@@ -718,18 +703,17 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                           onOpenCreateMedia?.('video');
                         }}
                         disabled={isProcessing}
-                        className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-left transition cursor-pointer group"
+                        className="p-3.5 rounded-[14px] bg-[var(--fond-2)] hover:bg-[var(--carte-2)] border border-[var(--bord)] hover:border-[var(--bord-fort)] text-left transition cursor-pointer"
                       >
-                        <div className="w-8 h-8 rounded-xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-2.5 group-hover:bg-indigo-600 group-hover:text-white transition">
+                        <div className="w-8 h-8 rounded-[10px] bg-[rgba(99,102,241,0.18)] text-[#a5b4fc] flex items-center justify-center mb-2.5">
                           <Video className="w-4 h-4" />
                         </div>
-                        <h4 className="text-xs font-bold text-slate-900 dark:text-white">Créer une vidéo</h4>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-                          Vidéo courte avec ou sans son
+                        <h4 className="font-title text-xs font-bold text-[var(--texte)]">Créer une vidéo</h4>
+                        <p className="text-[11px] text-[var(--texte-doux)] mt-0.5 leading-snug">
+                          Vidéo courte dans le Studio
                         </p>
                       </button>
 
-                      {/* 5. Voix */}
                       <button
                         type="button"
                         onClick={() => {
@@ -737,18 +721,17 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                           onOpenCreateMedia?.('audio');
                         }}
                         disabled={isProcessing}
-                        className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-left transition cursor-pointer group"
+                        className="p-3.5 rounded-[14px] bg-[var(--fond-2)] hover:bg-[var(--carte-2)] border border-[var(--bord)] hover:border-[var(--bord-fort)] text-left transition cursor-pointer"
                       >
-                        <div className="w-8 h-8 rounded-xl bg-teal-100 dark:bg-teal-950 text-teal-600 dark:text-teal-400 flex items-center justify-center mb-2.5 group-hover:bg-teal-600 group-hover:text-white transition">
+                        <div className="w-8 h-8 rounded-[10px] bg-[rgba(47,211,154,0.16)] text-[var(--ok)] flex items-center justify-center mb-2.5">
                           <Mic className="w-4 h-4" />
                         </div>
-                        <h4 className="text-xs font-bold text-slate-900 dark:text-white">Voix</h4>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                        <h4 className="font-title text-xs font-bold text-[var(--texte)]">Voix</h4>
+                        <p className="text-[11px] text-[var(--texte-doux)] mt-0.5 leading-snug">
                           Texte vers audio parlé
                         </p>
                       </button>
 
-                      {/* 6. Musique */}
                       <button
                         type="button"
                         onClick={() => {
@@ -756,13 +739,13 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                           onOpenCreateMedia?.('musique');
                         }}
                         disabled={isProcessing}
-                        className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-left transition cursor-pointer group"
+                        className="p-3.5 rounded-[14px] bg-[var(--fond-2)] hover:bg-[var(--carte-2)] border border-[var(--bord)] hover:border-[var(--bord-fort)] text-left transition cursor-pointer"
                       >
-                        <div className="w-8 h-8 rounded-xl bg-pink-100 dark:bg-pink-950 text-pink-600 dark:text-pink-400 flex items-center justify-center mb-2.5 group-hover:bg-pink-600 group-hover:text-white transition">
+                        <div className="w-8 h-8 rounded-[10px] bg-[rgba(168,85,247,0.18)] text-[#d8b4fe] flex items-center justify-center mb-2.5">
                           <Music className="w-4 h-4" />
                         </div>
-                        <h4 className="text-xs font-bold text-slate-900 dark:text-white">Musique</h4>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                        <h4 className="font-title text-xs font-bold text-[var(--texte)]">Musique</h4>
+                        <p className="text-[11px] text-[var(--texte-doux)] mt-0.5 leading-snug">
                           Morceau musical avec paroles
                         </p>
                       </button>
@@ -773,7 +756,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
             )}
           </div>
 
-          {/* Zone de texte : sans bordure interne, 1 ligne au départ, min-h 36 px, leading 24 px, py 6 px, px 8 px, font 16 px, max-h 120 px */}
+          {/* Zone de texte : >= 16px */}
           <textarea
             ref={textareaRef}
             value={inputText}
@@ -783,19 +766,19 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
             placeholder="Écris un message ou ajoute un fichier…"
             disabled={isProcessing}
             rows={1}
-            className="flex-1 bg-transparent text-[16px] leading-[24px] text-slate-800 placeholder:text-slate-400 focus:outline-none resize-none min-h-[36px] max-h-[120px] py-[6px] px-2 block"
-            style={{ height: '36px' }}
+            className="flex-1 bg-transparent text-[16px] leading-[24px] text-[var(--texte)] placeholder:text-[#6f84ab] focus:outline-none resize-none min-h-[44px] max-h-[120px] py-[10px] px-2 block"
+            style={{ height: '44px' }}
           />
 
-          {/* Bouton rond d'envoi de 36 px (w-9 h-9) avec icône de 20 px */}
+          {/* Bouton rond d'envoi */}
           <button
             type="button"
             onClick={handleSendText}
             disabled={!canSendText}
-            className={`w-9 h-9 rounded-full shrink-0 flex items-center justify-center transition ${
+            className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-[12px] shrink-0 flex items-center justify-center transition ${
               canSendText
-                ? 'bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-xs cursor-pointer active:scale-95'
-                : 'bg-slate-100 text-slate-300 cursor-not-allowed'
+                ? 'bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white shadow-xs cursor-pointer active:scale-95'
+                : 'bg-[var(--carte-2)] text-[#5d7196] cursor-not-allowed'
             }`}
             title={canSendText ? 'Envoyer le message' : 'Saisis un message pour envoyer'}
             aria-label="Envoyer"
@@ -805,8 +788,8 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         </div>
       </div>
 
-      {/* Texte d'aide : 1 seule ligne sous la carte, 11 px, couleur grise, centré */}
-      <p className="mt-1 text-center text-[11px] text-slate-400 truncate px-2 select-none">
+      {/* Texte d'aide */}
+      <p className="mt-1.5 text-center text-[11px] text-[var(--texte-doux)]/80 truncate px-2 select-none">
         1 crédit = 1 page · PDF, JPG ou PNG · 20 pages et 20 Mo maximum
       </p>
     </div>

@@ -8,8 +8,7 @@ import {
   AlertTriangle,
   Loader2,
   X,
-  User,
-  Filter
+  User
 } from 'lucide-react';
 import type { AdminJournalEntry, AdminUserSummary } from '../../types';
 import { fetchAdminJournal, fetchAdminUsers } from '../../services/adminApi';
@@ -153,62 +152,62 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
         return {
           label: 'Crédits ajoutés',
           className:
-            'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/50'
+            'bg-[var(--ok)]/15 text-[var(--ok)] border border-[var(--ok)]/30'
         };
       case 'retrait_credits':
         return {
           label: 'Crédits retirés',
           className:
-            'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900/50'
+            'bg-[var(--avertissement-fond)] text-[var(--alerte)] border border-[var(--avertissement-bordure)]'
         };
       case 'blocage':
       case 'bloquage':
         return {
           label: 'Compte bloqué',
           className:
-            'bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900/50'
+            'bg-[var(--danger-fond)] text-[var(--danger-texte)] border border-[var(--danger-bordure)]'
         };
       case 'deblocage':
         return {
           label: 'Compte débloqué',
           className:
-            'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/50'
+            'bg-[var(--ok)]/15 text-[var(--ok)] border border-[var(--ok)]/30'
         };
       case 'annonce_creee':
         return {
           label: 'Annonce créée',
           className:
-            'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/50'
+            'bg-[var(--accent-doux)] text-[#93c5fd] border border-[var(--accent)]/30'
         };
       case 'annonce_modifiee':
         return {
           label: 'Annonce modifiée',
           className:
-            'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/50'
+            'bg-[var(--accent-doux)] text-[#93c5fd] border border-[var(--accent)]/30'
         };
       case 'annonce_activee':
         return {
           label: 'Annonce activée',
           className:
-            'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/50'
+            'bg-[var(--accent-doux)] text-[#93c5fd] border border-[var(--accent)]/30'
         };
       case 'annonce_desactivee':
         return {
           label: 'Annonce désactivée',
           className:
-            'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/50'
+            'bg-[var(--accent-doux)] text-[#93c5fd] border border-[var(--accent)]/30'
         };
       case 'annonce_supprimee':
         return {
           label: 'Annonce supprimée',
           className:
-            'bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900/50'
+            'bg-[var(--danger-fond)] text-[var(--danger-texte)] border border-[var(--danger-bordure)]'
         };
       default:
         return {
           label: action ? action.replace(/_/g, ' ') : 'Action',
           className:
-            'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+            'bg-[var(--carte-2)] text-[var(--texte-doux)] border border-[var(--bord-fort)]'
         };
     }
   };
@@ -356,14 +355,14 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
   const canNext = decalage + LIMITE < total;
 
   return (
-    <div className="space-y-4 max-w-5xl mx-auto">
+    <div className="space-y-4 max-w-5xl mx-auto text-[var(--texte)]">
       {/* 1. En-tête : Titre + Boutons Actualiser et Exporter CSV */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
+          <h2 className="font-title text-base font-bold text-[var(--texte)] leading-tight">
             Journal d'audit
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs text-[var(--texte-doux)] mt-0.5">
             Historique complet des actions d'administration avec traçabilité des comptes
           </p>
         </div>
@@ -373,7 +372,7 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
             type="button"
             onClick={handleExportCsv}
             disabled={journal.length === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs transition active:scale-95 cursor-pointer disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-xs font-semibold text-[var(--texte)] transition active:scale-95 cursor-pointer disabled:opacity-40"
             title="Exporter la page actuelle en CSV"
           >
             <Download className="w-3.5 h-3.5" />
@@ -384,7 +383,7 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
             type="button"
             onClick={() => loadJournalData(decalage, actionFilter, selectedUser?.id || '')}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-semibold shadow-2xs transition active:scale-95 cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50"
             title="Actualiser le journal"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -394,11 +393,11 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
       </div>
 
       {/* 2. Filtres au-dessus */}
-      <div className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 p-3 sm:p-4 shadow-2xs space-y-3">
+      <div className="bg-[var(--carte)] rounded-[14px] border border-[var(--bord)] p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-col md:flex-row md:items-center gap-3">
           {/* Liste déroulante des actions */}
           <div className="w-full md:w-60 shrink-0">
-            <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+            <label className="block text-[11px] font-semibold text-[var(--texte-doux)] mb-1">
               Action
             </label>
             <select
@@ -407,7 +406,7 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
                 setActionFilter(e.target.value);
                 setDecalage(0);
               }}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-2 focus:ring-blue-500 cursor-pointer"
+              className="w-full min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--fond)] border border-[var(--bord-fort)] text-base sm:text-sm font-medium text-[var(--texte)] focus:outline-none focus:border-[var(--accent)] cursor-pointer"
             >
               <option value="">Toutes les actions</option>
               {availableActions.map((act) => (
@@ -447,20 +446,20 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
 
           {/* Filtre Compte concerné avec recherche */}
           <div ref={searchContainerRef} className="flex-1 relative">
-            <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+            <label className="block text-[11px] font-semibold text-[var(--texte-doux)] mb-1">
               Compte
             </label>
 
             {selectedUser ? (
-              <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 text-xs font-semibold text-blue-900 dark:text-blue-200">
+              <div className="min-h-[44px] flex items-center justify-between px-3 py-2 rounded-[12px] bg-[var(--accent-doux)] border border-[var(--accent)]/35 text-xs font-semibold text-[var(--texte)]">
                 <div className="flex items-center gap-2 truncate">
-                  <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <User className="w-3.5 h-3.5 text-[#93c5fd] shrink-0" />
                   <span className="truncate">{selectedUser.label}</span>
                 </div>
                 <button
                   type="button"
                   onClick={handleClearUserFilter}
-                  className="p-1 rounded-md hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-600 dark:text-blue-300 cursor-pointer ml-1"
+                  className="p-1.5 rounded-[8px] hover:bg-black/20 text-[#93c5fd] cursor-pointer ml-1"
                   title="Retirer ce filtre"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -468,7 +467,7 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
               </div>
             ) : (
               <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-[var(--texte-tres-discret)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={userSearchText}
@@ -477,15 +476,15 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
                     if (userSuggestions.length > 0) setShowSuggestions(true);
                   }}
                   placeholder="Filtrer par compte (nom ou e-mail)…"
-                  className="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+                  className="w-full min-h-[44px] pl-9 pr-8 py-2 rounded-[12px] bg-[var(--fond)] border border-[var(--bord-fort)] text-base sm:text-sm text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] focus:outline-none focus:border-[var(--accent)]"
                 />
                 {searchingUsers && (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 )}
 
                 {/* Suggestions déroulantes */}
                 {showSuggestions && userSuggestions.length > 0 && (
-                  <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl z-30 max-h-56 overflow-y-auto">
+                  <div className="absolute top-full left-0 right-0 mt-1 bg-[var(--carte)] border border-[var(--bord-fort)] rounded-[12px] shadow-2xl z-30 max-h-56 overflow-y-auto">
                     {userSuggestions.map((u) => {
                       const name = [u.prenoms, u.nom].filter(Boolean).join(' ');
                       return (
@@ -493,13 +492,13 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
                           key={u.id}
                           type="button"
                           onClick={() => handleSelectUser(u)}
-                          className="w-full text-left px-3 py-2 text-xs hover:bg-slate-50 dark:hover:bg-slate-800 border-b border-slate-100 dark:border-slate-800/60 last:border-0 cursor-pointer"
+                          className="w-full text-left px-3 py-2.5 text-xs hover:bg-[var(--carte-2)] border-b border-[var(--bord)] last:border-0 cursor-pointer"
                         >
-                          <div className="font-semibold text-slate-900 dark:text-white truncate">
+                          <div className="font-semibold text-[var(--texte)] truncate">
                             {name || u.email}
                           </div>
                           {name && (
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            <div className="text-[11px] text-[var(--texte-doux)] truncate">
                               {u.email}
                             </div>
                           )}
@@ -518,7 +517,7 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
               <button
                 type="button"
                 onClick={handleClearAllFilters}
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-2 min-h-[44px] rounded-[12px] text-xs font-semibold text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
                 <span>Effacer les filtres</span>
@@ -530,15 +529,15 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
 
       {/* 3. Message d'erreur */}
       {error && (
-        <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs flex items-center justify-between gap-2 shadow-2xs">
+        <div className="p-3.5 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-red-600 dark:text-red-400" />
+            <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--erreur)]" />
             <span>{error}</span>
           </div>
           <button
             type="button"
             onClick={() => loadJournalData(decalage, actionFilter, selectedUser?.id || '')}
-            className="px-2.5 py-1 rounded-lg bg-red-100 dark:bg-red-900/50 hover:bg-red-200 font-semibold cursor-pointer text-xs shrink-0"
+            className="px-3 py-1.5 min-h-[36px] rounded-[10px] bg-black/20 hover:bg-black/30 font-semibold cursor-pointer text-xs shrink-0"
           >
             Réessayer
           </button>
@@ -546,10 +545,10 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
       )}
 
       {/* 4. Tableau (sur ordinateur >= 768 px) */}
-      <div className="hidden md:block bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-2xs overflow-hidden">
+      <div className="hidden md:block bg-[var(--carte)] rounded-[14px] border border-[var(--bord)] overflow-hidden">
         <table className="w-full text-left text-xs border-collapse">
           <thead>
-            <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-semibold">
+            <tr className="bg-[var(--fond-2)] border-b border-[var(--bord)] text-[var(--texte-doux)] font-semibold">
               <th className="py-3 px-3.5 whitespace-nowrap w-36">Date</th>
               <th className="py-3 px-3.5 whitespace-nowrap w-40">Action</th>
               <th className="py-3 px-3.5 whitespace-nowrap w-44">Administrateur</th>
@@ -557,17 +556,17 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
               <th className="py-3 px-3.5">Détails</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          <tbody className="divide-y divide-[var(--bord)]">
             {loading && journal.length === 0 ? (
               <tr>
-                <td colSpan={5} className="py-12 text-center text-slate-400">
-                  <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-600" />
+                <td colSpan={5} className="py-12 text-center text-[var(--texte-doux)]">
+                  <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[var(--accent)]" />
                   Chargement du journal…
                 </td>
               </tr>
             ) : journal.length === 0 ? (
               <tr>
-                <td colSpan={5} className="py-12 text-center text-slate-400">
+                <td colSpan={5} className="py-12 text-center text-[var(--texte-doux)]">
                   Aucune action pour ces filtres
                 </td>
               </tr>
@@ -578,29 +577,29 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
                 return (
                   <tr
                     key={item.id}
-                    className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors"
+                    className="hover:bg-[var(--carte-2)] transition-colors"
                   >
-                    <td className="py-3 px-3.5 text-slate-500 dark:text-slate-400 whitespace-nowrap font-mono text-[11px]">
+                    <td className="py-3 px-3.5 text-[var(--texte-doux)] whitespace-nowrap font-mono text-[11px]">
                       {formatJournalDate(item.created_at)}
                     </td>
                     <td className="py-3 px-3.5 whitespace-nowrap">
                       <span
-                        className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badge.className}`}
+                        className={`inline-block px-2.5 py-0.5 rounded-[8px] text-[11px] font-semibold ${badge.className}`}
                       >
                         {badge.label}
                       </span>
                     </td>
-                    <td className="py-3 px-3.5 text-slate-600 dark:text-slate-300 truncate max-w-[160px]">
+                    <td className="py-3 px-3.5 text-[var(--texte-doux)] truncate max-w-[160px]">
                       {item.admin_email || '—'}
                     </td>
                     <td className="py-3 px-3.5">
                       {hasCible ? (
                         item.cible_supprimee ? (
                           <div>
-                            <div className="font-semibold text-slate-700 dark:text-slate-300">
+                            <div className="font-semibold text-[var(--texte)]">
                               {item.cible_nom || 'Compte sans nom'}
                             </div>
-                            <div className="text-[11px] text-slate-400 italic">compte supprimé</div>
+                            <div className="text-[11px] text-[var(--texte-tres-discret)] italic">compte supprimé</div>
                           </div>
                         ) : item.cible_user_id ? (
                           <button
@@ -609,32 +608,32 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
                             className="text-left group cursor-pointer"
                             title="Ouvrir la fiche de cet utilisateur"
                           >
-                            <div className="font-semibold text-blue-600 dark:text-blue-400 group-hover:underline truncate max-w-[180px]">
+                            <div className="font-semibold text-[#93c5fd] group-hover:underline truncate max-w-[180px]">
                               {item.cible_nom || item.cible_email || 'Utilisateur'}
                             </div>
                             {item.cible_nom && item.cible_email && (
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[180px]">
+                              <div className="text-[11px] text-[var(--texte-doux)] truncate max-w-[180px]">
                                 {item.cible_email}
                               </div>
                             )}
                           </button>
                         ) : (
                           <div>
-                            <div className="font-semibold text-slate-800 dark:text-slate-200">
+                            <div className="font-semibold text-[var(--texte)]">
                               {item.cible_nom || item.cible_email}
                             </div>
                             {item.cible_nom && item.cible_email && (
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                              <div className="text-[11px] text-[var(--texte-doux)]">
                                 {item.cible_email}
                               </div>
                             )}
                           </div>
                         )
                       ) : (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-[var(--texte-tres-discret)]">—</span>
                       )}
                     </td>
-                    <td className="py-3 px-3.5 text-slate-700 dark:text-slate-300 font-medium">
+                    <td className="py-3 px-3.5 text-[var(--texte)] font-medium">
                       {formatJournalDetails(item)}
                     </td>
                   </tr>
@@ -648,12 +647,12 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
       {/* 5. Vue mobile (< 768 px) : une carte par ligne, aucun défilement horizontal */}
       <div className="md:hidden space-y-2.5">
         {loading && journal.length === 0 ? (
-          <div className="py-10 text-center text-slate-400 bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
-            <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-600" />
+          <div className="py-10 text-center text-[var(--texte-doux)] bg-[var(--carte)] rounded-[14px] border border-[var(--bord)] p-6">
+            <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[var(--accent)]" />
             Chargement du journal…
           </div>
         ) : journal.length === 0 ? (
-          <div className="py-10 text-center text-slate-400 bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+          <div className="py-10 text-center text-[var(--texte-doux)] bg-[var(--carte)] rounded-[14px] border border-[var(--bord)] p-6">
             Aucune action pour ces filtres
           </div>
         ) : (
@@ -663,15 +662,15 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
             return (
               <div
                 key={item.id}
-                className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 p-3.5 shadow-2xs space-y-2 text-xs"
+                className="bg-[var(--carte)] rounded-[14px] border border-[var(--bord)] p-3.5 space-y-2 text-xs"
               >
                 {/* En-tête de carte : Date + Badge action */}
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="font-mono text-[11px] text-[var(--texte-doux)]">
                     {formatJournalDate(item.created_at)}
                   </span>
                   <span
-                    className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${badge.className}`}
+                    className={`inline-block px-2.5 py-0.5 rounded-[8px] text-[10px] font-semibold shrink-0 ${badge.className}`}
                   >
                     {badge.label}
                   </span>
@@ -679,22 +678,22 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
 
                 {/* Compte concerné */}
                 {hasCible && (
-                  <div className="pt-1 border-t border-slate-100 dark:border-slate-800 flex items-start gap-1.5">
-                    <span className="text-slate-500 dark:text-slate-400 shrink-0">Compte :</span>
+                  <div className="pt-1.5 border-t border-[var(--bord)] flex items-start gap-1.5">
+                    <span className="text-[var(--texte-doux)] shrink-0">Compte :</span>
                     {item.cible_supprimee ? (
-                      <span className="italic text-slate-400">
+                      <span className="italic text-[var(--texte-tres-discret)]">
                         {item.cible_nom || 'Compte'} (compte supprimé)
                       </span>
                     ) : item.cible_user_id ? (
                       <button
                         type="button"
                         onClick={() => onOpenUser(item.cible_user_id!)}
-                        className="text-left font-semibold text-blue-600 dark:text-blue-400 underline cursor-pointer truncate"
+                        className="text-left font-semibold text-[#93c5fd] underline cursor-pointer truncate"
                       >
                         {item.cible_nom ? `${item.cible_nom} (${item.cible_email})` : item.cible_email}
                       </button>
                     ) : (
-                      <span className="font-semibold text-slate-700 dark:text-slate-300 truncate">
+                      <span className="font-semibold text-[var(--texte)] truncate">
                         {item.cible_nom ? `${item.cible_nom} (${item.cible_email})` : item.cible_email}
                       </span>
                     )}
@@ -702,15 +701,15 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
                 )}
 
                 {/* Administrateur */}
-                <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 text-[11px]">
+                <div className="flex items-center gap-1.5 text-[var(--texte-doux)] text-[11px]">
                   <span>Par :</span>
-                  <span className="font-medium text-slate-700 dark:text-slate-300">
+                  <span className="font-medium text-[var(--texte)]">
                     {item.admin_email || '—'}
                   </span>
                 </div>
 
                 {/* Détails */}
-                <div className="pt-1 border-t border-slate-100 dark:border-slate-800 text-slate-800 dark:text-slate-200 font-medium">
+                <div className="pt-1.5 border-t border-[var(--bord)] text-[var(--texte)] font-medium">
                   {formatJournalDetails(item)}
                 </div>
               </div>
@@ -721,7 +720,7 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
 
       {/* 6. Pagination : 50 par page */}
       <div className="flex items-center justify-between pt-2 px-1">
-        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+        <span className="text-xs font-semibold text-[var(--texte-doux)]">
           {paginationText}
         </span>
 
@@ -730,7 +729,7 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
             type="button"
             onClick={() => setDecalage((prev) => Math.max(0, prev - LIMITE))}
             disabled={!canPrev || loading}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs transition active:scale-95 cursor-pointer disabled:opacity-40"
+            className="inline-flex items-center gap-1 px-3 py-2 min-h-[44px] rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-xs font-semibold text-[var(--texte)] transition active:scale-95 cursor-pointer disabled:opacity-40"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
             <span>Précédent</span>
@@ -740,7 +739,7 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
             type="button"
             onClick={() => setDecalage((prev) => prev + LIMITE)}
             disabled={!canNext || loading}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs transition active:scale-95 cursor-pointer disabled:opacity-40"
+            className="inline-flex items-center gap-1 px-3 py-2 min-h-[44px] rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-xs font-semibold text-[var(--texte)] transition active:scale-95 cursor-pointer disabled:opacity-40"
           >
             <span>Suivant</span>
             <ChevronRight className="w-3.5 h-3.5" />

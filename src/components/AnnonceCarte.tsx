@@ -137,26 +137,26 @@ export const AnnonceCarte: React.FC<AnnonceCarteProps> = ({
     switch (type) {
       case 'info':
         return (
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#DBEAFE] dark:bg-[#1E3A8A] text-[#0F172A] dark:text-[#F8FAFC]">
+          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[var(--accent-doux)] border border-[rgba(26,92,255,0.35)] text-[#8fb3ff]">
             Info
           </span>
         );
       case 'nouveaute':
         return (
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#2563EB] dark:bg-[#3B82F6] text-white">
+          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[var(--accent)] text-white">
             Nouveauté
           </span>
         );
       case 'promo':
         return (
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#FFB020] text-[#0F172A]">
+          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[var(--alerte)] text-[#06101f]">
             Promo
           </span>
         );
       case 'important':
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FEE2E2] dark:bg-red-950/70 text-[#991B1B] dark:text-red-200">
-            <AlertTriangle className="w-3.5 h-3.5 text-[#991B1B] dark:text-red-300 stroke-[2.5]" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--danger-texte)]">
+            <AlertTriangle className="w-3.5 h-3.5 text-[var(--erreur)] stroke-[2.5]" aria-hidden="true" />
             <span>Important</span>
           </span>
         );
@@ -174,7 +174,7 @@ export const AnnonceCarte: React.FC<AnnonceCarteProps> = ({
       aria-labelledby="annonce-titre"
       data-annonce-dialog="true"
       tabIndex={-1}
-      className={`w-full max-w-[420px] rounded-[24px] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xl p-5 sm:p-6 flex flex-col items-center text-center select-none outline-none max-h-[85dvh] ${
+      className={`w-full max-w-[420px] rounded-[20px] bg-[var(--carte)] border border-[var(--bord-fort)] shadow-2xl p-5 sm:p-6 flex flex-col items-center text-center select-none outline-none max-h-[85dvh] ${
         inline
           ? ''
           : prefersReducedMotion
@@ -196,14 +196,14 @@ export const AnnonceCarte: React.FC<AnnonceCarteProps> = ({
       {/* 3. Titre en Sora 700, 22 px */}
       <h2
         id="annonce-titre"
-        className="text-[22px] font-bold text-slate-900 dark:text-white leading-tight tracking-tight mb-3 font-['Sora',sans-serif] shrink-0 max-w-full break-words"
+        className="font-title text-[22px] font-bold text-[var(--texte)] leading-tight tracking-tight mb-3 shrink-0 max-w-full break-words"
       >
         {titre}
       </h2>
 
-      {/* 4. Message en texte simple : white-space: pre-line, JAMAIS de HTML (affiche texte brut y compris < >) */}
+      {/* 4. Message en texte simple : white-space: pre-line, JAMAIS de HTML */}
       <div className="w-full flex-1 min-h-0 overflow-y-auto mb-5 pr-1 text-center">
-        <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line break-words select-text">
+        <p className="text-sm text-[var(--texte-doux)] leading-relaxed whitespace-pre-line break-words select-text">
           {message}
         </p>
       </div>
@@ -216,7 +216,7 @@ export const AnnonceCarte: React.FC<AnnonceCarteProps> = ({
             ref={primaryButtonRef}
             type="button"
             onClick={handleCloseClick}
-            className="w-full min-h-[44px] h-[44px] px-5 rounded-xl bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold text-sm flex items-center justify-center transition active:scale-[0.98] cursor-pointer shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+            className="w-full min-h-[44px] h-[44px] px-5 rounded-[14px] bg-[var(--erreur)] hover:brightness-110 text-white font-bold text-sm flex items-center justify-center transition active:scale-[0.98] cursor-pointer shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--erreur)]"
           >
             J'ai compris
           </button>
@@ -227,10 +227,10 @@ export const AnnonceCarte: React.FC<AnnonceCarteProps> = ({
               ref={primaryButtonRef}
               type="button"
               onClick={handleActionClick}
-              className={`w-full min-h-[44px] h-[44px] px-5 rounded-xl font-bold text-sm flex items-center justify-center transition active:scale-[0.98] cursor-pointer shadow-xs focus-visible:outline-none focus-visible:ring-2 ${
+              className={`w-full min-h-[44px] h-[44px] px-5 rounded-[14px] font-bold text-sm flex items-center justify-center transition active:scale-[0.98] cursor-pointer shadow-xs focus-visible:outline-none focus-visible:ring-2 ${
                 type === 'promo'
-                  ? 'bg-[#FFB020] hover:bg-[#F59E0B] active:bg-[#D97706] text-[#0F172A] focus-visible:ring-amber-500'
-                  : 'bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] text-white focus-visible:ring-blue-500'
+                  ? 'bg-[var(--alerte)] hover:brightness-110 text-[#06101f] focus-visible:ring-[var(--alerte)]'
+                  : 'bg-[var(--accent)] hover:bg-[var(--accent-survol)] active:bg-[var(--accent-actif)] text-white focus-visible:ring-[var(--accent)]'
               }`}
             >
               {boutonLibelle}
@@ -238,7 +238,7 @@ export const AnnonceCarte: React.FC<AnnonceCarteProps> = ({
             <button
               type="button"
               onClick={handleCloseClick}
-              className="w-full min-h-[44px] h-[44px] px-4 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+              className="w-full min-h-[44px] h-[44px] px-4 rounded-[14px] text-sm font-semibold text-[var(--texte-doux)] hover:text-[var(--texte)] bg-[var(--fond-2)] hover:bg-[var(--carte-2)] border border-[var(--bord)] transition active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bord-fort)]"
             >
               Fermer
             </button>
@@ -249,7 +249,7 @@ export const AnnonceCarte: React.FC<AnnonceCarteProps> = ({
             ref={primaryButtonRef}
             type="button"
             onClick={handleCloseClick}
-            className="w-full min-h-[44px] h-[44px] px-5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:bg-slate-300 dark:active:bg-slate-600 text-slate-800 dark:text-slate-200 font-semibold text-sm flex items-center justify-center transition active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="w-full min-h-[44px] h-[44px] px-5 rounded-[14px] bg-[var(--carte-2)] hover:bg-[var(--fond-2)] border border-[var(--bord-fort)] text-[var(--texte)] font-semibold text-sm flex items-center justify-center transition active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
           >
             Fermer
           </button>
@@ -267,7 +267,7 @@ export const AnnonceCarte: React.FC<AnnonceCarteProps> = ({
   return (
     <div
       onClick={handleBackdropClick}
-      className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-2xs select-none ${
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs select-none ${
         prefersReducedMotion ? '' : 'transition-opacity duration-150 animate-in fade-in'
       }`}
       style={{
