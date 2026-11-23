@@ -1,0 +1,262 @@
+=== PROMPT GOOGLE AI STUDIO — « TRANSCRIPTION » : AUDIO VERS TEXTE, DESIGN MESSAGE VOCAL WHATSAPP (Visorax Studio) ===
+(Le serveur est DÉJÀ prêt : fonction « transcrire », table « transcriptions », stockage « audios », débit et remboursement des crédits. Rien à installer côté serveur. À coller APRÈS le prompt de réorganisation de la navigation.)
+
+OBJECTIF
+L'onglet « Transcription » permet à l'utilisateur d'envoyer un audio (enregistré avec le micro, ou un fichier importé, par exemple un message vocal WhatsApp), de le transformer en TEXTE, puis de télécharger ce texte en document WORD (.docx) ou en IMAGE (PNG, avec mise en page). L'interface s'inspire des messages vocaux de WhatsApp (structure et gestes ; ne copie ni logo ni nom ; garde les couleurs et la police de Visorax).
+
+DÉROULEMENT POUR L'UTILISATEUR
+1. Il enregistre (maintien du bouton micro) ou importe un audio.
+2. Il voit une bulle de message vocal (lecteur avec forme d'onde), choisit la langue et « distinguer les locuteurs » si besoin, voit le coût, puis appuie sur « Transcrire ».
+3. Une bulle « Transcription en cours… » (3 points animés) apparaît, puis le texte arrive dans une bulle de réponse.
+4. Sous le texte : Copier · Word · Image · Partager. « Mise en page » ouvre une fenêtre pour choisir le modèle de page avant le téléchargement.
+
+AFFICHAGE (design message vocal WhatsApp)
+- Écran en fil de discussion, le plus ancien en haut, le plus récent en bas, défilement automatique vers le bas ; fond de l'écran légèrement texturé/dégradé sombre (--fond) ; en-tête « Audio → Texte » avec le solde de crédits.
+- Bulle de message vocal (côté droit, couleur --accent-doux, bordure --accent, coins 18 px dont un coin « queue » plus petit en bas à droite) : à gauche un bouton rond ▶/⏸ (44 px), puis la FORME D'ONDE (48 barres, arrondies, la partie déjà lue en --accent plein, le reste en gris-bleu), un curseur rond qui avance, puis la durée (« 0:42 », qui devient le temps écoulé pendant la lecture). À droite du bas : l'heure et les coches (✓ envoyé ; ✓✓ gris = transcription en cours ; ✓✓ bleues = transcription terminée). Un bouton de vitesse en pastille « 1× → 1,5× → 2× » à côté du bouton lecture (change la vitesse de lecture).
+- Bulle de réponse (côté gauche, --carte, bordure --bord, coin « queue » en bas à gauche, avatar rond de la mascotte Visorax) :
+  • en cours : trois points qui rebondissent (indicateur « écrit… » façon WhatsApp) + le texte « Transcription en cours… » ;
+  • terminé : étiquette « Transcription », puis le texte (sélectionnable, retours à la ligne respectés ; si l'option locuteurs est active et que `segments` est reçu : un bloc par tour avec « Locuteur 1 », « Locuteur 2 », l'heure du tour en petit gris, et une couleur différente par locuteur) ;
+  • échec : message d'erreur du serveur (les crédits sont déjà rendus) avec bouton « Réessayer ».
+  • pied de la bulle : une rangée de boutons ronds/pastilles (44 px) : Copier, Word, Image, Partager (navigator.share si disponible), « Mise en page ».
+- Zone de saisie du bas (style WhatsApp) :
+  • Repos : à gauche un bouton 📎 (importer un audio : accept="audio/*,.opus,.ogg,.m4a,.mp3,.wav,.aac"), au centre une pastille de texte non éditable « Maintiens le micro pour enregistrer ou importe un audio », à droite un GRAND bouton micro rond (56 px, --accent).
+  • Enregistrement (le bouton micro est MAINTENU : événements pointeur, setPointerCapture) : la barre devient : point rouge clignotant + chronomètre (0:07) + forme d'onde en direct (alimentée par onNiveau) + texte « ◀ Glisse pour annuler » ; glisser vers la gauche de plus de 80 px annule (vibration légère si disponible) ; glisser vers le haut de plus de 70 px VERROUILLE l'enregistrement (le doigt peut se lever ; apparaissent alors les boutons 🗑 annuler et ■ arrêter) ; relâcher sans glisser = arrêt de l'enregistrement et passage à l'aperçu.
+    Arrêt automatique à 15:00 (avertissement visuel à 14:00). Touche accessible : un appui court (moins de 400 ms) sur le micro affiche « Maintiens pour enregistrer » ET démarre quand même un enregistrement verrouillé, pour les utilisateurs qui ne peuvent pas maintenir.
+  • Aperçu avant envoi (après un enregistrement ou un import) : une carte au-dessus de la zone de saisie avec la bulle de lecture (écouter avant d'envoyer), la durée, le coût « ≈ N crédits » (calculé comme ceil(durée en secondes / 60) × options.cout_par_minute, affiché sur le bouton), une liste de langue (Détection automatique par défaut, puis les langues renvoyées par `options.langues`, avec leurs noms en français), l'interrupteur « Distinguer les locuteurs », le bouton 🗑 (jeter) et le gros bouton « Transcrire ➤ ». Note sous la liste de langue : « Qualité variable pour les langues locales (éwé, kabiyè…) : non garantie. »
+  • Solde insuffisant : le bouton devient « Recharger » (ouvre le même écran de recharge que le reste de l'app).
+- États : 100 % mobile d'abord (360 px), aucun défilement horizontal, textes ≥ 16 px dans les champs, zones tactiles ≥ 44 px, `env(safe-area-inset-bottom)`.
+- Si le micro est refusé ou indisponible (iframe d'AI Studio, navigateur ancien) : message clair « Le micro n'est pas disponible ici. Importe un fichier audio à la place. » et le bouton 📎 reste utilisable. Ne bloque jamais l'écran.
+
+APPELS SERVEUR (client Supabase de l'utilisateur connecté)
+- Options : supabase.functions.invoke('transcrire', { body: { action: 'options' } }) → { cout_par_minute, duree_max_s (900), langues:[codes], format:'wav' }. Appelle-le une fois à l'ouverture de l'onglet ; n'écris aucun prix en dur.
+- Envoi : (1) convertir l'audio en WAV avec `convertirEnWav` (code ci-dessous) ; refuse si duree > options.duree_max_s (« L'audio dépasse 15 minutes ») ou si le fichier importé dépasse 60 Mo (« Fichier trop lourd ») ; (2) déposer le WAV : `supabase.storage.from('audios').upload(`${userId}/${crypto.randomUUID()}.wav`, blob, { contentType: 'audio/wav' })` (le chemin DOIT commencer par l'id de l'utilisateur et finir par .wav) ; (3) appeler `supabase.functions.invoke('transcrire', { body: { action: 'demarrer', audio_chemin, langue?, locuteurs?, nom? } })` → { id, statut:'en_cours', cout, duree_s, credits_restants }. Mets à jour le solde avec credits_restants. `langue` = code (« fr ») ou rien pour la détection automatique ; `locuteurs` = true/false ; `nom` = nom du fichier ou « Audio du <date> à <heure> ».
+- Erreurs du serveur (affiche `error` tel quel) : code 'CREDITS_INSUFFISANTS' (402) → proposer Recharger ; code 'EMAIL_NON_CONFIRME' (403) → ouvrir la fenêtre existante de confirmation d'e-mail ; 429 → limites atteintes ; 400 → message à afficher. Si l'envoi du fichier échoue, aucun crédit n'est débité.
+- Suivi : { action:'statut', id } toutes les 4 s tant que statut = 'en_cours' → { statut:'en_cours'|'termine'|'echec', texte, segments:[{locuteur, debut, texte}]|null, duree_s, cout, langue, nom, created_at, error? }. S'arrête sur 'termine' ou 'echec'. Si l'utilisateur quitte l'écran, reprends le suivi à son retour pour toute transcription 'en_cours'.
+- Historique : supabase.from('transcriptions').select('id, statut, nom, duree_s, cout, langue, locuteurs, texte, segments, audio_chemin, created_at').order('created_at', { ascending: false }).range(0, 19) (puis « Charger plus » en haut du fil) ; affiche-les dans le fil (voix + réponse). Pour écouter un audio de l'historique : `supabase.storage.from('audios').createSignedUrl(audio_chemin, 3600)` au moment du clic sur ▶. Les anciens audios n'ont pas de forme d'onde enregistrée : dessine une forme d'onde pseudo-aléatoire stable (graine = id) tant que l'audio n'est pas chargé, puis la vraie si disponible.
+- Supprimer (menu ⋯ ou appui long sur une bulle, avec confirmation) : `supabase.from('transcriptions').delete().eq('id', id)` puis `supabase.storage.from('audios').remove([audio_chemin])` ; refusé par la base si la transcription est en cours (désactive l'action dans ce cas).
+- La section « Transcriptions » de l'onglet Historique affiche la même liste (cartes : nom, durée, date, extrait du texte, boutons Ouvrir (ramène dans le fil à cette bulle), Word, Image, Supprimer).
+
+EXPORT : MODÈLES DE MISE EN PAGE (aucun serveur, tout dans le navigateur)
+Fenêtre « Mise en page » (plein écran sur mobile) : aperçu de la première page en direct, et les réglages :
+- Modèle : « Note » (titre, date, texte), « Compte rendu » (titre, date, durée, langue, tours de parole par locuteur si disponibles), « Lettre » (date à droite, « Objet : », texte).
+- Nom du document (champ texte, par défaut le nom de la transcription ; n'est PAS enregistré en base, il sert au titre du fichier).
+- Police : Poppins (image) / Calibri (Word) par défaut + 3 autres au choix (Georgia, Arial, Times New Roman pour Word ; pour l'image : Poppins, Georgia, Arial, Times New Roman) ; taille 10 à 16 pt ; couleur d'accent (6 pastilles + libre).
+- Boutons « Télécharger Word (.docx) » et « Télécharger Image » (PNG ; s'il y a plusieurs pages : proposer « Télécharger en ZIP » avec la bibliothèque jszip chargée à la demande, et aussi « page par page »). Noms de fichier : <nom-sans-accents-ni-espaces>.docx / .png / .zip.
+- Boutons « Copier le texte » et « Télécharger .txt » également disponibles.
+Utilise EXACTEMENT les trois morceaux de code ci-dessous (testés : l'audio dans un vrai navigateur avec micro simulé, le Word ouvert avec python-docx, l'image en 3 pages vérifiée visuellement). Ne les réécris pas ; adapte seulement les imports. Charge `docx` (npm install docx@9) et `jszip` par import dynamique au moment du clic, jamais au démarrage de l'app.
+
+--- CODE 1 : audio.js (enregistrement, conversion en WAV 16 kHz mono, forme d'onde) ---
+```js
+// ===== Audio : enregistrement micro, conversion de n'importe quel audio en WAV 16 kHz mono, forme d'onde =====
+const TAUX = 16000;
+
+function choisirFormatEnregistrement() {
+  const types = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'];
+  return types.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+}
+
+// Enregistreur façon message vocal : démarrer() -> arreter() renvoie { blob, duree } ; annuler() jette l'enregistrement.
+// onNiveau(x) reçoit le volume instantané (0 à 1) pour animer la forme d'onde en direct.
+async function creerEnregistreur(onNiveau) {
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('NON_SUPPORTE');
+  const flux = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  const mime = choisirFormatEnregistrement();
+  const rec = new MediaRecorder(flux, mime ? { mimeType: mime } : undefined);
+  const morceaux = []; let debut = 0, annule = false;
+  rec.ondataavailable = e => { if (e.data && e.data.size) morceaux.push(e.data); };
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const analyseur = ctx.createAnalyser(); analyseur.fftSize = 512;
+  ctx.createMediaStreamSource(flux).connect(analyseur);
+  const buf = new Uint8Array(analyseur.fftSize); let minuterie = null;
+  const liberer = () => { clearInterval(minuterie); flux.getTracks().forEach(p => p.stop()); ctx.close().catch(() => {}); };
+  return {
+    demarrer() {
+      rec.start(250); debut = performance.now();
+      minuterie = setInterval(() => {
+        analyseur.getByteTimeDomainData(buf);
+        let max = 0; for (const v of buf) max = Math.max(max, Math.abs(v - 128));
+        onNiveau && onNiveau(Math.min(1, max / 90));
+      }, 80);
+    },
+    duree() { return (performance.now() - debut) / 1000; },
+    arreter() {
+      return new Promise((resolve, reject) => {
+        rec.onstop = () => { liberer(); annule ? reject(new Error('ANNULE')) : resolve({ blob: new Blob(morceaux, { type: rec.mimeType || mime || 'audio/webm' }), duree: (performance.now() - debut) / 1000 }); };
+        try { rec.requestData(); } catch (_) {}
+        rec.stop();
+      });
+    },
+    annuler() { annule = true; try { rec.stop(); } catch (_) { liberer(); } }
+  };
+}
+
+// Convertit un blob audio (enregistrement, mp3, m4a, ogg, opus, wav...) en WAV PCM 16 bits, 16 kHz, mono
+async function convertirEnWav(blob) {
+  const brut = await blob.arrayBuffer();
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AC();
+  let audio;
+  try { audio = await new Promise((ok, ko) => { const p = ctx.decodeAudioData(brut.slice(0), ok, ko); if (p && p.catch) p.catch(() => {}); }); }
+  catch (_) { throw new Error('FORMAT_ILLISIBLE'); }
+  finally { ctx.close().catch(() => {}); }
+  const longueur = Math.max(1, Math.ceil(audio.duration * TAUX));
+  const hors = new OfflineAudioContext(1, longueur, TAUX);             // rééchantillonne et mélange en mono
+  const src = hors.createBufferSource(); src.buffer = audio; src.connect(hors.destination); src.start();
+  const rendu = await hors.startRendering();
+  const pcm = rendu.getChannelData(0);
+  const octets = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(octets);
+  const ecrire = (p, s) => { for (let i = 0; i < s.length; i++) v.setUint8(p + i, s.charCodeAt(i)); };
+  ecrire(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); ecrire(8, 'WAVE'); ecrire(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, TAUX, true);
+  v.setUint32(28, TAUX * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); ecrire(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) { const s = Math.max(-1, Math.min(1, pcm[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+  // Forme d'onde (48 barres, valeurs 0 à 1) pour dessiner la bulle de message vocal
+  const barres = 48, pas = Math.max(1, Math.floor(pcm.length / barres)), onde = [];
+  for (let b = 0; b < barres; b++) { let m = 0; for (let i = b * pas; i < Math.min(pcm.length, (b + 1) * pas); i++) m = Math.max(m, Math.abs(pcm[i])); onde.push(m); }
+  const pic = Math.max(...onde, 0.0001);
+  return { blob: new Blob([octets], { type: 'audio/wav' }), duree: audio.duration, onde: onde.map(x => Math.max(0.08, x / pic)) };
+}
+```
+Utilisation : `const rec = await creerEnregistreur(niveau => majOndeEnDirect(niveau)); rec.demarrer(); … const { blob, duree } = await rec.arreter();` puis `const wav = await convertirEnWav(blob)` → { blob, duree, onde[48] } ; pour un fichier importé : `convertirEnWav(file)`. Erreurs : 'NON_SUPPORTE' (pas de micro), 'ANNULE', 'FORMAT_ILLISIBLE' (message « Ce fichier audio n'a pas pu être lu »). Un refus du micro lève une erreur du navigateur (NotAllowedError) : message « Autorise le micro dans les réglages du navigateur ».
+
+--- CODE 2 : exporter-word.mjs (Word .docx) ---
+```js
+// ===== Export Word (.docx) d'une transcription — bibliothèque « docx » (npm install docx) =====
+import { Document, Packer, Paragraph, TextRun, AlignmentType, BorderStyle, Footer, PageNumber } from 'docx';
+
+export const MODELES_PAGE = { note: 'Note', 'compte-rendu': 'Compte rendu', lettre: 'Lettre' };
+
+const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const dureeTxt = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${s % 60 ? (s % 60) + ' s' : ''}`.trim() : `${s} s`);
+
+// Découpe un texte en paragraphes lisibles : respecte les retours à la ligne, sinon regroupe les phrases par 3
+export function paragraphes(texte) {
+  const blocs = String(texte || '').split(/\n{1,}/).map(x => x.trim()).filter(Boolean);
+  if (blocs.length > 1) return blocs;
+  const phrases = (blocs[0] || '').match(/[^.!?…]+[.!?…]+["»)]*\s*|[^.!?…]+$/g) || [];
+  const res = []; for (let i = 0; i < phrases.length; i += 3) res.push(phrases.slice(i, i + 3).join('').trim());
+  return res.filter(Boolean);
+}
+
+// t = { nom, texte, segments, duree_s, langue, created_at } ; options = { modele, police, taille, couleur }
+export async function construireWord(t, options = {}) {
+  const modele = options.modele || 'note', police = options.police || 'Calibri', taille = (options.taille || 11) * 2, couleur = (options.couleur || '1A5CFF').replace('#', '');
+  const titre = t.nom || 'Transcription audio';
+  const date = new Date(t.created_at || Date.now()).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const corps = (txt, extra = {}) => new Paragraph({ spacing: { after: 160, line: 300 }, alignment: AlignmentType.LEFT, children: [new TextRun({ text: txt, font: police, size: taille })], ...extra });
+  const enfants = [];
+
+  if (modele === 'lettre') {
+    enfants.push(new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { after: 300 }, children: [new TextRun({ text: date, font: police, size: taille })] }));
+    enfants.push(new Paragraph({ spacing: { after: 240 }, children: [new TextRun({ text: 'Objet : ', bold: true, font: police, size: taille }), new TextRun({ text: titre, font: police, size: taille })] }));
+  } else {
+    enfants.push(new Paragraph({ spacing: { after: 100 }, children: [new TextRun({ text: titre, bold: true, font: police, size: 40, color: couleur })] }));
+    const meta = [date, t.duree_s ? `Durée : ${dureeTxt(t.duree_s)}` : null, t.langue ? `Langue : ${t.langue.toUpperCase()}` : null].filter(Boolean).join('  ·  ');
+    enfants.push(new Paragraph({ spacing: { after: 240 }, border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: couleur, space: 6 } }, children: [new TextRun({ text: meta, font: police, size: 20, color: '666666' })] }));
+  }
+  if (t.segments && t.segments.length && modele !== 'lettre') {
+    for (const s of t.segments) {
+      enfants.push(new Paragraph({ spacing: { before: 120, after: 40 }, keepNext: true, children: [
+        new TextRun({ text: `Locuteur ${s.locuteur}`, bold: true, font: police, size: taille, color: couleur }),
+        ...(typeof s.debut === 'number' ? [new TextRun({ text: `   ${mmss(s.debut)}`, font: police, size: 18, color: '888888' })] : []) ] }));
+      enfants.push(corps(s.texte));
+    }
+  } else {
+    for (const p of paragraphes(t.texte)) enfants.push(corps(p));
+  }
+  const doc = new Document({
+    creator: 'Visorax Studio', title: titre,
+    sections: [{
+      properties: { page: { margin: { top: 1134, bottom: 1134, left: 1247, right: 1247 } } },
+      footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: ['Page ', PageNumber.CURRENT], font: police, size: 18, color: '888888' })] })] }) },
+      children: enfants,
+    }],
+  });
+  return doc;
+}
+// Dans le navigateur : const blob = await Packer.toBlob(await construireWord(t, options));  puis téléchargement
+export { Packer };
+```
+Utilisation dans le navigateur : `const { construireWord, Packer } = await import('./exporter-word'); const blob = await Packer.toBlob(await construireWord(transcription, { modele, police, taille, couleur })); téléchargement via un lien <a download>`.
+
+--- CODE 3 : exporter-image.js (PNG, pages A4) ---
+```js
+// ===== Export en image (PNG, pages A4) d'une transcription, avec mise en page =====
+// t = { nom, texte, segments, duree_s, langue, created_at } ; options = { modele, police, taille, couleur, fond }
+// Renvoie un tableau de canvas (un par page). Pour télécharger : canvas.toBlob(b => ..., 'image/png')
+const PAGE_L = 1240, PAGE_H = 1754, MARGE = 110;
+
+function decouperParagraphes(texte) {
+  const blocs = String(texte || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
+  if (blocs.length > 1) return blocs;
+  const ph = (blocs[0] || '').match(/[^.!?…]+[.!?…]+["»)]*\s*|[^.!?…]+$/g) || [];
+  const res = []; for (let i = 0; i < ph.length; i += 3) res.push(ph.slice(i, i + 3).join('').trim());
+  return res.filter(Boolean);
+}
+function lignes(ctx, texte, largeur) {                       // retour à la ligne automatique (mots très longs coupés)
+  const res = []; let ligne = '';
+  for (let mot of texte.split(/\s+/)) {
+    while (ctx.measureText(mot).width > largeur) { let n = mot.length; while (n > 1 && ctx.measureText(mot.slice(0, n)).width > largeur) n--; if (ligne) { res.push(ligne); ligne = ''; } res.push(mot.slice(0, n)); mot = mot.slice(n); }
+    const essai = ligne ? ligne + ' ' + mot : mot;
+    if (ctx.measureText(essai).width <= largeur) ligne = essai; else { res.push(ligne); ligne = mot; }
+  }
+  if (ligne) res.push(ligne); return res;
+}
+const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+async function construireImages(t, options = {}) {
+  const police = options.police || 'Poppins, "Segoe UI", Arial, sans-serif', corpsPx = Math.round((options.taille || 11) * 3.2);   // 11 pt = ~35 px
+  const couleur = options.couleur || '#1a5cff', fond = options.fond || '#ffffff', encre = '#1b2333', gris = '#6b7587';
+  const modele = options.modele || 'note', interligne = Math.round(corpsPx * 1.55), largeur = PAGE_L - 2 * MARGE;
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  const date = new Date(t.created_at || Date.now()).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const titre = t.nom || 'Transcription audio';
+  const pages = []; let ctx, y;
+  const nouvellePage = () => {
+    const c = document.createElement('canvas'); c.width = PAGE_L; c.height = PAGE_H; ctx = c.getContext('2d');
+    ctx.fillStyle = fond; ctx.fillRect(0, 0, PAGE_L, PAGE_H); ctx.textBaseline = 'alphabetic'; pages.push(c); y = MARGE + corpsPx;
+  };
+  const place = (h) => { if (y + h > PAGE_H - MARGE - 40) nouvellePage(); };
+  nouvellePage();
+
+  if (modele === 'lettre') {
+    ctx.font = `${corpsPx}px ${police}`; ctx.fillStyle = encre; ctx.textAlign = 'right'; ctx.fillText(date, PAGE_L - MARGE, y); ctx.textAlign = 'left'; y += interligne * 2;
+    ctx.font = `bold ${corpsPx}px ${police}`; ctx.fillText('Objet : ', MARGE, y); const dx = ctx.measureText('Objet : ').width;
+    ctx.font = `${corpsPx}px ${police}`; ctx.fillText(titre, MARGE + dx, y); y += interligne * 2;
+  } else {
+    ctx.fillStyle = couleur; ctx.fillRect(MARGE, y - corpsPx * 1.5 - 14, 90, 8);
+    ctx.font = `bold ${Math.round(corpsPx * 1.7)}px ${police}`; ctx.fillStyle = couleur;
+    for (const l of lignes(ctx, titre, largeur)) { ctx.fillText(l, MARGE, y + 10); y += Math.round(corpsPx * 2); }
+    ctx.font = `${Math.round(corpsPx * 0.62)}px ${police}`; ctx.fillStyle = gris;
+    const meta = [date, t.duree_s ? `Durée : ${t.duree_s >= 60 ? Math.floor(t.duree_s / 60) + ' min ' + (t.duree_s % 60) + ' s' : t.duree_s + ' s'}` : null, t.langue ? `Langue : ${t.langue.toUpperCase()}` : null].filter(Boolean).join('   ·   ');
+    ctx.fillText(meta, MARGE, y); y += 28; ctx.fillStyle = couleur; ctx.fillRect(MARGE, y, largeur, 3); y += interligne * 1.2;
+  }
+  const ecrireBloc = (texte) => {
+    ctx.font = `${corpsPx}px ${police}`;
+    for (const l of lignes(ctx, texte, largeur)) { place(interligne); ctx.font = `${corpsPx}px ${police}`; ctx.fillStyle = encre; ctx.fillText(l, MARGE, y); y += interligne; }
+    y += Math.round(interligne * 0.45);
+  };
+  if (t.segments && t.segments.length && modele !== 'lettre') {
+    for (const s of t.segments) {
+      place(interligne * 3); y += Math.round(interligne * 0.2);
+      ctx.font = `bold ${Math.round(corpsPx * 0.9)}px ${police}`; ctx.fillStyle = couleur; ctx.fillText(`Locuteur ${s.locuteur}`, MARGE, y);
+      if (typeof s.debut === 'number') { const w = ctx.measureText(`Locuteur ${s.locuteur}`).width; ctx.font = `${Math.round(corpsPx * 0.6)}px ${police}`; ctx.fillStyle = gris; ctx.fillText(mmss(s.debut), MARGE + w + 22, y); }
+      y += Math.round(interligne * 0.85); ecrireBloc(s.texte);
+    }
+  } else for (const p of decouperParagraphes(t.texte)) ecrireBloc(p);
+  pages.forEach((c, i) => {                                // pied de page : numéro et signature
+    const g = c.getContext('2d'); g.font = `${Math.round(corpsPx * 0.55)}px ${police}`; g.fillStyle = gris; g.textAlign = 'center';
+    g.fillText(`${i + 1} / ${pages.length}`, PAGE_L / 2, PAGE_H - 60); g.textAlign = 'left';
+  });
+  return pages;
+}
+```
+Utilisation : `const pages = await construireImages(transcription, { modele, police, taille, couleur }); pages[i].toBlob(b => telecharger(b, 'nom-page-1.png'), 'image/png')`. Charge la police Poppins (Google Fonts) avant de dessiner (`await document.fonts.load('16px Poppins')`).
+
+ESSAIS À FAIRE AVANT DE RÉPONDRE
+Enregistre 10 secondes au micro (maintien, relâche) → aperçu avec coût → Transcrire → le texte arrive ; essaie « glisser à gauche = annuler » et « glisser vers le haut = verrouiller » ; importe un fichier .mp3 et un .opus/.ogg (message vocal WhatsApp) ; télécharge le Word et l'image ; recharge la page → l'historique est là, ▶ rejoue l'audio ; supprime une transcription ; teste avec 0 crédit (bouton Recharger) ; teste à 360 px de large.
+
+À NE PAS FAIRE
+- N'envoie jamais un audio autre qu'en WAV 16 kHz mono (conversion obligatoire côté navigateur) et ne calcule jamais le prix pour débiter : le serveur lit la durée réelle du fichier et décide.
+- N'appelle aucun service externe de transcription depuis le navigateur ; tout passe par la fonction « transcrire ».
+- N'ajoute aucune IA de reformulation : le texte affiché est exactement celui renvoyé par le serveur.

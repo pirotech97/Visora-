@@ -1,6 +1,6 @@
 {
   "name": "Visora",
   "description": "Visorax Studio : documents, affiches, voix et musique depuis ton téléphone. Crée, convertis, partage.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

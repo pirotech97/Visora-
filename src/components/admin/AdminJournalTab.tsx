@@ -203,6 +203,12 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
           className:
             'bg-[var(--danger-fond)] text-[var(--danger-texte)] border border-[var(--danger-bordure)]'
         };
+      case 'parametre_modifie':
+        return {
+          label: 'Paramètre modifié',
+          className:
+            'bg-[var(--avertissement-fond)] text-[var(--alerte)] border border-[var(--avertissement-bordure)]'
+        };
       default:
         return {
           label: action ? action.replace(/_/g, ' ') : 'Action',
@@ -279,6 +285,26 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
         titre = details;
       }
       return titre ? `« ${titre} »` : '—';
+    }
+
+    // Paramètre modifié (crédits offerts à l'inscription)
+    if (action === 'parametre_modifie') {
+      if (details && typeof details === 'object') {
+        const hasAvant = details.avant !== undefined && details.avant !== null;
+        const hasApres = details.apres !== undefined && details.apres !== null;
+        if (hasAvant && hasApres) {
+          return `Crédits d'inscription modifiés : ${details.avant} → ${details.apres}`;
+        }
+        if (hasApres) {
+          return `Crédits d'inscription modifiés : ${details.apres}`;
+        }
+        if (details.note) return `« ${details.note} »`;
+        if (details.message) return String(details.message);
+      }
+      if (typeof details === 'string' && details.trim()) {
+        return details.trim();
+      }
+      return '—';
     }
 
     // Autres actions
@@ -440,6 +466,9 @@ export const AdminJournalTab: React.FC<AdminJournalTabProps> = ({
               )}
               {!availableActions.includes('annonce_supprimee') && (
                 <option value="annonce_supprimee">Annonce supprimée</option>
+              )}
+              {!availableActions.includes('parametre_modifie') && (
+                <option value="parametre_modifie">Paramètre modifié</option>
               )}
             </select>
           </div>

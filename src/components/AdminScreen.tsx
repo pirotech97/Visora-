@@ -22,13 +22,18 @@ import {
   FileText,
   X,
   Loader2,
-  Megaphone
+  Megaphone,
+  Gift,
+  Minus,
+  Plus,
+  Save
 } from 'lucide-react';
 import type {
   UserProfile,
   AdminDashboardStats,
   AdminUserSummary,
-  AdminUserDetail
+  AdminUserDetail,
+  AdminInscriptionSettings
 } from '../types';
 import {
   checkIsAdmin,
@@ -37,7 +42,9 @@ import {
   fetchAdminUserDetail,
   adjustUserCredits,
   blockUser,
-  unblockUser
+  unblockUser,
+  fetchAdminParametres,
+  saveAdminCreditsInscription
 } from '../services/adminApi';
 import { AdminJournalTab } from './admin/AdminJournalTab';
 import { AdminAnnoncesTab } from './admin/AdminAnnoncesTab';
@@ -66,9 +73,18 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
   const [journalPreselectedUserId, setJournalPreselectedUserId] = useState<string | null>(null);
   const [journalPreselectedUserLabel, setJournalPreselectedUserLabel] = useState<string | null>(null);
 
-  // État Onglet 1 : Tableau de bord (stats)
+  // État Onglet 1 : Tableau de bord (stats) & Crédits offerts à l'inscription
   const [stats, setStats] = useState<AdminDashboardStats | null>(null);
   const [loadingStats, setLoadingStats] = useState(false);
+
+  const [parametres, setParametres] = useState<AdminInscriptionSettings | null>(null);
+  const [loadingParametres, setLoadingParametres] = useState(false);
+  const [parametresError, setParametresError] = useState<string | null>(null);
+  const [creditsInput, setCreditsInput] = useState<string>('');
+  const [confirmParametresOpen, setConfirmParametresOpen] = useState(false);
+  const [savingParametres, setSavingParametres] = useState(false);
+  const [saveParametresError, setSaveParametresError] = useState<string | null>(null);
+  const [saveParametresSuccess, setSaveParametresSuccess] = useState<string | null>(null);
 
   // État Onglet 2 : Utilisateurs
   const [users, setUsers] = useState<AdminUserSummary[]>([]);
@@ -116,8 +132,9 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
         }
 
         setCheckingAccess(false);
-        // Charge les stats par défaut
+        // Charge les stats et les paramètres d'inscription par défaut
         loadStats();
+        loadParametres();
       } catch (err: any) {
         if (!isMounted) return;
         onGoHome('Accès refusé');
@@ -160,6 +177,71 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
       setGlobalError(err?.message || 'Erreur lors du chargement des statistiques.');
     } finally {
       setLoadingStats(false);
+    }
+  };
+
+  // ----------------------------------------------------
+  // PARAMÈTRES D'INSCRIPTION : CRÉDITS OFFERTS
+  // ----------------------------------------------------
+  const loadParametres = async () => {
+    setLoadingParametres(true);
+    setParametresError(null);
+    try {
+      const res = await fetchAdminParametres();
+      if (handlePotential403(res.status, res.error)) return;
+      if (res.error) {
+        setParametresError(res.error);
+      } else if (res.data) {
+        setParametres(res.data);
+        setCreditsInput(String(res.data.credits_inscription));
+      }
+    } catch (err: any) {
+      setParametresError(err?.message || 'Impossible de charger le paramètre des crédits d’inscription.');
+    } finally {
+      setLoadingParametres(false);
+    }
+  };
+
+  const handleConfirmSaveParametres = async () => {
+    if (!parametres || savingParametres) return;
+    const trimmed = creditsInput.trim();
+    if (!/^\d+$/.test(trimmed)) return;
+    const targetVal = Number.parseInt(trimmed, 10);
+    if (Number.isNaN(targetVal) || targetVal < 0 || targetVal > parametres.credits_inscription_max) return;
+
+    setSavingParametres(true);
+    setSaveParametresError(null);
+    setSaveParametresSuccess(null);
+
+    try {
+      const res = await saveAdminCreditsInscription(targetVal);
+      if (handlePotential403(res.status, res.error)) return;
+      if (res.error || !res.ok) {
+        setSaveParametresError(res.error || 'Impossible d’enregistrer ce paramètre.');
+      } else {
+        const updatedCredits =
+          typeof res.credits_inscription === 'number' ? res.credits_inscription : targetVal;
+        setParametres((prev) =>
+          prev
+            ? {
+                ...prev,
+                credits_inscription: updatedCredits,
+                mis_a_jour_le: res.inchange ? prev.mis_a_jour_le : new Date().toISOString()
+              }
+            : prev
+        );
+        setCreditsInput(String(updatedCredits));
+        setConfirmParametresOpen(false);
+        setSaveParametresSuccess(
+          `Enregistré — les prochaines inscriptions recevront ${updatedCredits} crédit${
+            updatedCredits > 1 ? 's' : ''
+          }`
+        );
+      }
+    } catch (err: any) {
+      setSaveParametresError(err?.message || 'Erreur réseau lors de l’enregistrement.');
+    } finally {
+      setSavingParametres(false);
     }
   };
 
@@ -386,8 +468,9 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
   const handleTabChange = (tab: AdminTab) => {
     setActiveTab(tab);
     setGlobalError(null);
-    if (tab === 'stats' && !stats) {
-      loadStats();
+    if (tab === 'stats') {
+      if (!stats) loadStats();
+      if (!parametres && !loadingParametres) loadParametres();
     } else if (tab === 'users' && users.length === 0) {
       loadUsers(searchQuery, currentPage);
     }
@@ -420,6 +503,30 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
       });
     } catch {
       return iso;
+    }
+  };
+
+  const formatRelativeDate = (iso?: string | null) => {
+    if (!iso) return null;
+    try {
+      const date = new Date(iso);
+      const time = date.getTime();
+      if (Number.isNaN(time)) return null;
+      const diffSec = Math.floor((Date.now() - time) / 1000);
+      if (diffSec < 60) return 'à l’instant';
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `il y a ${diffMin} min`;
+      const diffHours = Math.floor(diffMin / 60);
+      if (diffHours < 24) return `il y a ${diffHours} h`;
+      const diffDays = Math.floor(diffHours / 24);
+      if (diffDays < 30) return `il y a ${diffDays} j`;
+      return date.toLocaleDateString('fr-FR', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      });
+    } catch {
+      return null;
     }
   };
 
@@ -478,6 +585,35 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
 
   const deltaVal = parseInt(deltaInput || '0', 10);
   const fcfaEquiv = Math.abs(deltaVal) * 20;
+
+  // Validation locale du champ "Crédits offerts à l'inscription"
+  const maxInscriptionCredits = parametres?.credits_inscription_max ?? 200;
+  const valeurCreditFcfa = parametres?.valeur_credit_fcfa ?? 20;
+  const trimmedCreditsInput = creditsInput.trim();
+  const isStrictInteger = /^\d+$/.test(trimmedCreditsInput);
+  const parsedCreditsInput = isStrictInteger ? Number.parseInt(trimmedCreditsInput, 10) : NaN;
+
+  let creditsValidationError: string | null = null;
+  if (parametres) {
+    if (trimmedCreditsInput === '') {
+      creditsValidationError = `Saisis un nombre entier entre 0 et ${maxInscriptionCredits}.`;
+    } else if (!isStrictInteger || Number.isNaN(parsedCreditsInput)) {
+      creditsValidationError = `Saisis uniquement un nombre entier positif ou nul (0 à ${maxInscriptionCredits}).`;
+    } else if (parsedCreditsInput < 0 || parsedCreditsInput > maxInscriptionCredits) {
+      creditsValidationError = `La valeur doit être comprise entre 0 et ${maxInscriptionCredits}.`;
+    }
+  }
+
+  const isCreditsValid =
+    Boolean(parametres) &&
+    creditsValidationError === null &&
+    !Number.isNaN(parsedCreditsInput);
+  const hasCreditsChanged =
+    Boolean(parametres) &&
+    isCreditsValid &&
+    parsedCreditsInput !== parametres!.credits_inscription;
+  const relativeLastModified = formatRelativeDate(parametres?.mis_a_jour_le);
+  const presetCreditsOptions = [0, 5, 10, 20, 50].filter((n) => n <= maxInscriptionCredits);
 
   return (
     <div className="flex-1 flex flex-col h-full bg-[var(--fond)] overflow-hidden text-[var(--texte)]">
@@ -630,7 +766,255 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
         {/* ONGLET 1 : TABLEAU DE BORD (STATS) */}
         {/* ================================================================= */}
         {activeTab === 'stats' && (
-          <div className="space-y-4 max-w-5xl mx-auto">
+          <div className="space-y-5 max-w-5xl mx-auto">
+            {/* Carte : Crédits offerts à l'inscription */}
+            <section className="space-y-1.5">
+              <div className="p-4 sm:p-5 rounded-[16px] bg-[var(--carte)] border border-[var(--bord)] space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-[12px] bg-[var(--accent-doux)] border border-[var(--accent)]/30 text-[#93c5fd] flex items-center justify-center shrink-0">
+                      <Gift className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="font-title text-sm sm:text-base font-bold text-[var(--texte)] leading-tight">
+                        Crédits offerts à l'inscription
+                      </h2>
+                      <p className="text-xs text-[var(--texte-doux)] mt-0.5">
+                        Bonus gratuit attribué automatiquement à chaque nouveau compte
+                      </p>
+                    </div>
+                  </div>
+
+                  {parametres && (
+                    <button
+                      type="button"
+                      onClick={loadParametres}
+                      disabled={loadingParametres || savingParametres}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-xs font-semibold text-[var(--texte)] transition active:scale-95 cursor-pointer disabled:opacity-50 shrink-0"
+                      title="Recharger le paramètre"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${loadingParametres ? 'animate-spin' : ''}`} />
+                      <span>Actualiser</span>
+                    </button>
+                  )}
+                </div>
+
+                {loadingParametres && !parametres ? (
+                  <div className="space-y-3 animate-pulse" aria-busy="true">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="h-24 rounded-[12px] bg-[var(--fond-2)] border border-[var(--bord)]" />
+                      <div className="h-24 rounded-[12px] bg-[var(--fond-2)] border border-[var(--bord)]" />
+                    </div>
+                    <div className="h-11 rounded-[12px] bg-[var(--fond-2)]" />
+                  </div>
+                ) : parametresError && !parametres ? (
+                  <div className="p-3.5 rounded-[12px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--erreur)]" />
+                      <span className="break-words">{parametresError}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={loadParametres}
+                      className="px-3.5 py-2 min-h-[44px] rounded-[10px] bg-black/25 hover:bg-black/40 font-semibold cursor-pointer text-xs shrink-0 self-start sm:self-auto"
+                    >
+                      Réessayer
+                    </button>
+                  </div>
+                ) : parametres ? (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-4 items-stretch">
+                      {/* Valeur actuelle */}
+                      <div className="sm:col-span-5 p-3.5 rounded-[14px] bg-[var(--fond-2)] border border-[var(--bord)] flex flex-col justify-between gap-2">
+                        <div>
+                          <span className="text-[11px] font-semibold text-[var(--texte-doux)] uppercase tracking-wide block">
+                            Valeur actuelle
+                          </span>
+                          <div className="mt-1 flex items-baseline gap-2 flex-wrap">
+                            <span className="font-title text-2xl sm:text-3xl font-extrabold text-[var(--texte)] tabular-nums">
+                              {parametres.credits_inscription.toLocaleString('fr-FR')}
+                            </span>
+                            <span className="text-sm font-semibold text-[var(--texte-doux)]">
+                              crédit{parametres.credits_inscription > 1 ? 's' : ''}
+                            </span>
+                          </div>
+                          <p className="text-xs font-semibold text-[var(--ok)] mt-1">
+                            ≈ {(parametres.credits_inscription * valeurCreditFcfa).toLocaleString('fr-FR')} FCFA offerts par nouveau compte
+                          </p>
+                        </div>
+
+                        {relativeLastModified && (
+                          <p className="text-[11px] text-[var(--texte-tres-discret)] pt-2 border-t border-[var(--bord)]">
+                            Dernière modification : {relativeLastModified}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Contrôle de modification */}
+                      <div className="sm:col-span-7 p-3.5 rounded-[14px] bg-[var(--fond-2)] border border-[var(--bord)] space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label
+                            htmlFor="admin-credits-inscription-input"
+                            className="text-xs font-semibold text-[var(--texte)]"
+                          >
+                            Nouveau montant (0 à {maxInscriptionCredits})
+                          </label>
+                          {isCreditsValid && (
+                            <span className="text-[11px] font-semibold text-[var(--texte-doux)]">
+                              ≈ {(parsedCreditsInput * valeurCreditFcfa).toLocaleString('fr-FR')} FCFA
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Boutons - / champ numérique / + */}
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const base = Number.isNaN(parsedCreditsInput)
+                                ? parametres.credits_inscription
+                                : parsedCreditsInput;
+                              const next = Math.max(0, base - 1);
+                              setCreditsInput(String(next));
+                              setSaveParametresError(null);
+                              setSaveParametresSuccess(null);
+                            }}
+                            disabled={
+                              savingParametres ||
+                              (!Number.isNaN(parsedCreditsInput) && parsedCreditsInput <= 0)
+                            }
+                            aria-label="Diminuer de 1 crédit"
+                            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] transition active:scale-95 cursor-pointer disabled:opacity-40 shrink-0"
+                          >
+                            <Minus className="w-4 h-4" />
+                          </button>
+
+                          <input
+                            id="admin-credits-inscription-input"
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            max={maxInscriptionCredits}
+                            step={1}
+                            value={creditsInput}
+                            onChange={(e) => {
+                              setCreditsInput(e.target.value);
+                              setSaveParametresError(null);
+                              setSaveParametresSuccess(null);
+                            }}
+                            disabled={savingParametres}
+                            className={`flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--fond)] border text-base font-bold text-center text-[var(--texte)] tabular-nums focus:outline-none transition ${
+                              creditsValidationError
+                                ? 'border-[var(--erreur)] focus:border-[var(--erreur)]'
+                                : 'border-[var(--bord-fort)] focus:border-[var(--accent)]'
+                            }`}
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const base = Number.isNaN(parsedCreditsInput)
+                                ? parametres.credits_inscription
+                                : parsedCreditsInput;
+                              const next = Math.min(maxInscriptionCredits, base + 1);
+                              setCreditsInput(String(next));
+                              setSaveParametresError(null);
+                              setSaveParametresSuccess(null);
+                            }}
+                            disabled={
+                              savingParametres ||
+                              (!Number.isNaN(parsedCreditsInput) &&
+                                parsedCreditsInput >= maxInscriptionCredits)
+                            }
+                            aria-label="Augmenter de 1 crédit"
+                            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] transition active:scale-95 cursor-pointer disabled:opacity-40 shrink-0"
+                          >
+                            <Plus className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        {/* Raccourcis cliquables */}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-semibold text-[var(--texte-doux)] mr-1">
+                            Raccourcis :
+                          </span>
+                          {presetCreditsOptions.map((val) => {
+                            const isSelected = isCreditsValid && parsedCreditsInput === val;
+                            return (
+                              <button
+                                key={val}
+                                type="button"
+                                onClick={() => {
+                                  setCreditsInput(String(val));
+                                  setSaveParametresError(null);
+                                  setSaveParametresSuccess(null);
+                                }}
+                                disabled={savingParametres}
+                                className={`min-w-[44px] min-h-[44px] px-3 rounded-[10px] text-xs font-bold tabular-nums transition active:scale-95 cursor-pointer border ${
+                                  isSelected
+                                    ? 'bg-[var(--accent-doux)] border-[var(--accent)] text-[#93c5fd]'
+                                    : 'bg-[var(--carte)] hover:bg-[var(--carte-2)] border-[var(--bord-fort)] text-[var(--texte)]'
+                                }`}
+                              >
+                                {val}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {creditsValidationError && (
+                          <p className="text-xs font-medium text-[var(--danger-texte)] flex items-center gap-1.5">
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[var(--erreur)]" />
+                            <span>{creditsValidationError}</span>
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {saveParametresError && (
+                      <div className="p-3 rounded-[12px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs flex items-center gap-2">
+                        <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--erreur)]" />
+                        <span className="break-words">{saveParametresError}</span>
+                      </div>
+                    )}
+
+                    {saveParametresSuccess && (
+                      <div className="p-3 rounded-[12px] bg-[var(--ok)]/15 border border-[var(--ok)]/30 text-[var(--ok)] text-xs flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        <span>{saveParametresSuccess}</span>
+                      </div>
+                    )}
+
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
+                      <p className="text-[11px] text-[var(--texte-doux)]">
+                        {hasCreditsChanged
+                          ? `Nouveau réglage prêt : ${parsedCreditsInput} crédit${parsedCreditsInput > 1 ? 's' : ''} (au lieu de ${parametres.credits_inscription})`
+                          : 'Modifie la valeur ci-dessus puis clique sur Enregistrer.'}
+                      </p>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSaveParametresError(null);
+                          setSaveParametresSuccess(null);
+                          setConfirmParametresOpen(true);
+                        }}
+                        disabled={!hasCreditsChanged || savingParametres}
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-semibold transition active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                      >
+                        <Save className="w-4 h-4" />
+                        <span>Enregistrer</span>
+                      </button>
+                    </div>
+                  </>
+                ) : null}
+              </div>
+
+              <p className="text-[11px] text-[var(--texte-tres-discret)] px-1">
+                S'applique uniquement aux nouveaux comptes. Chaque changement est enregistré dans le journal admin.
+              </p>
+            </section>
+
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h2 className="font-title text-sm sm:text-base font-bold text-[var(--texte)]">
@@ -1437,6 +1821,84 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                   <Unlock className="w-3.5 h-3.5" />
                 )}
                 <span>{blockModalType === 'block' ? 'Bloquer' : 'Débloquer'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* MODAL DE CONFIRMATION : CRÉDITS OFFERTS À L'INSCRIPTION */}
+      {/* =================================================================== */}
+      {confirmParametresOpen && parametres && isCreditsValid && (
+        <div
+          className="studio-modal-backdrop fixed inset-0 z-60 flex items-center justify-center p-4"
+          onClick={() => {
+            if (!savingParametres) setConfirmParametresOpen(false);
+          }}
+        >
+          <div
+            className="studio-modal-shell w-full max-w-md bg-[var(--carte)] rounded-[18px] p-5 shadow-2xl border border-[var(--bord-fort)] space-y-4 text-[var(--texte)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h4 className="font-title text-sm font-bold text-[var(--texte)] flex items-center gap-2">
+              <Gift className="w-4 h-4 text-[#93c5fd]" />
+              <span>Confirmer le changement</span>
+            </h4>
+
+            <p className="text-xs sm:text-sm text-[var(--texte)] leading-relaxed">
+              Les nouveaux comptes recevront{' '}
+              <strong className="text-[#93c5fd]">{parsedCreditsInput}</strong> crédit
+              {parsedCreditsInput > 1 ? 's' : ''} à l'inscription (au lieu de{' '}
+              <strong>{parametres.credits_inscription}</strong>). Confirmer ?
+            </p>
+
+            {parsedCreditsInput === 0 && (
+              <div className="p-3 rounded-[12px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--erreur)] mt-0.5" />
+                <span className="font-semibold">
+                  Les nouveaux comptes ne recevront AUCUN crédit gratuit.
+                </span>
+              </div>
+            )}
+
+            {parsedCreditsInput > 50 && (
+              <div className="p-3 rounded-[12px] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] text-[var(--avertissement-texte)] text-xs flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--alerte)] mt-0.5" />
+                <span>
+                  Un bonus élevé peut attirer des faux comptes. Garde les confirmations d'e-mail actives.
+                </span>
+              </div>
+            )}
+
+            {saveParametresError && (
+              <div className="p-3 rounded-[12px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--erreur)]" />
+                <span className="break-words">{saveParametresError}</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmParametresOpen(false)}
+                disabled={savingParametres}
+                className="px-4 py-2 min-h-[44px] rounded-[12px] text-xs font-semibold bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] cursor-pointer disabled:opacity-50"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmSaveParametres}
+                disabled={savingParametres}
+                className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50"
+              >
+                {savingParametres ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                )}
+                <span>Confirmer</span>
               </button>
             </div>
           </div>

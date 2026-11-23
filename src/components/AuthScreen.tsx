@@ -729,10 +729,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
           {!isCloudReady && (
             <div className="mt-4 pt-3 border-t border-[var(--bord)] text-center">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[10px] bg-[var(--fond)] border border-[var(--bord)] text-[var(--texte-doux)] text-xs font-medium">
-                <Sparkles className="w-3 h-3 text-[#93c5fd]" />
-                Mode test direct disponible
-              </span>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs font-medium">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>Configuration requise : VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY manquantes.</span>
+              </div>
             </div>
           )}
         </div>

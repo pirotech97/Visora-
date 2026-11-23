@@ -34,7 +34,8 @@ import type {
   ImageHistoryRecord,
   AppTab,
   MediaRecord,
-  MotionProjectRecord
+  MotionProjectRecord,
+  TranscriptionRecord
 } from '../types';
 import {
   fetchUserDocumentsSummary,
@@ -44,6 +45,7 @@ import {
   refreshImageSignedUrl,
   getImageFilename,
   downloadFreshImage,
+  deleteImageRecord,
   fetchUserMedias,
   fetchMediaStatus,
   downloadMediaFile,
@@ -52,7 +54,9 @@ import {
   fetchMotionProjects,
   insertMotionProject,
   renameMotionProject,
-  deleteMotionProject
+  deleteMotionProject,
+  fetchTranscriptionsHistory,
+  deleteTranscriptionRecord
 } from '../services/supabase';
 import { downloadDocx } from '../services/docxGenerator';
 import { downloadPdfFromDocument } from '../services/pdfGenerator';
@@ -63,15 +67,22 @@ import { BottomNav } from './BottomNav';
 import { MotionProjectsPanel, MotionProjectThumbnail } from './studio/MotionProjectsPanel';
 import { formatRelativeFrenchDate } from './studio/studioUtils';
 import { MODELES_MOTION } from '../motion/modeles';
+import {
+  formatMmSs,
+  formatTranscriptionPlainText,
+  downloadTranscriptionWord
+} from '../transcription/exportHelpers';
+import { TranscriptionLayoutModal } from './transcription/TranscriptionLayoutModal';
 
 export type HistoryFilterSection =
   | 'tout'
-  | 'documents'
+  | 'images'
   | 'videos'
   | 'voix'
   | 'musiques'
   | 'motion'
-  | 'images';
+  | 'extractions'
+  | 'transcriptions';
 
 interface HistoryScreenProps {
   embedded?: boolean;
@@ -82,12 +93,15 @@ interface HistoryScreenProps {
   onTabChange?: (tab: AppTab) => void;
   onOpenMenu?: () => void;
   onOpenCreateImage?: () => void;
+  onGoToStudioImage?: () => void;
   onReeditMotionProject?: (project: MotionProjectRecord) => void;
+  onOpenTranscription?: (transcriptionId: string) => void;
   images?: ImageHistoryRecord[];
   loadingImages?: boolean;
   imagesError?: string | null;
   onReloadImages?: () => Promise<void> | void;
   onUpdateFreshUrl?: (id: string, freshUrl: string) => void;
+  onDeleteImage?: (id: string) => void;
 }
 
 function formatFrenchDate(dateStr: string): string {
@@ -122,6 +136,7 @@ interface ImageHistoryCardProps {
   image: ImageHistoryRecord;
   onZoom: () => void;
   onUpdateSignedUrl?: (id: string, freshUrl: string) => void;
+  onRequestDelete?: () => void;
   compactBadge?: boolean;
 }
 
@@ -129,6 +144,7 @@ const ImageHistoryCard: React.FC<ImageHistoryCardProps> = ({
   image,
   onZoom,
   onUpdateSignedUrl,
+  onRequestDelete,
   compactBadge = false
 }) => {
   const [imgSrc, setImgSrc] = useState(image.signedUrl || '');
@@ -273,20 +289,37 @@ const ImageHistoryCard: React.FC<ImageHistoryCardProps> = ({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={handleDownload}
-          disabled={isDownloading}
-          className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer disabled:opacity-50"
-          title="Télécharger l'image"
-        >
-          {isDownloading ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          ) : (
-            <Download className="w-3.5 h-3.5" />
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleDownload}
+            disabled={isDownloading}
+            className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer disabled:opacity-50"
+            title="Télécharger l'image"
+          >
+            {isDownloading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Download className="w-3.5 h-3.5" />
+            )}
+            <span>Télécharger</span>
+          </button>
+
+          {onRequestDelete && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onRequestDelete();
+              }}
+              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-[12px] bg-[var(--danger-fond)] hover:brightness-110 border border-[var(--danger-bordure)] text-[var(--danger-texte)] transition cursor-pointer shrink-0"
+              title="Supprimer cette image"
+              aria-label="Supprimer cette image"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
           )}
-          <span>Télécharger</span>
-        </button>
+        </div>
       </div>
     </div>
   );
@@ -296,7 +329,8 @@ type UnifiedItem =
   | { kind: 'document'; id: string; created_at: string; doc: DocumentSummary }
   | { kind: 'media'; id: string; created_at: string; media: MediaRecord }
   | { kind: 'motion'; id: string; created_at: string; project: MotionProjectRecord }
-  | { kind: 'image'; id: string; created_at: string; image: ImageHistoryRecord };
+  | { kind: 'image'; id: string; created_at: string; image: ImageHistoryRecord }
+  | { kind: 'transcription'; id: string; created_at: string; transcription: TranscriptionRecord };
 
 export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   embedded = false,
@@ -306,12 +340,15 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   onTabChange,
   onOpenMenu,
   onOpenCreateImage,
+  onGoToStudioImage,
   onReeditMotionProject,
+  onOpenTranscription,
   images: imagesProp,
   loadingImages: loadingImagesProp,
   imagesError: imagesErrorProp,
   onReloadImages,
-  onUpdateFreshUrl
+  onUpdateFreshUrl,
+  onDeleteImage
 }) => {
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -326,6 +363,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   const [internalImages, setInternalImages] = useState<ImageHistoryRecord[]>([]);
   const [internalLoadingImages, setInternalLoadingImages] = useState(false);
   const [internalImagesError, setInternalImagesError] = useState<string | null>(null);
+  const [confirmDeleteImage, setConfirmDeleteImage] = useState<ImageHistoryRecord | null>(null);
+  const [deletingImageId, setDeletingImageId] = useState<string | null>(null);
 
   const [medias, setMedias] = useState<MediaRecord[]>([]);
   const [loadingMedias, setLoadingMedias] = useState(false);
@@ -359,6 +398,19 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
 
   // Zoom lightbox modal state
   const [selectedZoomImage, setSelectedZoomImage] = useState<ImageHistoryRecord | null>(null);
+
+  // Transcriptions
+  const [transcriptions, setTranscriptions] = useState<TranscriptionRecord[]>([]);
+  const [loadingTranscriptions, setLoadingTranscriptions] = useState(false);
+  const [loadingMoreTranscriptions, setLoadingMoreTranscriptions] = useState(false);
+  const [hasMoreTranscriptions, setHasMoreTranscriptions] = useState(false);
+  const [transcriptionsError, setTranscriptionsError] = useState<string | null>(null);
+  const [exportingTranscriptionWordId, setExportingTranscriptionWordId] = useState<string | null>(null);
+  const [layoutModalTranscription, setLayoutModalTranscription] =
+    useState<TranscriptionRecord | null>(null);
+  const [confirmDeleteTranscription, setConfirmDeleteTranscription] =
+    useState<TranscriptionRecord | null>(null);
+  const [deletingTranscriptionId, setDeletingTranscriptionId] = useState<string | null>(null);
 
   // Quick preview modal states for documents
   const [previewDoc, setPreviewDoc] = useState<DocumentSummary | null>(null);
@@ -434,12 +486,40 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     }
   };
 
+  const loadTranscriptions = async () => {
+    setLoadingTranscriptions(true);
+    setTranscriptionsError(null);
+    const res = await fetchTranscriptionsHistory(0, 20);
+    setLoadingTranscriptions(false);
+    if (res.error) {
+      setTranscriptionsError(res.error);
+    } else {
+      setTranscriptions(res.data);
+      setHasMoreTranscriptions(res.hasMore);
+    }
+  };
+
+  const handleLoadMoreTranscriptions = async () => {
+    if (loadingMoreTranscriptions || !hasMoreTranscriptions) return;
+    setLoadingMoreTranscriptions(true);
+    const res = await fetchTranscriptionsHistory(transcriptions.length, 20);
+    setLoadingMoreTranscriptions(false);
+    if (!res.error) {
+      setTranscriptions((prev) => {
+        const seen = new Set(prev.map((t) => t.id));
+        return [...prev, ...res.data.filter((t) => !seen.has(t.id))];
+      });
+      setHasMoreTranscriptions(res.hasMore);
+    }
+  };
+
   const loadAllSources = async () => {
     await Promise.all([
       loadInitialDocs(),
       loadImages(),
       loadMedias(),
-      loadMotionProjects()
+      loadMotionProjects(),
+      loadTranscriptions()
     ]);
   };
 
@@ -533,6 +613,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     loadImages();
     loadMedias();
     loadMotionProjects();
+    loadTranscriptions();
   }, [user.id, refreshTrigger]);
 
   useEffect(() => {
@@ -657,6 +738,29 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     }
   };
 
+  const executeDeleteImage = async (img: ImageHistoryRecord) => {
+    setDeletingImageId(img.id);
+    setConfirmDeleteImage(null);
+    setErrorMsg(null);
+    try {
+      const success = await deleteImageRecord(img.id, img.chemin, user.id);
+      if (success) {
+        setInternalImages((prev) => prev.filter((item) => item.id !== img.id));
+        onDeleteImage?.(img.id);
+        if (selectedZoomImage?.id === img.id) {
+          setSelectedZoomImage(null);
+        }
+      } else {
+        setErrorMsg("Impossible de supprimer cette image. Réessaie.");
+      }
+    } catch (err: any) {
+      console.error('Error deleting image:', err);
+      setErrorMsg(err.message || "Impossible de supprimer cette image.");
+    } finally {
+      setDeletingImageId(null);
+    }
+  };
+
   const handleTogglePlayMedia = async (m: MediaRecord) => {
     if (activeMediaPlayId === m.id) {
       setActiveMediaPlayId(null);
@@ -749,6 +853,12 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         id: `img-${image.id}`,
         created_at: image.created_at,
         image
+      })),
+      ...transcriptions.map((transcription) => ({
+        kind: 'transcription' as const,
+        id: `tr-${transcription.id}`,
+        created_at: transcription.created_at,
+        transcription
       }))
     ];
 
@@ -758,9 +868,14 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
       return tb - ta;
     });
     return items;
-  }, [documents, medias, motionProjects, images]);
+  }, [documents, medias, motionProjects, images, transcriptions]);
 
-  const isAnyLoading = loading || loadingMedias || loadingImages || loadingMotionProjects;
+  const isAnyLoading =
+    loading ||
+    loadingMedias ||
+    loadingImages ||
+    loadingMotionProjects ||
+    loadingTranscriptions;
 
   const filterPills: {
     id: HistoryFilterSection;
@@ -774,9 +889,10 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
       icon: <Layers className="w-3.5 h-3.5 shrink-0" />
     },
     {
-      id: 'documents',
-      label: 'Documents',
-      icon: <FileText className="w-3.5 h-3.5 shrink-0" />
+      id: 'images',
+      label: 'Images',
+      icon: <ImageIcon className="w-3.5 h-3.5 shrink-0" />,
+      onSelect: () => loadImages()
     },
     {
       id: 'videos',
@@ -803,10 +919,15 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
       onSelect: () => loadMotionProjects()
     },
     {
-      id: 'images',
-      label: 'Images',
-      icon: <ImageIcon className="w-3.5 h-3.5 shrink-0" />,
-      onSelect: () => loadImages()
+      id: 'extractions',
+      label: 'Extractions',
+      icon: <FileText className="w-3.5 h-3.5 shrink-0" />
+    },
+    {
+      id: 'transcriptions',
+      label: 'Transcriptions',
+      icon: <Mic className="w-3.5 h-3.5 shrink-0" />,
+      onSelect: () => loadTranscriptions()
     }
   ];
 
@@ -830,7 +951,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {showTypeBadge && (
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-doux)] text-[#8fb3ff] border border-[rgba(26,92,255,0.3)]">
-                      Document
+                      Extraction
                     </span>
                   )}
                   <h4
@@ -1338,6 +1459,166 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     );
   };
 
+  const handleQuickExportTranscriptionWord = async (t: TranscriptionRecord) => {
+    if (exportingTranscriptionWordId || t.statut !== 'termine') return;
+    setExportingTranscriptionWordId(t.id);
+    setErrorMsg(null);
+    try {
+      await downloadTranscriptionWord(t, {
+        modele: t.segments && t.segments.length > 0 ? 'compte-rendu' : 'note',
+        fontId: 'default',
+        taille: 11,
+        couleur: '#1a5cff',
+        documentName: t.nom
+      });
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Impossible d'exporter en Word.");
+    } finally {
+      setExportingTranscriptionWordId(null);
+    }
+  };
+
+  const executeDeleteTranscription = async (t: TranscriptionRecord) => {
+    if (t.statut === 'en_cours') return;
+    setDeletingTranscriptionId(t.id);
+    setConfirmDeleteTranscription(null);
+    setErrorMsg(null);
+    try {
+      const res = await deleteTranscriptionRecord(t.id, t.audio_chemin);
+      if (res.ok) {
+        setTranscriptions((prev) => prev.filter((item) => item.id !== t.id));
+      } else {
+        setErrorMsg(res.error || 'Suppression impossible.');
+      }
+    } finally {
+      setDeletingTranscriptionId(null);
+    }
+  };
+
+  const renderTranscriptionCard = (t: TranscriptionRecord, showTypeBadge = false) => {
+    const isFinished = t.statut === 'termine';
+    const isPending = t.statut === 'en_cours';
+    const isError = t.statut === 'echec';
+    const snippet = formatTranscriptionPlainText(t).slice(0, 140);
+
+    return (
+      <article
+        key={`tr-${t.id}`}
+        className="bg-[var(--carte)] rounded-[16px] p-4 border border-[var(--bord)] hover:border-[var(--bord-fort)] transition flex flex-col justify-between gap-3 min-w-0"
+      >
+        <div className="min-w-0 space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="w-8 h-8 rounded-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center shrink-0">
+                <Mic className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {showTypeBadge && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-doux)] text-[#8fb3ff] border border-[rgba(26,92,255,0.35)]">
+                      Transcription
+                    </span>
+                  )}
+                  <h4 className="text-sm font-bold text-[var(--texte)] truncate" title={t.nom}>
+                    {t.nom}
+                  </h4>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-[var(--texte-doux)]">
+                  <span className="tabular-nums font-semibold">{formatMmSs(t.duree_s)}</span>
+                  <span>·</span>
+                  <span title={formatFrenchDate(t.created_at)}>
+                    {formatRelativeFrenchDate(t.created_at)}
+                  </span>
+
+                  {isFinished && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[rgba(47,211,154,0.14)] text-[var(--ok)] border border-[rgba(47,211,154,0.3)]">
+                      Terminé
+                    </span>
+                  )}
+                  {isPending && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--avertissement-fond)] text-[var(--avertissement-texte)] border border-[var(--avertissement-bordure)]">
+                      En cours
+                    </span>
+                  )}
+                  {isError && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--danger-fond)] text-[var(--danger-texte)] border border-[var(--danger-bordure)]">
+                      Échec
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {snippet && (
+            <p className="text-xs text-[var(--texte-doux)] line-clamp-2 leading-relaxed">
+              {snippet}
+            </p>
+          )}
+        </div>
+
+        <div className="pt-2.5 border-t border-[var(--bord)] flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (onOpenTranscription) {
+                onOpenTranscription(t.id);
+              } else {
+                onTabChange?.('transcription');
+              }
+            }}
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer"
+          >
+            <Eye className="w-3.5 h-3.5" />
+            <span>Ouvrir</span>
+          </button>
+
+          {isFinished && (
+            <>
+              <button
+                type="button"
+                onClick={() => handleQuickExportTranscriptionWord(t)}
+                disabled={Boolean(exportingTranscriptionWordId)}
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50"
+              >
+                {exportingTranscriptionWordId === t.id ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8fb3ff]" />
+                ) : (
+                  <FileText className="w-3.5 h-3.5 text-[#60a5fa]" />
+                )}
+                <span>Word</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setLayoutModalTranscription(t)}
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-semibold transition active:scale-95 cursor-pointer"
+              >
+                <ImageIcon className="w-3.5 h-3.5 text-[var(--ok)]" />
+                <span>Image</span>
+              </button>
+            </>
+          )}
+
+          <button
+            type="button"
+            disabled={isPending || deletingTranscriptionId === t.id}
+            onClick={() => setConfirmDeleteTranscription(t)}
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--danger-fond)] hover:brightness-110 border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs font-semibold transition active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            title={isPending ? 'Suppression indisponible pendant la transcription' : 'Supprimer'}
+          >
+            {deletingTranscriptionId === t.id ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Trash2 className="w-3.5 h-3.5" />
+            )}
+            <span>Supprimer</span>
+          </button>
+        </div>
+      </article>
+    );
+  };
+
   const renderPreviewBlock = (block: DocxBlock, index: number) => {
     if (block.type === 'titre') {
       if (block.niveau === 1) {
@@ -1681,6 +1962,9 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                     if (item.kind === 'motion') {
                       return renderUnifiedMotionCard(item.project);
                     }
+                    if (item.kind === 'transcription') {
+                      return renderTranscriptionCard(item.transcription, true);
+                    }
                     return (
                       <ImageHistoryCard
                         key={item.id}
@@ -1690,6 +1974,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                         onUpdateSignedUrl={(id, fresh) => {
                           onUpdateFreshUrl?.(id, fresh);
                         }}
+                        onRequestDelete={() => setConfirmDeleteImage(item.image)}
                       />
                     );
                   })}
@@ -1795,10 +2080,13 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                 <p className="text-xs text-[var(--texte-doux)] max-w-xs mx-auto leading-relaxed">
                   Crée ta première image, affiche ou fiche produit avec Visorax Studio.
                 </p>
-                {onOpenCreateImage ? (
+                {onGoToStudioImage || onOpenCreateImage ? (
                   <button
                     type="button"
-                    onClick={onOpenCreateImage}
+                    onClick={() => {
+                      if (onGoToStudioImage) onGoToStudioImage();
+                      else onOpenCreateImage?.();
+                    }}
                     className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer"
                   >
                     <Sparkles className="w-4 h-4" />
@@ -1807,15 +2095,15 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                 ) : (
                   <button
                     type="button"
-                    onClick={onGoToChat}
+                    onClick={() => onTabChange?.('studio')}
                     className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer"
                   >
-                    <span>Aller aux Documents</span>
+                    <span>Aller au Studio</span>
                   </button>
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 pb-4">
+              <div className="grid grid-cols-1 min-[480px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 pb-4">
                 {images.map((img) => (
                   <ImageHistoryCard
                     key={img.id}
@@ -1824,8 +2112,73 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                     onUpdateSignedUrl={(id, fresh) => {
                       onUpdateFreshUrl?.(id, fresh);
                     }}
+                    onRequestDelete={() => setConfirmDeleteImage(img)}
                   />
                 ))}
+              </div>
+            )
+          ) : section === 'transcriptions' ? (
+            loadingTranscriptions ? (
+              <div className="py-16 flex flex-col items-center justify-center text-[var(--texte-doux)]">
+                <Loader2 className="w-8 h-8 animate-spin text-[var(--accent)] mb-2" />
+                <p className="text-sm font-medium">Chargement des transcriptions…</p>
+              </div>
+            ) : transcriptionsError ? (
+              <div className="py-12 px-4 text-center bg-[var(--carte)] rounded-[16px] border border-[var(--danger-bordure)] my-3 space-y-3">
+                <div className="w-12 h-12 rounded-[14px] bg-[var(--danger-fond)] text-[var(--erreur)] flex items-center justify-center mx-auto">
+                  <AlertCircle className="w-6 h-6" />
+                </div>
+                <h3 className="text-sm font-bold text-[var(--texte)]">{transcriptionsError}</h3>
+                <button
+                  type="button"
+                  onClick={loadTranscriptions}
+                  className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer"
+                >
+                  <RotateCw className="w-3.5 h-3.5" />
+                  <span>Réessayer</span>
+                </button>
+              </div>
+            ) : transcriptions.length === 0 ? (
+              <div className="py-12 px-4 text-center bg-[var(--carte)] rounded-[16px] border border-[var(--bord)] my-3 space-y-3">
+                <div className="w-14 h-14 rounded-[16px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center mx-auto">
+                  <Mic className="w-7 h-7" />
+                </div>
+                <h3 className="font-title text-sm font-bold text-[var(--texte)]">
+                  Aucune transcription pour le moment
+                </h3>
+                <p className="text-xs text-[var(--texte-doux)] max-w-xs mx-auto leading-relaxed">
+                  Enregistre un message vocal ou importe un fichier audio dans l’onglet Transcription pour le convertir en texte.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onTabChange?.('transcription')}
+                  className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer"
+                >
+                  <Mic className="w-4 h-4" />
+                  <span>Aller à Transcription</span>
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 pb-4">
+                {transcriptions.map((t) => renderTranscriptionCard(t, false))}
+
+                {hasMoreTranscriptions && (
+                  <div className="pt-2 pb-2 text-center md:col-span-2 xl:col-span-3">
+                    <button
+                      type="button"
+                      onClick={handleLoadMoreTranscriptions}
+                      disabled={loadingMoreTranscriptions}
+                      className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[var(--carte)] hover:bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte)] text-xs font-bold transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                    >
+                      {loadingMoreTranscriptions ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-[#8fb3ff]" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4 text-[var(--texte-doux)]" />
+                      )}
+                      <span>Voir plus</span>
+                    </button>
+                  </div>
+                )}
               </div>
             )
           ) : loading ? (
@@ -1839,17 +2192,17 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                 <FileText className="w-7 h-7" />
               </div>
               <h3 className="font-title text-sm font-bold text-[var(--texte)]">
-                Aucun document pour le moment
+                Aucune extraction pour le moment
               </h3>
               <p className="text-xs text-[var(--texte-doux)] max-w-xs mx-auto leading-relaxed">
-                Envoie ton premier fichier dans Documents pour le convertir en Word, PDF ou image.
+                Envoie ton premier fichier dans Outils → Extraire un document pour le convertir en Word, PDF ou image.
               </p>
               <button
                 type="button"
                 onClick={onGoToChat}
                 className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer"
               >
-                <span>Aller aux Documents</span>
+                <span>Aller à Extraire un document</span>
               </button>
             </div>
           ) : (
@@ -1886,11 +2239,12 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
           <BottomNav
             activeTab="history"
             onTabChange={(tab) => {
-              if (tab === 'chat') {
-                onGoToChat();
-                onTabChange?.('chat');
+              if (tab === 'transcription') {
+                onTabChange?.('transcription');
               } else if (tab === 'tools') {
                 onTabChange?.('tools');
+              } else if (tab === 'studio') {
+                onTabChange?.('studio');
               } else {
                 onTabChange?.('history');
               }
@@ -2106,6 +2460,54 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         </div>
       )}
 
+      {/* Confirmation suppression image */}
+      {confirmDeleteImage && (
+        <div
+          className="studio-modal-backdrop"
+          onClick={() => !deletingImageId && setConfirmDeleteImage(null)}
+        >
+          <div
+            className="studio-modal-shell bg-[var(--carte)] border-[var(--bord-fort)] shadow-2xl max-w-sm"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-6 text-center space-y-3">
+              <div className="w-12 h-12 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--erreur)] flex items-center justify-center mx-auto">
+                <Trash2 className="w-6 h-6" />
+              </div>
+
+              <h3 className="font-title text-base font-bold text-[var(--texte)]">
+                Supprimer cette image ?
+              </h3>
+              <p className="text-xs text-[var(--texte-doux)] leading-relaxed">
+                Cette action est définitive. L'image sera supprimée de ton compte et de ton historique.
+              </p>
+
+              <div className="pt-2 flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteImage(null)}
+                  disabled={deletingImageId !== null}
+                  className="flex-1 min-h-[44px] py-2.5 rounded-[12px] border border-[var(--bord-fort)] bg-[var(--carte-2)] text-[var(--texte)] hover:bg-[var(--bord)] text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  onClick={() => executeDeleteImage(confirmDeleteImage)}
+                  disabled={deletingImageId !== null}
+                  className="flex-1 min-h-[44px] py-2.5 rounded-[12px] bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
+                >
+                  {deletingImageId === confirmDeleteImage.id && (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  )}
+                  <span>Supprimer</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Zoom Modal (Agrandir l'image au clic) */}
       {selectedZoomImage && (
         <div
@@ -2195,6 +2597,59 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Télécharger</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Fenêtre Mise en page pour exporter une transcription en Image / Word */}
+      <TranscriptionLayoutModal
+        transcription={layoutModalTranscription}
+        onClose={() => setLayoutModalTranscription(null)}
+      />
+
+      {/* Confirmation suppression transcription */}
+      {confirmDeleteTranscription && (
+        <div
+          className="studio-modal-backdrop"
+          onClick={() => !deletingTranscriptionId && setConfirmDeleteTranscription(null)}
+        >
+          <div
+            className="studio-modal-shell bg-[var(--carte)] border-[var(--bord-fort)] shadow-2xl max-w-sm"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-6 text-center space-y-3">
+              <div className="w-12 h-12 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--erreur)] flex items-center justify-center mx-auto">
+                <Trash2 className="w-6 h-6" />
+              </div>
+
+              <h3 className="font-title text-base font-bold text-[var(--texte)]">
+                Supprimer cette transcription ?
+              </h3>
+              <p className="text-xs text-[var(--texte-doux)] leading-relaxed break-words">
+                L’audio et le texte de «{' '}
+                <strong className="text-[var(--texte)]">{confirmDeleteTranscription.nom}</strong> »
+                seront supprimés définitivement.
+              </p>
+
+              <div className="pt-2 flex gap-2.5">
+                <button
+                  type="button"
+                  disabled={Boolean(deletingTranscriptionId)}
+                  onClick={() => setConfirmDeleteTranscription(null)}
+                  className="flex-1 min-h-[44px] py-2.5 rounded-[12px] border border-[var(--bord-fort)] bg-[var(--carte-2)] text-[var(--texte)] hover:bg-[var(--bord)] text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(deletingTranscriptionId)}
+                  onClick={() => executeDeleteTranscription(confirmDeleteTranscription)}
+                  className="flex-1 min-h-[44px] py-2.5 rounded-[12px] bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
+                >
+                  {deletingTranscriptionId && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Supprimer</span>
                 </button>
               </div>
             </div>

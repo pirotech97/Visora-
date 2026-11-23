@@ -14,12 +14,17 @@ import {
   Coins,
   Palette,
   Upload,
-  Loader2
+  Loader2,
+  ArrowLeft
 } from 'lucide-react';
-import type { UserProfile, AppTab } from '../types';
+import type { UserProfile, AppTab, StudioMediaType } from '../types';
+import type { ImageCreationMode, ImageQualityTier } from './studio/studioUtils';
 import { PdfMergeTool } from './PdfMergeTool';
 import { PdfSplitTool } from './PdfSplitTool';
 
+const ChatExtractionView = React.lazy(() =>
+  import('./Chat').then((m) => ({ default: m.Chat }))
+);
 const CvGeneratorTool = React.lazy(() =>
   import('./CvGeneratorTool').then((m) => ({ default: m.CvGeneratorTool }))
 );
@@ -38,36 +43,91 @@ const MesModelesTool = React.lazy(() =>
 import { BottomNav } from './BottomNav';
 import { VisoraxLogo } from './VisoraxLogo';
 
+export type ToolsScreenToolId =
+  | 'hub'
+  | 'extraire'
+  | 'merge'
+  | 'split'
+  | 'cv'
+  | 'lettre'
+  | 'invoice'
+  | 'form'
+  | 'modeles';
+
 interface ToolsScreenProps {
   user: UserProfile;
   credits: number | null;
+  creditsError?: boolean;
+  isCloudReady?: boolean;
   embedded?: boolean;
-  onGoToChat: () => void;
+  onGoToChat?: () => void;
   onGoToHistory: () => void;
   onOpenMenu?: () => void;
   onTabChange?: (tab: AppTab) => void;
-  onOpenCreateImage?: () => void;
   onOpenRecharge?: () => void;
-  onCreditsChange?: (credits: number) => void;
-  initialTool?: 'hub' | 'merge' | 'split' | 'cv' | 'lettre' | 'invoice' | 'form' | 'modeles';
+  onCreditsChange?: (credits: number | null) => void;
+  onRefreshCredits?: () => void;
+  onSignOut?: () => void;
+  onDocumentConverted?: () => void;
+  onOpenHelpModal?: () => void;
+  onOpenStudioType?: (
+    tab: StudioMediaType,
+    opts?: {
+      imageMode?: ImageCreationMode;
+      imagePhotoUrl?: string;
+      imagePrompt?: string;
+      imageFormat?: string;
+      imageQuality?: ImageQualityTier;
+    }
+  ) => void;
+  pendingHelpFile?: { token: number; file: File } | null;
+  onConsumePendingHelpFile?: () => void;
+  toolsRequest?: { token: number; tool: ToolsScreenToolId } | null;
+  onConsumeToolsRequest?: () => void;
+  initialTool?: ToolsScreenToolId;
 }
 
 export const ToolsScreen: React.FC<ToolsScreenProps> = ({
   user,
   credits,
+  creditsError = false,
+  isCloudReady = true,
   embedded = false,
   onGoToChat,
   onGoToHistory,
   onOpenMenu,
   onTabChange,
-  onOpenCreateImage,
   onOpenRecharge = () => {},
   onCreditsChange = () => {},
+  onRefreshCredits,
+  onSignOut = () => {},
+  onDocumentConverted,
+  onOpenHelpModal,
+  onOpenStudioType,
+  pendingHelpFile,
+  onConsumePendingHelpFile,
+  toolsRequest,
+  onConsumeToolsRequest,
   initialTool = 'hub'
 }) => {
-  const [currentTool, setCurrentTool] = useState<'hub' | 'merge' | 'split' | 'cv' | 'lettre' | 'invoice' | 'form' | 'modeles'>(initialTool);
+  const [currentTool, setCurrentTool] = useState<ToolsScreenToolId>(initialTool);
   const [modelesFilter, setModelesFilter] = useState<'all' | 'affiche'>('all');
   const [modelesAction, setModelesAction] = useState<'list' | 'add_affiche'>('list');
+
+  const consumedToolsRequestRef = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    if (toolsRequest && toolsRequest.token !== consumedToolsRequestRef.current) {
+      consumedToolsRequestRef.current = toolsRequest.token;
+      setCurrentTool(toolsRequest.tool);
+      onConsumeToolsRequest?.();
+    }
+  }, [toolsRequest?.token]);
+
+  React.useEffect(() => {
+    if (pendingHelpFile) {
+      setCurrentTool('extraire');
+    }
+  }, [pendingHelpFile?.token]);
 
   const fallbackSpinner = (
     <div className="flex-1 min-h-0 flex items-center justify-center p-8 bg-[var(--fond)]">
@@ -83,8 +143,9 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({
           <BottomNav
             activeTab="tools"
             onTabChange={(tab) => {
-              if (tab === 'chat') onGoToChat();
+              if (tab === 'transcription') onTabChange?.('transcription');
               else if (tab === 'history') onGoToHistory();
+              else if (tab === 'studio') onTabChange?.('studio');
               else if (currentTool !== 'hub') setCurrentTool('hub');
               else if (onTabChange) onTabChange(tab);
             }}
@@ -93,6 +154,56 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({
       </footer>
     );
   };
+
+  if (currentTool === 'extraire') {
+    return (
+      <div className="flex-1 min-h-0 flex flex-col h-full w-full max-w-full min-w-0 overflow-hidden bg-[var(--fond)] text-[var(--texte)]">
+        <div className="shrink-0 px-3 sm:px-4 py-2 border-b border-[var(--bord)] bg-[var(--fond-2)] flex items-center justify-between gap-2 select-none">
+          <button
+            type="button"
+            onClick={() => setCurrentTool('hub')}
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--carte)] hover:bg-[var(--carte-2)] border border-[var(--bord)] text-xs font-bold text-[var(--texte)] transition cursor-pointer shrink-0"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Outils</span>
+          </button>
+          <div className="min-w-0 text-right">
+            <h2 className="font-title text-sm font-bold text-[var(--texte)] truncate">
+              Extraire un document
+            </h2>
+            <p className="text-[11px] text-[var(--texte-doux)] truncate">
+              PDF ou photo → Word (.docx), PDF ou image
+            </p>
+          </div>
+        </div>
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <React.Suspense fallback={fallbackSpinner}>
+            <ChatExtractionView
+              embedded={true}
+              user={user}
+              onSignOut={onSignOut}
+              isCloudReady={isCloudReady}
+              onDocumentConverted={onDocumentConverted}
+              onGoToHistory={onGoToHistory}
+              activeTab="tools"
+              onTabChange={onTabChange}
+              onOpenMenu={onOpenMenu}
+              credits={credits}
+              creditsError={creditsError}
+              onRefreshCredits={onRefreshCredits}
+              onCreditsChange={onCreditsChange}
+              onOpenHelpModal={onOpenHelpModal}
+              onOpenStudioType={onOpenStudioType}
+              onOpenRecharge={onOpenRecharge}
+              pendingHelpFile={pendingHelpFile}
+              onConsumePendingHelpFile={onConsumePendingHelpFile}
+            />
+          </React.Suspense>
+        </div>
+        {renderMobileFooter()}
+      </div>
+    );
+  }
 
   if (currentTool === 'modeles') {
     return (
@@ -251,7 +362,42 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({
 
         {/* Grille de cartes */}
         <div className="grid grid-cols-1 min-[520px]:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
-          {/* 0. Créer une affiche */}
+          {/* 1. Extraire un document (PREMIÈRE carte) */}
+          <button
+            type="button"
+            onClick={() => {
+              if (onGoToChat && embedded === false) {
+                setCurrentTool('extraire');
+              } else {
+                setCurrentTool('extraire');
+              }
+            }}
+            className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--accent)]/45 hover:border-[var(--accent)] text-left transition active:scale-[0.98] cursor-pointer flex flex-col justify-between group min-h-[148px]"
+          >
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <div className="w-10 h-10 rounded-xl bg-[var(--accent-doux)] text-[#93c5fd] border border-[var(--accent)]/35 flex items-center justify-center group-hover:bg-[var(--accent)] group-hover:text-white transition">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--accent-doux)] text-[#93c5fd] border border-[var(--accent)]/30 flex items-center gap-1">
+                  <Coins className="w-3 h-3 text-[var(--alerte)]" />
+                  <span>1 crédit / page</span>
+                </span>
+              </div>
+              <h3 className="font-title text-sm font-bold text-[var(--texte)] leading-snug">
+                Extraire un document
+              </h3>
+              <p className="text-xs text-[var(--texte-doux)] mt-1 leading-relaxed line-clamp-2">
+                Transforme un PDF ou une photo en document Word (.docx), PDF ou image fidèle.
+              </p>
+            </div>
+            <div className="mt-3 flex items-center gap-1 text-xs font-semibold text-[#93c5fd]">
+              <span>Ouvrir</span>
+              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </div>
+          </button>
+
+          {/* Créer une affiche */}
           <div className="p-4 rounded-[14px] bg-[var(--carte)] border border-fuchsia-500/40 hover:border-fuchsia-400/70 text-left transition flex flex-col justify-between group min-h-[170px] min-[520px]:col-span-2 md:col-span-1">
             <div>
               <div className="flex items-center justify-between mb-2.5">
@@ -375,59 +521,7 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({
             </div>
           </button>
 
-          {/* 3. Extraire en Word */}
-          <button
-            type="button"
-            onClick={onGoToChat}
-            className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)] hover:border-[var(--accent)]/60 text-left transition active:scale-[0.98] cursor-pointer flex flex-col justify-between group min-h-[148px]"
-          >
-            <div>
-              <div className="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 flex items-center justify-center mb-3 group-hover:bg-indigo-600 group-hover:text-white transition">
-                <FileText className="w-5 h-5" />
-              </div>
-              <h3 className="font-title text-sm font-bold text-[var(--texte)] leading-snug">
-                Extraire en Word
-              </h3>
-              <p className="text-xs text-[var(--texte-doux)] mt-1 leading-relaxed line-clamp-2">
-                Convertis fidèlement un PDF ou une photo en document .docx.
-              </p>
-            </div>
-            <div className="mt-3 flex items-center gap-1 text-xs font-semibold text-indigo-300">
-              <span>Accéder au Chat</span>
-              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-            </div>
-          </button>
-
-          {/* 4. Créer une image */}
-          <button
-            type="button"
-            onClick={() => {
-              if (onOpenCreateImage) {
-                onOpenCreateImage();
-              } else {
-                onGoToChat();
-              }
-            }}
-            className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)] hover:border-purple-400/60 text-left transition active:scale-[0.98] cursor-pointer flex flex-col justify-between group min-h-[148px]"
-          >
-            <div>
-              <div className="w-10 h-10 rounded-xl bg-purple-500/15 text-purple-300 border border-purple-500/30 flex items-center justify-center mb-3 group-hover:bg-purple-600 group-hover:text-white transition">
-                <Sparkles className="w-5 h-5" />
-              </div>
-              <h3 className="font-title text-sm font-bold text-[var(--texte)] leading-snug">
-                Créer une image
-              </h3>
-              <p className="text-xs text-[var(--texte-doux)] mt-1 leading-relaxed line-clamp-2">
-                Images, affiches et fiches produits générées par l'IA.
-              </p>
-            </div>
-            <div className="mt-3 flex items-center gap-1 text-xs font-semibold text-purple-300">
-              <span>Ouvrir</span>
-              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-            </div>
-          </button>
-
-          {/* 5. Créer un CV (2 crédits) */}
+          {/* Créer un CV (2 crédits) */}
           <button
             type="button"
             onClick={() => setCurrentTool('cv')}

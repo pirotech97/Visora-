@@ -1,32 +1,32 @@
 <!doctype html>
-<html lang="fr" class="h-full bg-slate-50 overflow-hidden">
+<html lang="fr" class="h-full bg-[#06101f] overflow-hidden">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <title>Visorax Studio – Crée, convertis, partage</title>
-    <meta name="description" content="Visorax Studio : documents, affiches, voix et musique depuis ton téléphone. Crée, convertis, partage." />
+    <title>Visorax Studio</title>
+    <meta name="description" content="Visorax Studio : images, vidéos, voix, musique, motion design, transcription et outils documents depuis ton téléphone ou navigateur." />
+    <meta name="robots" content="index, follow" />
     <meta property="og:title" content="Visorax Studio" />
-    <meta property="og:description" content="Visorax Studio : documents, affiches, voix et musique depuis ton téléphone. Crée, convertis, partage." />
+    <meta property="og:description" content="Visorax Studio : images, vidéos, voix, musique, motion design, transcription et outils documents." />
     <meta property="og:image" content="/og-image.png" />
     <meta property="og:type" content="website" />
-    <meta name="theme-color" content="#0B1220" />
+    <meta name="theme-color" content="#06101f" />
     <meta name="color-scheme" content="dark" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Visorax" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600&family=Poppins:wght@400;600;700;800&family=Montserrat:wght@400;600;700;800;900&family=Bebas+Neue&family=Playfair+Display:wght@400;700;800&family=Pacifico&family=Roboto+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <script>
       (function() {
-        // Suppress benign Vite HMR WebSocket error in AI Studio iframe sandbox
         const OriginalWebSocket = window.WebSocket;
         if (OriginalWebSocket) {
           window.WebSocket = function(url, protocols) {
@@ -39,9 +39,7 @@
                     try {
                       Object.defineProperty(event, 'wasClean', { value: true, configurable: true });
                       listener.call(this, event);
-                    } catch (e) {
-                      // Silently swallow Vite HMR closure error
-                    }
+                    } catch (e) {}
                   };
                   return origAddEventListener(type, safeListener, options);
                 }
@@ -83,7 +81,6 @@
         }, true);
       })();
 
-      // Synchronisation immédiate du thème
       (function() {
         try {
           const stored = localStorage.getItem('visora_theme');
@@ -100,9 +97,8 @@
       })();
     </script>
   </head>
-  <body class="h-full overflow-hidden text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900">
+  <body class="h-full overflow-hidden bg-[#06101f] text-[#e8eefc] antialiased selection:bg-blue-500/30 selection:text-white">
     <div id="root" class="h-full overflow-hidden"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

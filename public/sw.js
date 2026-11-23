@@ -1,20 +1,18 @@
-const CACHE_NAME = 'visora-pwa-v5';
+const CACHE_NAME = 'visorax-shell-v6';
 
-// Fichiers statiques annexes et page d'accueil précachés
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
-  '/icon.svg',
-  '/apple-touch-icon.png',
-  '/pwa-192x192.png',
-  '/pwa-512x512.png',
-  '/pwa-maskable-512x512.png'
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-512.png',
+  '/icons/apple-touch-icon.png',
+  '/icons/favicon.svg'
 ];
 
-// Installation : mise en cache initiale et skipWaiting immédiat
+// Installation : mise en cache du shell uniquement (pas de skipWaiting automatique)
 self.addEventListener('install', (event) => {
-  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(PRECACHE_ASSETS);
@@ -22,92 +20,82 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// Activation : suppression des anciens caches et clients.claim
+// Activation : suppression des anciens caches et prise de contrôle
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
-      );
-    }).then(() => {
-      return self.clients.claim();
-    }).then(async () => {
-      // Notifie les onglets ouverts qu'une nouvelle version est active
-      const clients = await self.clients.matchAll({ type: 'window' });
-      for (const client of clients) {
-        client.postMessage({ type: 'SW_UPDATED', cacheName: CACHE_NAME });
-      }
-    })
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim())
   );
 });
 
-// Permet également de forcer le skipWaiting sur demande
+// skipWaiting uniquement déclenché sur clic utilisateur (« Nouvelle version — Actualiser »)
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
 });
 
-// Interception des requêtes réseau
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+
   const url = new URL(event.request.url);
 
-  // 1. Ne jamais intercepter ni mettre en cache la réinitialisation de mot de passe, les requêtes API, Supabase, l'authentification ni les scripts de dev Vite
+  // Ne jamais intercepter ni mettre en cache les requêtes externes (Supabase, CDN, médias signés, etc.)
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  // Ne jamais mettre en cache : API, Supabase, URLs signées, réinitialisation mot de passe, médias générés, SW lui-même
   if (
-    url.pathname.includes('reinitialiser-mot-de-passe') ||
+    url.pathname === '/sw.js' ||
+    url.pathname.endsWith('/sw.js') ||
     url.pathname.startsWith('/api') ||
-    url.hostname.includes('supabase') ||
-    url.pathname.includes('supabase') ||
-    url.pathname.includes('admin-api') ||
-    url.pathname.includes('auth/v1') ||
-    url.pathname.includes('functions/v1') ||
-    url.pathname.includes('rest/v1') ||
-    url.pathname.includes('storage/v1') ||
+    url.pathname.includes('reinitialiser-mot-de-passe') ||
+    url.pathname.includes('/auth/v1') ||
+    url.pathname.includes('/rest/v1') ||
+    url.pathname.includes('/functions/v1') ||
+    url.pathname.includes('/storage/v1') ||
+    url.pathname.includes('/object/sign/') ||
+    url.searchParams.has('token') ||
     url.pathname.includes('node_modules') ||
     url.pathname.includes('@vite') ||
     url.pathname.includes('@fs') ||
     url.pathname.includes('@id') ||
     url.pathname.startsWith('/src/') ||
-    url.pathname.includes('.vite')
+    url.pathname.includes('.vite') ||
+    event.request.destination === 'video' ||
+    event.request.destination === 'audio'
   ) {
     return;
   }
 
-  // 2. Le service worker lui-même ne doit jamais être servi depuis le cache
-  if (url.pathname === '/sw.js' || url.pathname.endsWith('/sw.js')) {
-    return;
-  }
-
-  // 3. Le HTML ne doit JAMAIS être mis en cache de manière durable (revalidation à chaque ouverture)
-  const isHtmlRequest =
+  // Navigations HTML : Network-First avec repli hors-ligne sur /index.html
+  const isHtmlNavigation =
     event.request.mode === 'navigate' ||
     event.request.destination === 'document' ||
     url.pathname === '/' ||
     url.pathname.endsWith('.html');
 
-  if (isHtmlRequest) {
-    // Stratégie Network-First avec revalidation systématique
+  if (isHtmlNavigation) {
     event.respondWith(
       fetch(event.request, { cache: 'no-cache' })
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
+            const clone = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => {
-              cache.put('/index.html', responseClone);
+              cache.put('/index.html', clone);
             });
           }
           return networkResponse;
         })
-        .catch(() => {
-          // Repli hors-ligne uniquement si le réseau est inaccessible
-          return caches.match('/index.html');
-        })
+        .catch(() => caches.match('/index.html'))
     );
     return;
   }
 
-  // 4. Autres ressources statiques (icônes, manifest, bundles JS/CSS avec hash)
+  // Ressources statiques de même origine (JS/CSS hashés, icônes, manifeste)
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       if (cachedResponse) {
@@ -117,9 +105,9 @@ self.addEventListener('fetch', (event) => {
         if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
           return networkResponse;
         }
-        const responseClone = networkResponse.clone();
+        const clone = networkResponse.clone();
         caches.open(CACHE_NAME).then((cache) => {
-          cache.put(event.request, responseClone);
+          cache.put(event.request, clone);
         });
         return networkResponse;
       });

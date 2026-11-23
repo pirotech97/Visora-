@@ -17,14 +17,15 @@ import {
   AlertCircle,
   RotateCw,
   ChevronDown,
-  LayoutGrid
+  LayoutGrid,
+  Image as ImageIcon
 } from 'lucide-react';
 import type { MotionProjectRecord, StudioHistoryItem } from '../../types';
 import { MODELES_MOTION } from '../../motion/modeles';
 import { formatRelativeFrenchDate, formatStudioDate } from './studioUtils';
 import { MotionProjectThumbnail } from './MotionProjectsPanel';
 
-export type StudioFilterType = 'all' | 'video' | 'audio' | 'musique' | 'motion';
+export type StudioFilterType = 'all' | 'image' | 'video' | 'audio' | 'musique' | 'motion';
 
 interface StudioSidebarProps {
   items: StudioHistoryItem[];
@@ -100,6 +101,7 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   });
 
   const getEmptyMessage = () => {
+    if (filter === 'image') return "Aucune image pour l'instant";
     if (filter === 'video') return "Aucune vidéo pour l'instant";
     if (filter === 'audio') return "Aucune voix pour l'instant";
     if (filter === 'musique') return "Aucune musique pour l'instant";
@@ -110,6 +112,9 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   };
 
   const renderIcon = (item: StudioHistoryItem) => {
+    if (item.type === 'image') {
+      return <ImageIcon className="w-4 h-4 text-sky-400 shrink-0" />;
+    }
     if (item.type === 'motion') {
       if (item.motionProject) {
         return <MotionProjectThumbnail project={item.motionProject} compact />;
@@ -177,11 +182,12 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
           <span>Nouvelle création</span>
         </button>
 
-        {/* Filtres : Tout | Vidéos | Voix | Musiques | Motion */}
+        {/* Filtres : Tout | Images | Vidéos | Voix | Musiques | Motion */}
         <div className="flex overflow-x-auto no-scrollbar gap-1 p-1 rounded-xl bg-[var(--carte)] border border-[var(--bord)]">
           {(
             [
               { id: 'all', label: 'Tout' },
+              { id: 'image', label: 'Images' },
               { id: 'video', label: 'Vidéos' },
               { id: 'audio', label: 'Voix' },
               { id: 'musique', label: 'Musiques' },

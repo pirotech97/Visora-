@@ -9,10 +9,10 @@ import {
   Sparkles,
   ArrowDown,
   Zap,
-  Image as ImageIcon,
   Menu
 } from 'lucide-react';
-import type { MessageRecord, DocumentRecord, UserProfile, PendingFile, ConvertedPage, AppTab, MediaRecord, VideoProjectRecord, VideoProjectScene, MotionProjectRecord } from '../types';
+import type { MessageRecord, DocumentRecord, UserProfile, PendingFile, ConvertedPage, AppTab, MediaRecord, VideoProjectRecord, VideoProjectScene, MotionProjectRecord, StudioMediaType } from '../types';
+import type { ImageCreationMode, ImageQualityTier } from './studio/studioUtils';
 import { MessageBubble } from './MessageBubble';
 import { ChatComposer } from './ChatComposer';
 import { HistoryModal } from './HistoryModal';
@@ -23,7 +23,6 @@ import { BottomNav } from './BottomNav';
 import { VisoraxMascot } from './VisoraxMascot';
 import { VisoraxLogo } from './VisoraxLogo';
 import { VisoraHelpModal } from './VisoraHelpModal';
-import { CreateImageModal, ImageTabMode, QualityTier } from './CreateImageModal';
 import { CreateMediaModal } from './CreateMediaModal';
 import { triggerOpenRecharge } from '../services/paiementService';
 import { processDocumentFile } from '../services/pdfConverter';
@@ -63,21 +62,20 @@ interface ChatProps {
   onCreditsChange?: (credits: number | null) => void;
   onOpenCredits?: () => void;
   onOpenHelpModal?: () => void;
-  onOpenCreateImageModal?: (data?: {
-    mode?: ImageTabMode;
-    photoUrl?: string;
-    prompt?: string;
-    format?: string;
-    quality?: QualityTier;
-  }) => void;
-  onOpenStudioType?: (tab: 'video' | 'audio' | 'musique' | 'motion') => void;
-  createImageTrigger?: number;
+  onOpenStudioType?: (
+    tab: StudioMediaType,
+    opts?: {
+      imageMode?: ImageCreationMode;
+      imagePhotoUrl?: string;
+      imagePrompt?: string;
+      imageFormat?: string;
+      imageQuality?: ImageQualityTier;
+    }
+  ) => void;
   onImageCreated?: (payload: GeneratedImagePayload) => void;
   onOpenRecharge?: () => void;
   pendingHelpFile?: { token: number; file: File } | null;
   onConsumePendingHelpFile?: () => void;
-  externalCreatedImage?: { token: number; payload: GeneratedImagePayload } | null;
-  onConsumeExternalCreatedImage?: () => void;
   motionReeditTrigger?: { token: number; project: MotionProjectRecord } | null;
   onConsumeMotionReedit?: () => void;
 }
@@ -101,15 +99,11 @@ export const Chat: React.FC<ChatProps> = ({
   onCreditsChange,
   onOpenCredits: _onOpenCredits,
   onOpenHelpModal,
-  onOpenCreateImageModal,
   onOpenStudioType,
-  createImageTrigger,
   onImageCreated,
   onOpenRecharge,
   pendingHelpFile,
   onConsumePendingHelpFile,
-  externalCreatedImage,
-  onConsumeExternalCreatedImage,
   motionReeditTrigger,
   onConsumeMotionReedit
 }) => {
@@ -128,28 +122,22 @@ export const Chat: React.FC<ChatProps> = ({
     }
   }, [externalCredits]);
 
-  // Modal "Créer une image" et confirmation de regénération
-  const [isCreateImageModalOpen, setIsCreateImageModalOpen] = useState(false);
-  const [createImageInitialData, setCreateImageInitialData] = useState<{
-    mode?: ImageTabMode;
-    photoUrl?: string;
-    prompt?: string;
-    format?: string;
-    quality?: QualityTier;
-  }>({});
+  // Confirmation de regénération
   const [confirmRegeneratePayload, setConfirmRegeneratePayload] = useState<GeneratedImagePayload | null>(null);
 
   // Modal "Créer une vidéo / audio / musique / motion" (mode autonome uniquement)
   const [isCreateMediaModalOpen, setIsCreateMediaModalOpen] = useState(false);
   const [createMediaInitialTab, setCreateMediaInitialTab] = useState<'video' | 'audio' | 'musique' | 'motion'>('video');
 
-  const handleOpenCreateMedia = (tab: 'video' | 'audio' | 'musique' | 'motion' = 'video') => {
+  const handleOpenCreateMedia = (tab: StudioMediaType = 'video') => {
     if (onOpenStudioType) {
       onOpenStudioType(tab);
       return;
     }
-    setCreateMediaInitialTab(tab);
-    setIsCreateMediaModalOpen(true);
+    if (tab !== 'image') {
+      setCreateMediaInitialTab(tab);
+      setIsCreateMediaModalOpen(true);
+    }
   };
 
   useEffect(() => {
@@ -158,13 +146,6 @@ export const Chat: React.FC<ChatProps> = ({
       setIsCreateMediaModalOpen(true);
     }
   }, [embedded, motionReeditTrigger?.token]);
-
-  useEffect(() => {
-    if (!embedded && createImageTrigger && createImageTrigger > 0) {
-      setCreateImageInitialData({ mode: 'image' });
-      setIsCreateImageModalOpen(true);
-    }
-  }, [embedded, createImageTrigger]);
 
   const [showWelcomeBanner, setShowWelcomeBanner] = useState<boolean>(() => {
     try {
@@ -271,7 +252,7 @@ export const Chat: React.FC<ChatProps> = ({
   }, [user.id]);
 
   useEffect(() => {
-    if (activeTab === 'chat') {
+    if (activeTab === 'tools') {
       syncMedias();
     }
   }, [activeTab]);
@@ -316,10 +297,9 @@ export const Chat: React.FC<ChatProps> = ({
             body: { action: "statut", media_id: mediaId }
           });
           reponse = data;
-          console.log("media: statut", reponse);
         }
-      } catch (e) {
-        console.log("media: erreur réseau, nouvel essai");
+      } catch {
+        // nouvel essai au prochain cycle
       }
 
       if (reponse?.statut === "termine") {
@@ -356,7 +336,6 @@ export const Chat: React.FC<ChatProps> = ({
           }
         }
 
-        console.log("media: terminé");
         setMessages((prev) =>
           prev.map((msg) =>
             msg.generatedMedia?.id === mediaId
@@ -887,48 +866,6 @@ export const Chat: React.FC<ChatProps> = ({
     onSignOut();
   };
 
-  const handleOpenCreateImage = (data?: {
-    mode?: ImageTabMode;
-    photoUrl?: string;
-    prompt?: string;
-    format?: string;
-    quality?: QualityTier;
-  }) => {
-    if (onOpenCreateImageModal) {
-      onOpenCreateImageModal(data || { mode: 'image' });
-      return;
-    }
-    if (data) {
-      setCreateImageInitialData(data);
-    } else {
-      setCreateImageInitialData({ mode: 'image' });
-    }
-    setIsCreateImageModalOpen(true);
-  };
-
-  const appendImageToMessages = async (payload: GeneratedImagePayload) => {
-    const userMsg = await insertMessageRecord(
-      user.id,
-      'utilisateur',
-      `Créer une image (${payload.mode}) : ${payload.prompt}`
-    );
-
-    const savedMsg = await insertMessageRecord(
-      user.id,
-      'visora',
-      'Voici votre image générée :'
-    );
-    savedMsg.generatedImage = payload;
-
-    setMessages((prev) => [...prev, userMsg, savedMsg]);
-    setTimeout(() => scrollToBottom(), 100);
-  };
-
-  const handleImageGenerated = async (payload: GeneratedImagePayload) => {
-    onImageCreated?.(payload);
-    await appendImageToMessages(payload);
-  };
-
   const consumedHelpTokenRef = useRef<number | null>(null);
   useEffect(() => {
     if (pendingHelpFile && pendingHelpFile.token !== consumedHelpTokenRef.current) {
@@ -937,18 +874,6 @@ export const Chat: React.FC<ChatProps> = ({
       onConsumePendingHelpFile?.();
     }
   }, [pendingHelpFile?.token]);
-
-  const consumedExternalImageTokenRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (
-      externalCreatedImage &&
-      externalCreatedImage.token !== consumedExternalImageTokenRef.current
-    ) {
-      consumedExternalImageTokenRef.current = externalCreatedImage.token;
-      appendImageToMessages(externalCreatedImage.payload);
-      onConsumeExternalCreatedImage?.();
-    }
-  }, [externalCreatedImage?.token]);
 
 
 
@@ -1139,15 +1064,19 @@ export const Chat: React.FC<ChatProps> = ({
   };
 
   const handleModifyImage = (payload: GeneratedImagePayload) => {
-    const qual: QualityTier =
+    const qual: ImageQualityTier =
       payload.qualite === 'premium' ? 'premium' : payload.resolution === '2K' ? 'haute' : 'standard';
-    handleOpenCreateImage({
-      mode: 'modifier',
-      photoUrl: payload.url,
-      prompt: payload.prompt,
-      format: payload.format,
-      quality: qual
-    });
+    if (onOpenStudioType) {
+      onOpenStudioType('image', {
+        imageMode: 'modifier',
+        imagePhotoUrl: payload.url,
+        imagePrompt: payload.prompt,
+        imageFormat: payload.format,
+        imageQuality: qual
+      });
+    } else {
+      onTabChange?.('studio');
+    }
   };
 
   return (
@@ -1290,7 +1219,7 @@ export const Chat: React.FC<ChatProps> = ({
                   </p>
                 </div>
 
-                {/* 4 cartes : empilées sur mobile (<sm), grille 2 colonnes sur tablette/desktop */}
+                {/* 3 cartes : empilées sur mobile (<sm), grille équilibrée sur tablette/desktop */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left w-full">
                   {/* 1. "Extraire un document" */}
                   <button
@@ -1330,7 +1259,7 @@ export const Chat: React.FC<ChatProps> = ({
                         Mes documents
                       </div>
                       <div className="text-xs text-[var(--texte-doux)] truncate mt-0.5">
-                        Retrouve tes conversions
+                        Retrouve tes extractions
                       </div>
                     </div>
                   </button>
@@ -1339,7 +1268,7 @@ export const Chat: React.FC<ChatProps> = ({
                   <button
                     type="button"
                     onClick={() => (onOpenRecharge ? onOpenRecharge() : triggerOpenRecharge())}
-                    className="empty-chat-card w-full bg-[var(--carte)] hover:bg-[var(--carte-2)] rounded-[14px] border border-[var(--bord)] hover:border-[var(--bord-fort)] px-4 flex items-center gap-3.5 select-none cursor-pointer text-left transition"
+                    className="empty-chat-card sm:col-span-2 w-full bg-[var(--carte)] hover:bg-[var(--carte-2)] rounded-[14px] border border-[var(--bord)] hover:border-[var(--bord-fort)] px-4 flex items-center gap-3.5 select-none cursor-pointer text-left transition"
                     title="Recharger mes crédits"
                   >
                     <div className="empty-chat-icon w-10 h-10 rounded-[12px] bg-[rgba(255,176,32,0.16)] text-[var(--alerte)] flex items-center justify-center shrink-0">
@@ -1352,31 +1281,6 @@ export const Chat: React.FC<ChatProps> = ({
                       <div className="text-xs text-[var(--texte-doux)] truncate mt-0.5">
                         Paiement Mobile Money sécurisé par SasPay
                       </div>
-                    </div>
-                  </button>
-
-                  {/* 4. "Créer une image" */}
-                  <button
-                    type="button"
-                    onClick={() => handleOpenCreateImage({ mode: 'image' })}
-                    className="empty-chat-card w-full bg-[var(--carte)] hover:bg-[var(--carte-2)] rounded-[14px] border border-[var(--bord)] hover:border-[var(--bord-fort)] px-4 flex items-center gap-3.5 select-none cursor-pointer text-left transition"
-                    title="Créer une image avec Visorax Studio"
-                  >
-                    <div className="empty-chat-icon w-10 h-10 rounded-[12px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center shrink-0">
-                      <ImageIcon className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0 flex-1 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-title font-bold text-sm text-[var(--texte)] truncate">
-                          Créer une image
-                        </div>
-                        <div className="text-xs text-[var(--texte-doux)] truncate mt-0.5">
-                          Affiches, fiches produits et visuels IA
-                        </div>
-                      </div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-[6px] bg-[var(--accent-doux)] text-[#8fb3ff] uppercase tracking-wide shrink-0">
-                        Nouveau
-                      </span>
                     </div>
                   </button>
                 </div>
@@ -1454,24 +1358,23 @@ export const Chat: React.FC<ChatProps> = ({
             credits={credits}
             userEmail={user.email}
             onOpenRecharge={onOpenRecharge || triggerOpenRecharge}
-            onOpenCreateImage={() => handleOpenCreateImage({ mode: 'image' })}
             onOpenCreateMedia={handleOpenCreateMedia}
           />
 
           {!embedded && (
             <div className="mt-0.5 lg:hidden">
               <BottomNav
-                activeTab="chat"
+                activeTab="tools"
                 onTabChange={(tab) => {
                   if (tab === 'history') {
                     if (onGoToHistory) onGoToHistory();
                     else onTabChange?.('history');
-                  } else if (tab === 'tools') {
-                    onTabChange?.('tools');
+                  } else if (tab === 'transcription') {
+                    onTabChange?.('transcription');
                   } else if (tab === 'studio') {
                     onTabChange?.('studio');
                   } else {
-                    onTabChange?.('chat');
+                    onTabChange?.('tools');
                   }
                 }}
               />
@@ -1510,24 +1413,6 @@ export const Chat: React.FC<ChatProps> = ({
             onClose={() => setHistoryOpen(false)}
             documents={documents}
             onRefresh={loadData}
-          />
-
-          <CreateImageModal
-            isOpen={isCreateImageModalOpen}
-            onClose={() => setIsCreateImageModalOpen(false)}
-            user={user}
-            credits={credits}
-            onCreditsChange={(c) => {
-              setInternalCredits(c);
-              onCreditsChange?.(c);
-            }}
-            onImageGenerated={handleImageGenerated}
-            onOpenRecharge={onOpenRecharge || triggerOpenRecharge}
-            initialMode={createImageInitialData.mode}
-            initialPhotoUrl={createImageInitialData.photoUrl}
-            initialPrompt={createImageInitialData.prompt}
-            initialFormat={createImageInitialData.format}
-            initialQuality={createImageInitialData.quality}
           />
 
           <CreateMediaModal

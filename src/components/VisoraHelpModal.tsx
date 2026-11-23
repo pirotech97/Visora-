@@ -28,7 +28,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 1,
     question: 'Comment convertir un document ?',
     answer:
-      'Clique sur + et ajoute ton PDF ou ta photo, puis choisis Extract. Je recopie le contenu et je te prépare un fichier Word à télécharger.',
+      'Dans Outils → Extraire un document, clique sur + et ajoute ton PDF ou ta photo, puis choisis Extract. Je recopie le contenu et je te prépare un fichier Word à télécharger.',
     actionLabel: 'Ajouter un fichier',
     actionType: 'add_file',
     mood: 'content'

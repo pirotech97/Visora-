@@ -214,10 +214,14 @@ export async function signUpWithEmail(
   }
 
   try {
+    const emailRedirectTo =
+      typeof window !== 'undefined' ? window.location.origin : undefined;
+
     const { data, error } = await supabaseClient.auth.signUp({
       email,
       password,
       options: {
+        emailRedirectTo,
         data: profileData
           ? {
               nom: profileData.nom.trim(),
@@ -254,6 +258,93 @@ export async function signUpWithEmail(
   } catch (err: any) {
     return { user: null, error: formatSupabaseAuthError(err) };
   }
+}
+
+export async function handleAuthUrlCallback(): Promise<{
+  status: 'confirmed' | 'error';
+  message: string;
+} | null> {
+  if (typeof window === 'undefined') return null;
+  if (window.location.pathname.startsWith('/reinitialiser-mot-de-passe')) {
+    return null;
+  }
+
+  try {
+    const searchParams = new URLSearchParams(window.location.search);
+    const rawHash = window.location.hash.startsWith('#')
+      ? window.location.hash.slice(1)
+      : window.location.hash;
+    const hashParams = new URLSearchParams(rawHash);
+
+    const errorParam =
+      searchParams.get('error') ||
+      hashParams.get('error') ||
+      searchParams.get('error_code') ||
+      hashParams.get('error_code');
+    const errorDesc =
+      searchParams.get('error_description') || hashParams.get('error_description');
+
+    const cleanCurrentUrl = (keepSearchParams = false) => {
+      const cleanSearch = keepSearchParams && searchParams.toString() ? `?${searchParams.toString()}` : '';
+      const target = `${window.location.pathname || '/'}${cleanSearch}`;
+      window.history.replaceState(null, '', target || '/');
+    };
+
+    if (errorParam || errorDesc) {
+      const combined = `${errorParam || ''} ${errorDesc || ''}`.toLowerCase();
+      searchParams.delete('error');
+      searchParams.delete('error_code');
+      searchParams.delete('error_description');
+      cleanCurrentUrl(true);
+
+      const message =
+        combined.includes('expired') || combined.includes('invalid') || combined.includes('otp')
+          ? "Ce lien de confirmation a expiré ou a déjà été utilisé. Connecte-toi ou demande un nouveau lien."
+          : decodeURIComponent((errorDesc || "Impossible de valider ce lien d'authentification.").replace(/\+/g, ' '));
+
+      return { status: 'error', message };
+    }
+
+    const code = searchParams.get('code');
+    if (code && supabaseClient) {
+      const { error } = await supabaseClient.auth.exchangeCodeForSession(code);
+      searchParams.delete('code');
+      searchParams.delete('type');
+      cleanCurrentUrl(true);
+
+      if (error) {
+        return {
+          status: 'error',
+          message: formatSupabaseAuthError(error)
+        };
+      }
+
+      return {
+        status: 'confirmed',
+        message: 'Adresse e-mail confirmée ! Tu es maintenant connecté.'
+      };
+    }
+
+    const accessToken = hashParams.get('access_token');
+    const hashType = hashParams.get('type');
+    if (accessToken && hashType !== 'recovery') {
+      if (supabaseClient) {
+        await supabaseClient.auth.getSession().catch(() => null);
+      }
+      cleanCurrentUrl(true);
+      return {
+        status: 'confirmed',
+        message:
+          hashType === 'email_change'
+            ? 'Nouvelle adresse e-mail confirmée !'
+            : 'Adresse e-mail confirmée ! Bienvenue sur Visorax Studio.'
+      };
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
 }
 
 export async function signInWithEmail(
@@ -1801,8 +1892,6 @@ export async function invokeGenerateMedia(
   }
 
   try {
-    console.log('media: démarrage');
-
     const { data: sessionData } = await client.auth.getSession();
     const token = sessionData?.session?.access_token;
     const headers: Record<string, string> = {};
@@ -1941,15 +2030,6 @@ export async function fetchMediaStatus(mediaId: string): Promise<{
       throw new Error(error?.message || 'Erreur réseau');
     }
 
-    // Log visible dans la console du navigateur sans clé API ni jeton
-    const cleanLogData = { ...data };
-    delete cleanLogData.token;
-    delete cleanLogData.apiKey;
-    delete cleanLogData.access_token;
-    delete cleanLogData.key;
-    delete cleanLogData.authorization;
-    console.log('media: statut', cleanLogData);
-
     let statut = data.statut;
     if (!statut) {
       if (data.status === 'completed' || data.status === 'termine') statut = 'termine';
@@ -1988,10 +2068,6 @@ export async function fetchMediaStatus(mediaId: string): Promise<{
       } catch {
         // ignore
       }
-    }
-
-    if (statut === 'termine') {
-      console.log('media: terminé');
     }
 
     return {
@@ -2040,7 +2116,6 @@ export async function fetchRecentUserMedias(userId?: string): Promise<MediaRecor
     }
 
     const lignes = data as MediaRecord[];
-    console.log('media: liste', lignes);
     return lignes;
   } catch (err) {
     console.warn('fetchRecentUserMedias error:', err);
@@ -2079,7 +2154,6 @@ export async function fetchUserMedias(userId?: string): Promise<{
     }
 
     const lignes = (data || []) as MediaRecord[];
-    console.log('media: liste', lignes);
     return { data: lignes, error: null };
   } catch (err: any) {
     console.warn('fetchUserMedias exception:', err);
@@ -2171,12 +2245,10 @@ export async function createMediaSignedUrl(fichier: string): Promise<{ signedUrl
     const cleanPath = fichier.replace(/^\/+/, '');
     const { data, error } = await client.storage.from('medias').createSignedUrl(cleanPath, 3600);
     if (error || !data?.signedUrl) {
-      console.log('media: lien', error || new Error('URL introuvable'));
       return { error: error || new Error('URL introuvable') };
     }
     return { signedUrl: data.signedUrl };
   } catch (err) {
-    console.log('media: lien', err);
     return { error: err };
   }
 }
@@ -2358,8 +2430,6 @@ export async function invokeCreateVideoProject(
   }
 
   try {
-    console.log('media: démarrage');
-
     const { data: sessionData } = await client.auth.getSession();
     const token = sessionData?.session?.access_token;
     const headers: Record<string, string> = {};
@@ -2464,18 +2534,6 @@ export async function fetchProjectStatus(
 
     if (error || !data) {
       return { error: error?.message || 'Erreur réseau' };
-    }
-
-    const cleanLogData = { ...data };
-    delete cleanLogData.token;
-    delete cleanLogData.apiKey;
-    delete cleanLogData.access_token;
-    delete cleanLogData.key;
-    delete cleanLogData.authorization;
-    console.log('media: statut', cleanLogData);
-
-    if (data.termine) {
-      console.log('media: terminé');
     }
 
     const rawScenes: any[] = data.scenes || [];
@@ -3013,6 +3071,35 @@ export async function deleteStudioMedia(
   }
 }
 
+export async function deleteImageRecord(
+  imageId: string,
+  chemin?: string,
+  userId?: string
+): Promise<{ ok: boolean; error?: string }> {
+  const client = getSupabase();
+  if (!client || !imageId) return { ok: false, error: 'Client indisponible' };
+  try {
+    let query = client.from('images').delete().eq('id', imageId);
+    if (userId) {
+      query = query.eq('user_id', userId);
+    }
+    const { error } = await query;
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+    if (chemin) {
+      try {
+        await client.storage.from('images').remove([chemin]);
+      } catch {
+        // Ignorer si le fichier storage est déjà absent
+      }
+    }
+    return { ok: true };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Suppression impossible.' };
+  }
+}
+
 // ============================================================================
 // PROJETS MOTION (Table Supabase `projets_motion`)
 // ============================================================================
@@ -3348,6 +3435,377 @@ export async function deleteMotionProject(
     return { ok: false, error: 'Suppression impossible.' };
   }
 }
+
+// ============================================================================
+// TRANSCRIPTION AUDIO -> TEXTE (Fonction "transcrire", table "transcriptions", bucket "audios")
+// ============================================================================
+
+export async function resendConfirmationEmail(
+  email: string
+): Promise<{ ok: boolean; error?: string }> {
+  const client = getSupabase();
+  if (!client || !email.trim()) {
+    return { ok: false, error: 'Adresse e-mail indisponible.' };
+  }
+  try {
+    const { error } = await client.auth.resend({
+      type: 'signup',
+      email: email.trim()
+    });
+    if (error) {
+      return { ok: false, error: formatSupabaseAuthError(error) };
+    }
+    return { ok: true };
+  } catch (err: any) {
+    return { ok: false, error: formatSupabaseAuthError(err) };
+  }
+}
+
+async function getAuthHeaders(client: NonNullable<ReturnType<typeof getSupabase>>): Promise<Record<string, string>> {
+  const { data: sessionData } = await client.auth.getSession();
+  const token = sessionData?.session?.access_token;
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+async function parseEdgeErrorResponse(
+  error: any,
+  fallbackMessage: string
+): Promise<{ error: string; code?: string; status?: number; credits_restants?: number }> {
+  let errorMessage = fallbackMessage;
+  let errorCode: string | undefined;
+  let status: number | undefined;
+  let creditsRestants: number | undefined;
+
+  if (error && typeof error === 'object' && 'context' in error && error.context) {
+    try {
+      const resp = error.context as Response;
+      status = resp.status;
+      let detail: any = null;
+      if (typeof resp.json === 'function') {
+        detail = await resp.clone().json().catch(() => null);
+      }
+      if (!detail && typeof resp.text === 'function') {
+        const txt = await resp.text().catch(() => '');
+        if (txt) {
+          try {
+            detail = JSON.parse(txt);
+          } catch {
+            errorMessage = txt;
+          }
+        }
+      }
+      if (detail && typeof detail === 'object') {
+        if (typeof detail.code === 'string' && detail.code) {
+          errorCode = detail.code;
+        }
+        if (typeof detail.error === 'string' && detail.error) {
+          errorMessage = detail.error;
+        } else if (typeof detail.message === 'string' && detail.message) {
+          errorMessage = detail.message;
+        }
+        if (typeof detail.credits_restants === 'number') {
+          creditsRestants = detail.credits_restants;
+        }
+      }
+    } catch {
+      // ignore parse failures
+    }
+  } else if (typeof error?.message === 'string' && error.message) {
+    errorMessage = error.message;
+  }
+
+  if (!errorCode && status === 402) errorCode = 'CREDITS_INSUFFISANTS';
+  if (!errorCode && status === 403) errorCode = 'EMAIL_NON_CONFIRME';
+
+  return {
+    error: errorMessage,
+    code: errorCode,
+    status,
+    credits_restants: creditsRestants
+  };
+}
+
+export async function fetchTranscriptionOptions(): Promise<{
+  options?: import('../types').TranscriptionOptions;
+  error?: string;
+}> {
+  const client = getSupabase();
+  if (!client) {
+    return { error: 'Service non connecté. Merci de te connecter.' };
+  }
+  try {
+    const headers = await getAuthHeaders(client);
+    const { data, error } = await client.functions.invoke('transcrire', {
+      body: { action: 'options' },
+      headers
+    });
+
+    if (error) {
+      const parsed = await parseEdgeErrorResponse(
+        error,
+        'Impossible de charger les options de transcription.'
+      );
+      return { error: parsed.error };
+    }
+
+    if (data && typeof data.error === 'string' && data.error) {
+      return { error: data.error };
+    }
+
+    if (
+      !data ||
+      typeof data.cout_par_minute !== 'number' ||
+      typeof data.duree_max_s !== 'number'
+    ) {
+      return { error: 'Configuration de transcription invalide.' };
+    }
+
+    return {
+      options: {
+        cout_par_minute: data.cout_par_minute,
+        duree_max_s: data.duree_max_s,
+        langues: Array.isArray(data.langues) ? data.langues : [],
+        format: data.format || 'wav'
+      }
+    };
+  } catch (err: any) {
+    return { error: err?.message || 'Erreur réseau lors du chargement des options.' };
+  }
+}
+
+export async function uploadTranscriptionAudio(
+  userId: string,
+  wavBlob: Blob
+): Promise<{ path?: string; error?: string }> {
+  const client = getSupabase();
+  if (!client || !userId) {
+    return { error: 'Service non connecté.' };
+  }
+  try {
+    const uuid =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const filePath = `${userId}/${uuid}.wav`;
+
+    const { error } = await client.storage.from('audios').upload(filePath, wavBlob, {
+      contentType: 'audio/wav',
+      upsert: false
+    });
+
+    if (error) {
+      return { error: error.message || "L'envoi du fichier audio a échoué." };
+    }
+    return { path: filePath };
+  } catch (err: any) {
+    return { error: err?.message || "L'envoi du fichier audio a échoué." };
+  }
+}
+
+export async function startTranscription(params: {
+  audio_chemin: string;
+  langue?: string;
+  locuteurs?: boolean;
+  nom?: string;
+}): Promise<{
+  data?: {
+    id: string;
+    statut: import('../types').TranscriptionStatus;
+    cout: number;
+    duree_s: number;
+    credits_restants: number;
+  };
+  error?: string;
+  errorCode?: string;
+  status?: number;
+  credits_restants?: number;
+}> {
+  const client = getSupabase();
+  if (!client) {
+    return { error: 'Service non connecté. Merci de te connecter.' };
+  }
+
+  try {
+    const headers = await getAuthHeaders(client);
+    const body: Record<string, any> = {
+      action: 'demarrer',
+      audio_chemin: params.audio_chemin,
+      locuteurs: Boolean(params.locuteurs)
+    };
+    if (params.langue && params.langue.trim()) {
+      body.langue = params.langue.trim();
+    }
+    if (params.nom && params.nom.trim()) {
+      body.nom = params.nom.trim();
+    }
+
+    const { data, error } = await client.functions.invoke('transcrire', {
+      body,
+      headers
+    });
+
+    if (error) {
+      const parsed = await parseEdgeErrorResponse(
+        error,
+        'Impossible de démarrer la transcription.'
+      );
+      return {
+        error: parsed.error,
+        errorCode: parsed.code,
+        status: parsed.status,
+        credits_restants: parsed.credits_restants
+      };
+    }
+
+    if (data && typeof data.error === 'string' && data.error) {
+      return {
+        error: data.error,
+        errorCode: typeof data.code === 'string' ? data.code : undefined,
+        credits_restants:
+          typeof data.credits_restants === 'number' ? data.credits_restants : undefined
+      };
+    }
+
+    return { data };
+  } catch (err: any) {
+    return { error: err?.message || 'Erreur réseau lors du démarrage.' };
+  }
+}
+
+export async function fetchTranscriptionStatus(id: string): Promise<{
+  data?: {
+    statut: import('../types').TranscriptionStatus;
+    texte: string | null;
+    segments: import('../types').TranscriptionSegment[] | null;
+    duree_s: number;
+    cout: number;
+    langue?: string | null;
+    nom?: string;
+    created_at?: string;
+    error?: string | null;
+  };
+  error?: string;
+}> {
+  const client = getSupabase();
+  if (!client || !id) {
+    return { error: 'Client indisponible' };
+  }
+  try {
+    const headers = await getAuthHeaders(client);
+    const { data, error } = await client.functions.invoke('transcrire', {
+      body: { action: 'statut', id },
+      headers
+    });
+
+    if (error) {
+      const parsed = await parseEdgeErrorResponse(error, 'Erreur lors du suivi.');
+      return { error: parsed.error };
+    }
+
+    if (!data) {
+      return { error: 'Réponse vide du serveur.' };
+    }
+
+    return { data };
+  } catch (err: any) {
+    return { error: err?.message || 'Erreur réseau lors du suivi.' };
+  }
+}
+
+export async function fetchTranscriptionsHistory(
+  offset: number = 0,
+  pageSize: number = 20
+): Promise<{
+  data: import('../types').TranscriptionRecord[];
+  hasMore: boolean;
+  error?: string;
+}> {
+  const client = getSupabase();
+  if (!client) {
+    return { data: [], hasMore: false, error: 'Service non connecté.' };
+  }
+  try {
+    const start = Math.max(0, offset);
+    const end = start + pageSize - 1;
+    const { data, error } = await client
+      .from('transcriptions')
+      .select(
+        'id, statut, nom, duree_s, cout, langue, locuteurs, texte, segments, audio_chemin, created_at'
+      )
+      .order('created_at', { ascending: false })
+      .range(start, end);
+
+    if (error) {
+      return { data: [], hasMore: false, error: error.message };
+    }
+
+    const rows = Array.isArray(data)
+      ? (data as import('../types').TranscriptionRecord[])
+      : [];
+    return {
+      data: rows,
+      hasMore: rows.length === pageSize
+    };
+  } catch (err: any) {
+    return {
+      data: [],
+      hasMore: false,
+      error: err?.message || 'Impossible de charger les transcriptions.'
+    };
+  }
+}
+
+export async function createTranscriptionAudioSignedUrl(
+  audioPath: string
+): Promise<{ signedUrl?: string; error?: string }> {
+  const client = getSupabase();
+  if (!client || !audioPath) {
+    return { error: 'Fichier audio introuvable.' };
+  }
+  try {
+    const cleanPath = audioPath.replace(/^\/+/, '');
+    const { data, error } = await client.storage
+      .from('audios')
+      .createSignedUrl(cleanPath, 3600);
+    if (error || !data?.signedUrl) {
+      return { error: error?.message || "Impossible de lire l'audio." };
+    }
+    return { signedUrl: data.signedUrl };
+  } catch (err: any) {
+    return { error: err?.message || "Impossible de lire l'audio." };
+  }
+}
+
+export async function deleteTranscriptionRecord(
+  id: string,
+  audioPath?: string | null
+): Promise<{ ok: boolean; error?: string }> {
+  const client = getSupabase();
+  if (!client || !id) {
+    return { ok: false, error: 'Client indisponible.' };
+  }
+  try {
+    const { error } = await client.from('transcriptions').delete().eq('id', id);
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+    if (audioPath) {
+      try {
+        await client.storage.from('audios').remove([audioPath.replace(/^\/+/, '')]);
+      } catch {
+        // Ignorer si déjà absent du stockage
+      }
+    }
+    return { ok: true };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Suppression impossible.' };
+  }
+}
+
 
 
 

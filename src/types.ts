@@ -127,7 +127,8 @@ export interface ExtractResult {
   isInsufficientCredits?: boolean;
 }
 
-export type AppTab = 'studio' | 'chat' | 'tools' | 'history' | 'profile' | 'settings' | 'admin';
+export type AppTab = 'studio' | 'transcription' | 'tools' | 'history' | 'profile' | 'settings' | 'admin';
+export type StudioMediaType = 'image' | 'video' | 'audio' | 'musique' | 'motion';
 
 export interface SignUpData {
   nom: string;
@@ -653,9 +654,9 @@ export interface MotionProjectRecord {
 }
 
 export interface StudioHistoryItem {
-  kind: 'project' | 'media' | 'motion';
+  kind: 'project' | 'media' | 'motion' | 'image';
   id: string;
-  type: 'video' | 'audio' | 'musique' | 'motion';
+  type: StudioMediaType;
   title: string;
   created_at: string;
   statut?: string;
@@ -664,6 +665,7 @@ export interface StudioHistoryItem {
   options?: any;
   cout?: number | null;
   motionProject?: MotionProjectRecord;
+  imageRecord?: ImageHistoryRecord;
 }
 
 export interface MediaRecord {
@@ -783,6 +785,13 @@ export interface AdminJournalEntry {
   solde_apres?: number;
 }
 
+export interface AdminInscriptionSettings {
+  credits_inscription: number;
+  credits_inscription_max: number;
+  mis_a_jour_le?: string | null;
+  valeur_credit_fcfa: number;
+}
+
 // ============================================================================
 // ANNONCES EN POPUP (Système d'annonces administratives)
 // ============================================================================
@@ -814,4 +823,50 @@ export interface AdminAnnonceItem {
   vues_count?: number;
   en_ligne?: boolean;
 }
+
+// ============================================================================
+// TRANSCRIPTION (AUDIO -> TEXTE)
+// ============================================================================
+
+export type TranscriptionStatus = 'en_cours' | 'termine' | 'echec';
+
+export interface TranscriptionSegment {
+  locuteur: number | string;
+  debut?: number;
+  texte: string;
+}
+
+export interface TranscriptionOptions {
+  cout_par_minute: number;
+  duree_max_s: number;
+  langues: string[];
+  format?: string;
+}
+
+export interface TranscriptionRecord {
+  id: string;
+  statut: TranscriptionStatus;
+  nom: string;
+  duree_s: number;
+  cout?: number;
+  langue?: string | null;
+  locuteurs?: boolean;
+  texte?: string | null;
+  segments?: TranscriptionSegment[] | null;
+  audio_chemin?: string | null;
+  created_at: string;
+  error?: string | null;
+  waveform?: number[] | null;
+}
+
+export type TranscriptionExportModele = 'note' | 'compte-rendu' | 'lettre';
+
+export interface TranscriptionExportOptions {
+  modele: TranscriptionExportModele;
+  police: string;
+  taille: number;
+  couleur: string;
+  fond?: string;
+}
+
 

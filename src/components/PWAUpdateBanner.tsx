@@ -1,36 +1,30 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { RefreshCw } from 'lucide-react';
 
 export const PWAUpdateBanner: React.FC = () => {
   const [updateAvailable, setUpdateAvailable] = useState(false);
+  const waitingWorkerRef = useRef<ServiceWorker | null>(null);
+  const reloadingRef = useRef(false);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
+    if (!import.meta.env.PROD || typeof window === 'undefined' || !('serviceWorker' in navigator)) {
       return;
     }
 
-    const refreshing = false;
-    const hadExistingController = Boolean(navigator.serviceWorker.controller);
-
-    const handleMessage = (event: MessageEvent) => {
-      if (event.data && event.data.type === 'SW_UPDATED') {
-        if (hadExistingController) {
-          setUpdateAvailable(true);
-        }
-      }
-    };
-    navigator.serviceWorker.addEventListener('message', handleMessage);
+    let cleanupCheck: (() => void) | undefined;
 
     const handleControllerChange = () => {
-      if (hadExistingController && !refreshing) {
-        setUpdateAvailable(true);
+      if (reloadingRef.current) {
+        window.location.reload();
       }
     };
+
     navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange);
 
     navigator.serviceWorker.ready
       .then((registration) => {
-        if (registration.waiting && hadExistingController) {
+        if (registration.waiting && navigator.serviceWorker.controller) {
+          waitingWorkerRef.current = registration.waiting;
           setUpdateAvailable(true);
         }
 
@@ -39,11 +33,8 @@ export const PWAUpdateBanner: React.FC = () => {
           if (!newWorker) return;
 
           newWorker.addEventListener('statechange', () => {
-            if (
-              (newWorker.state === 'installed' || newWorker.state === 'activated') &&
-              navigator.serviceWorker.controller &&
-              hadExistingController
-            ) {
+            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+              waitingWorkerRef.current = newWorker;
               setUpdateAvailable(true);
             }
           });
@@ -53,10 +44,10 @@ export const PWAUpdateBanner: React.FC = () => {
           registration.update().catch(() => {});
         };
 
-        const intervalId = setInterval(checkForUpdate, 60 * 1000);
+        const intervalId = setInterval(checkForUpdate, 5 * 60 * 1000);
         window.addEventListener('focus', checkForUpdate);
 
-        return () => {
+        cleanupCheck = () => {
           clearInterval(intervalId);
           window.removeEventListener('focus', checkForUpdate);
         };
@@ -64,13 +55,34 @@ export const PWAUpdateBanner: React.FC = () => {
       .catch(() => {});
 
     return () => {
-      navigator.serviceWorker.removeEventListener('message', handleMessage);
       navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
+      cleanupCheck?.();
     };
   }, []);
 
-  const handleReload = () => {
-    window.location.reload();
+  const handleReload = async () => {
+    if (reloadingRef.current) return;
+    reloadingRef.current = true;
+
+    let worker = waitingWorkerRef.current;
+    if (!worker && 'serviceWorker' in navigator) {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        worker = reg?.waiting || null;
+      } catch {
+        // ignore
+      }
+    }
+
+    if (worker) {
+      worker.postMessage({ type: 'SKIP_WAITING' });
+      // Filet de sécurité si controllerchange tarde
+      setTimeout(() => {
+        window.location.reload();
+      }, 1500);
+    } else {
+      window.location.reload();
+    }
   };
 
   if (!updateAvailable) return null;
@@ -85,10 +97,10 @@ export const PWAUpdateBanner: React.FC = () => {
         type="button"
         onClick={handleReload}
         className="flex items-center gap-2.5 min-h-[44px] px-4 py-2 bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white rounded-full shadow-xl border border-[rgba(255,255,255,0.2)] text-xs sm:text-sm font-semibold transition cursor-pointer select-none"
-        title="Cliquer pour recharger et appliquer la mise à jour"
+        title="Cliquer pour activer la mise à jour"
       >
         <RefreshCw className="w-4 h-4 shrink-0" />
-        <span className="truncate">Nouvelle version disponible – Recharger</span>
+        <span className="truncate">Nouvelle version — Actualiser</span>
       </button>
     </div>
   );

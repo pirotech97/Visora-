@@ -2,8 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { LandingPage } from './components/LandingPage';
 import { AuthScreen } from './components/AuthScreen';
 import { ResetPasswordScreen } from './components/ResetPasswordScreen';
-import { MediaStudio } from './components/MediaStudio';
-import { Chat } from './components/Chat';
+import { MediaStudio, type StudioTabSwitchRequest } from './components/MediaStudio';
+import { TranscriptionScreen } from './components/TranscriptionScreen';
 const ToolsScreen = React.lazy(() =>
   import('./components/ToolsScreen').then((m) => ({ default: m.ToolsScreen }))
 );
@@ -25,13 +25,13 @@ import { RechargeModal } from './components/RechargeModal';
 import { PaymentReturnModal } from './components/PaymentReturnModal';
 import { CreditsModal } from './components/CreditsModal';
 import { VisoraHelpModal } from './components/VisoraHelpModal';
-import { CreateImageModal, type ImageTabMode, type QualityTier } from './components/CreateImageModal';
 import { EVENT_OPEN_RECHARGE, verifierPaiement } from './services/paiementService';
 import { useKeyboardOpen } from './hooks/useKeyboardOpen';
 import { AlertTriangle, X, Loader2, CheckCircle2, Sparkles, History } from 'lucide-react';
 import { fetchServerConfig } from './services/api';
 import {
   initSupabase,
+  handleAuthUrlCallback,
   restoreSessionUser,
   subscribeToAuthState,
   fetchUserCredits,
@@ -41,22 +41,16 @@ import {
 import type {
   UserProfile,
   AppTab,
+  StudioMediaType,
   ImageHistoryRecord,
   GeneratedImagePayload,
   MotionProjectRecord
 } from './types';
-
-export interface CreateImageModalOptions {
-  mode?: ImageTabMode;
-  photoUrl?: string;
-  prompt?: string;
-  format?: string;
-  quality?: QualityTier;
-}
+import type { ToolsScreenToolId } from './components/ToolsScreen';
 
 const TAB_TITLES: Record<AppTab, string> = {
   studio: 'Studio',
-  chat: 'Documents',
+  transcription: 'Transcription',
   tools: 'Outils',
   history: 'Historique',
   profile: 'Mon compte',
@@ -65,7 +59,7 @@ const TAB_TITLES: Record<AppTab, string> = {
 };
 
 function getBottomNavTab(tab: AppTab): BottomNavTab {
-  if (tab === 'chat' || tab === 'tools' || tab === 'history') {
+  if (tab === 'transcription' || tab === 'tools' || tab === 'history') {
     return tab;
   }
   return 'studio';
@@ -94,18 +88,16 @@ export default function App() {
   const [credits, setCredits] = useState<number | null>(null);
   const [creditsError, setCreditsError] = useState(false);
   const [sessionExpiredMsg, setSessionExpiredMsg] = useState<string | null>(null);
+  const [authCallbackNotice, setAuthCallbackNotice] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
   const isVoluntarySignOut = React.useRef(false);
   const isKeyboardOpen = useKeyboardOpen();
 
   // Modales communes unifiées
   const [isCreditsModalOpen, setIsCreditsModalOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
-  const [isCreateImageModalOpen, setIsCreateImageModalOpen] = useState(false);
-  const [createImageInitialData, setCreateImageInitialData] = useState<CreateImageModalOptions>({});
-  const [externalCreatedImage, setExternalCreatedImage] = useState<{
-    token: number;
-    payload: GeneratedImagePayload;
-  } | null>(null);
 
   // Bannière d'accueil (1 seule ligne compacte, fermable)
   const [showWelcomeBanner, setShowWelcomeBanner] = useState<boolean>(() => {
@@ -123,11 +115,12 @@ export default function App() {
     } catch {}
   };
 
-  // Coordination Studio & Documents
+  // Coordination Studio & Outils
   const [studioMobileDrawerOpen, setStudioMobileDrawerOpen] = useState(false);
-  const [studioTabRequest, setStudioTabRequest] = useState<{
+  const [studioTabRequest, setStudioTabRequest] = useState<StudioTabSwitchRequest | null>(null);
+  const [toolsRequest, setToolsRequest] = useState<{
     token: number;
-    tab: 'video' | 'audio' | 'musique' | 'motion';
+    tool: ToolsScreenToolId;
   } | null>(null);
   const [pendingHelpFile, setPendingHelpFile] = useState<{
     token: number;
@@ -136,6 +129,10 @@ export default function App() {
   const [motionReeditTrigger, setMotionReeditTrigger] = useState<{
     token: number;
     project: MotionProjectRecord;
+  } | null>(null);
+  const [focusTranscriptionId, setFocusTranscriptionId] = useState<{
+    token: number;
+    id: string;
   } | null>(null);
 
   // Gestion de la recharge et du retour de paiement SasPay
@@ -224,6 +221,15 @@ export default function App() {
       return () => clearTimeout(timer);
     }
   }, [safetyNetToast]);
+
+  useEffect(() => {
+    if (authCallbackNotice) {
+      const timer = setTimeout(() => {
+        setAuthCallbackNotice(null);
+      }, 8000);
+      return () => clearTimeout(timer);
+    }
+  }, [authCallbackNotice]);
 
   // Synchronisation de l'URL avec l'onglet actif (/admin <-> /)
   useEffect(() => {
@@ -326,7 +332,25 @@ export default function App() {
 
         const isOnResetPage = typeof window !== 'undefined' && window.location.pathname.startsWith('/reinitialiser-mot-de-passe');
         if (!isOnResetPage) {
+          const callbackResult = await handleAuthUrlCallback();
           const sessionUser = await restoreSessionUser();
+
+          if (callbackResult) {
+            if (callbackResult.status === 'confirmed') {
+              setAuthCallbackNotice({ type: 'success', text: callbackResult.message });
+              if (!sessionUser) {
+                setResetSuccessMsg(callbackResult.message);
+                setUnauthView('signin');
+              }
+            } else if (callbackResult.status === 'error') {
+              setAuthCallbackNotice({ type: 'error', text: callbackResult.message });
+              if (!sessionUser) {
+                setSessionExpiredMsg(callbackResult.message);
+                setUnauthView('signin');
+              }
+            }
+          }
+
           if (sessionUser) {
             setUser(sessionUser);
             loadUserImages();
@@ -406,16 +430,26 @@ export default function App() {
     setUnauthView('landing');
   };
 
-  const handleOpenCreateImageModal = (opts: CreateImageModalOptions = {}) => {
-    setCreateImageInitialData({ mode: opts.mode || 'image', ...opts });
-    setIsMenuOpen(false);
-    setIsCreateImageModalOpen(true);
-  };
-
-  const handleOpenStudioType = (tab: 'video' | 'audio' | 'musique' | 'motion' = 'video') => {
-    setStudioTabRequest({ token: Date.now() + Math.random(), tab });
+  const handleOpenStudioType = (
+    tab: StudioMediaType = 'image',
+    opts?: Omit<StudioTabSwitchRequest, 'token' | 'tab'>
+  ) => {
+    setStudioTabRequest({ token: Date.now() + Math.random(), tab, ...opts });
     setActiveTab('studio');
     setIsMenuOpen(false);
+  };
+
+  const handleGoToExtraireDocument = () => {
+    setToolsRequest({ token: Date.now() + Math.random(), tool: 'extraire' });
+    setActiveTab('tools');
+    setIsMenuOpen(false);
+  };
+
+  const handleSelectMainTab = (tab: AppTab) => {
+    if (tab === 'tools' && activeTab === 'tools') {
+      setToolsRequest({ token: Date.now() + Math.random(), tool: 'hub' });
+    }
+    setActiveTab(tab);
   };
 
   const handleReeditMotionFromHistory = (project: MotionProjectRecord) => {
@@ -424,10 +458,14 @@ export default function App() {
     setIsMenuOpen(false);
   };
 
-  // Juste après une génération réussie, ajoute l'image à la liste et notifie Documents si actif
-  const handleImageCreated = async (payload: GeneratedImagePayload) => {
-    setExternalCreatedImage({ token: Date.now() + Math.random(), payload });
+  const handleOpenTranscriptionFromHistory = (transcriptionId: string) => {
+    setFocusTranscriptionId({ token: Date.now() + Math.random(), id: transcriptionId });
+    setActiveTab('transcription');
+    setIsMenuOpen(false);
+  };
 
+  // Juste après une génération réussie, ajoute l'image à la liste globale pour Historique
+  const handleImageCreated = async (payload: GeneratedImagePayload) => {
     if (payload.image_id) {
       const fresh = await fetchSingleImageRecord(payload.image_id);
       if (fresh) {
@@ -464,15 +502,20 @@ export default function App() {
     if (clean === '/admin') {
       setActiveTab('admin');
     } else if (clean === '/tools' || clean === '/outils') {
+      setToolsRequest({ token: Date.now() + Math.random(), tool: 'hub' });
       setActiveTab('tools');
+    } else if (clean === '/outils/extraire' || clean === '/chat' || clean === '/documents') {
+      handleGoToExtraireDocument();
+    } else if (clean === '/transcription') {
+      setActiveTab('transcription');
     } else if (clean === '/history' || clean === '/historique') {
       setActiveTab('history');
     } else if (clean === '/profile' || clean === '/profil') {
       setActiveTab('profile');
     } else if (clean === '/settings' || clean === '/parametres') {
       setActiveTab('settings');
-    } else if (clean === '/chat' || clean === '/documents') {
-      setActiveTab('chat');
+    } else if (clean === '/studio/image' || clean === '/image' || clean === '/images') {
+      handleOpenStudioType('image');
     } else if (clean === '/' || clean === '/studio') {
       setActiveTab('studio');
     } else {
@@ -539,11 +582,10 @@ export default function App() {
           {/* Barre latérale desktop fixe sur lg et plus */}
           <DesktopSidebar
             activeTab={activeTab}
-            onSelectTab={(tab) => setActiveTab(tab)}
+            onSelectTab={handleSelectMainTab}
             user={user}
             credits={credits}
             onSignOut={handleSignOut}
-            onOpenCreateImage={() => handleOpenCreateImageModal({ mode: 'image' })}
             onOpenRecharge={() => setIsRechargeOpen(true)}
             onOpenHelp={() => setIsHelpOpen(true)}
           />
@@ -582,7 +624,7 @@ export default function App() {
                   <div className="flex items-center gap-1.5 min-w-0 truncate">
                     <Sparkles className="w-3.5 h-3.5 text-[#8fb3ff] shrink-0" />
                     <span className="truncate">
-                      Bienvenue sur Visorax Studio ! Crée tes vidéos, voix, musiques, motion et documents Word.
+                      Bienvenue sur Visorax Studio ! Crée tes images, vidéos, voix, musiques, motion et extrais tes documents dans Outils.
                     </span>
                   </div>
                   <button
@@ -621,47 +663,32 @@ export default function App() {
                 <MediaStudio
                   embedded={true}
                   isOpen={true}
-                  onClose={() => setActiveTab('chat')}
+                  onClose={() => setActiveTab('tools')}
                   user={user}
                   credits={credits}
                   onCreditsChange={(c) => setCredits(c)}
                   onOpenRecharge={() => setIsRechargeOpen(true)}
-                  initialTab={studioTabRequest?.tab || 'video'}
+                  initialTab={studioTabRequest?.tab || 'image'}
                   tabSwitchRequest={studioTabRequest}
                   onConsumeTabSwitchRequest={() => setStudioTabRequest(null)}
                   reeditMotionProject={motionReeditTrigger}
                   onConsumeReeditMotionProject={() => setMotionReeditTrigger(null)}
                   externalMobileDrawerOpen={studioMobileDrawerOpen}
                   onExternalMobileDrawerOpenChange={setStudioMobileDrawerOpen}
+                  onImageGenerated={handleImageCreated}
+                  onImageDeleted={(id) => setImages((prev) => prev.filter((img) => img.id !== id))}
                 />
               )}
 
-              {activeTab === 'chat' && (
-                <Chat
-                  embedded={true}
+              {activeTab === 'transcription' && (
+                <TranscriptionScreen
                   user={user}
-                  onSignOut={handleSignOut}
-                  isCloudReady={isCloudReady}
-                  onDocumentConverted={handleDocumentConverted}
-                  onGoToHistory={() => setActiveTab('history')}
-                  activeTab="chat"
-                  onTabChange={(tab) => setActiveTab(tab)}
-                  onOpenMenu={() => setIsMenuOpen(true)}
                   credits={credits}
-                  creditsError={creditsError}
-                  onRefreshCredits={refreshCredits}
                   onCreditsChange={(c) => setCredits(c)}
-                  onOpenCredits={() => setIsCreditsModalOpen(true)}
-                  onOpenHelpModal={() => setIsHelpOpen(true)}
-                  onOpenCreateImageModal={handleOpenCreateImageModal}
-                  onOpenStudioType={handleOpenStudioType}
+                  onRefreshCredits={refreshCredits}
                   onOpenRecharge={() => setIsRechargeOpen(true)}
-                  pendingHelpFile={pendingHelpFile}
-                  onConsumePendingHelpFile={() => setPendingHelpFile(null)}
-                  externalCreatedImage={externalCreatedImage}
-                  onConsumeExternalCreatedImage={() => setExternalCreatedImage(null)}
-                  motionReeditTrigger={motionReeditTrigger}
-                  onConsumeMotionReedit={() => setMotionReeditTrigger(null)}
+                  focusTranscriptionId={focusTranscriptionId}
+                  onConsumeFocusTranscription={() => setFocusTranscriptionId(null)}
                 />
               )}
 
@@ -677,13 +704,23 @@ export default function App() {
                     embedded={true}
                     user={user}
                     credits={credits}
-                    onGoToChat={() => setActiveTab('chat')}
+                    creditsError={creditsError}
+                    isCloudReady={isCloudReady}
+                    onGoToChat={handleGoToExtraireDocument}
                     onGoToHistory={() => setActiveTab('history')}
                     onOpenMenu={() => setIsMenuOpen(true)}
-                    onTabChange={(tab) => setActiveTab(tab)}
-                    onOpenCreateImage={() => handleOpenCreateImageModal({ mode: 'image' })}
+                    onTabChange={handleSelectMainTab}
                     onOpenRecharge={() => setIsRechargeOpen(true)}
                     onCreditsChange={(c) => setCredits(c)}
+                    onRefreshCredits={refreshCredits}
+                    onSignOut={handleSignOut}
+                    onDocumentConverted={handleDocumentConverted}
+                    onOpenHelpModal={() => setIsHelpOpen(true)}
+                    onOpenStudioType={handleOpenStudioType}
+                    pendingHelpFile={pendingHelpFile}
+                    onConsumePendingHelpFile={() => setPendingHelpFile(null)}
+                    toolsRequest={toolsRequest}
+                    onConsumeToolsRequest={() => setToolsRequest(null)}
                   />
                 )}
 
@@ -692,17 +729,19 @@ export default function App() {
                     embedded={true}
                     user={user}
                     refreshTrigger={historyRefreshKey}
-                    onGoToChat={() => setActiveTab('chat')}
+                    onGoToChat={handleGoToExtraireDocument}
                     activeTab="history"
-                    onTabChange={(tab) => setActiveTab(tab)}
+                    onTabChange={handleSelectMainTab}
                     onOpenMenu={() => setIsMenuOpen(true)}
-                    onOpenCreateImage={() => handleOpenCreateImageModal({ mode: 'image' })}
+                    onGoToStudioImage={() => handleOpenStudioType('image')}
                     onReeditMotionProject={handleReeditMotionFromHistory}
+                    onOpenTranscription={handleOpenTranscriptionFromHistory}
                     images={images}
                     loadingImages={loadingImages}
                     imagesError={imagesError}
                     onReloadImages={loadUserImages}
                     onUpdateFreshUrl={handleUpdateFreshUrl}
+                    onDeleteImage={(id) => setImages((prev) => prev.filter((img) => img.id !== id))}
                   />
                 )}
               </React.Suspense>
@@ -743,7 +782,7 @@ export default function App() {
             {!isKeyboardOpen ? (
               <BottomNav
                 activeTab={getBottomNavTab(activeTab)}
-                onTabChange={(tab) => setActiveTab(tab)}
+                onTabChange={(tab) => handleSelectMainTab(tab)}
               />
             ) : (
               <div className="h-0 overflow-hidden" aria-hidden="true" />
@@ -754,11 +793,10 @@ export default function App() {
               isOpen={isMenuOpen}
               onClose={() => setIsMenuOpen(false)}
               activeTab={activeTab}
-              onSelectTab={(tab) => setActiveTab(tab)}
+              onSelectTab={handleSelectMainTab}
               user={user}
               credits={credits}
               onSignOut={handleSignOut}
-              onOpenCreateImage={() => handleOpenCreateImageModal({ mode: 'image' })}
               onOpenRecharge={() => setIsRechargeOpen(true)}
               onOpenHelp={() => setIsHelpOpen(true)}
             />
@@ -822,6 +860,46 @@ export default function App() {
         </div>
       )}
 
+      {/* Toast confirmation / erreur retour e-mail Supabase */}
+      {authCallbackNotice && user && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-md w-[92%] px-4 py-3 rounded-[16px] bg-[var(--carte-2)] shadow-xl flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top-4 duration-300 select-none border ${
+            authCallbackNotice.type === 'success'
+              ? 'border-[rgba(47,211,154,0.45)] text-[var(--texte)]'
+              : 'border-[var(--danger-bordure)] text-[var(--danger-texte)]'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                authCallbackNotice.type === 'success'
+                  ? 'bg-[rgba(47,211,154,0.18)]'
+                  : 'bg-[var(--danger-fond)]'
+              }`}
+            >
+              {authCallbackNotice.type === 'success' ? (
+                <CheckCircle2 className="w-4 h-4 text-[var(--ok)]" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 text-[var(--erreur)]" />
+              )}
+            </div>
+            <span className="text-xs sm:text-sm font-semibold">
+              {authCallbackNotice.text}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAuthCallbackNotice(null)}
+            className="p-1 rounded-lg text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[rgba(255,255,255,0.08)] transition cursor-pointer shrink-0 min-h-[32px] min-w-[32px] flex items-center justify-center"
+            aria-label="Fermer le message"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Modales partagées pour tout l'espace connecté */}
       {user && (
         <>
@@ -839,25 +917,10 @@ export default function App() {
             onClose={() => setIsHelpOpen(false)}
             onAddFileSelect={(file) => {
               setPendingHelpFile({ token: Date.now() + Math.random(), file });
-              setActiveTab('chat');
+              handleGoToExtraireDocument();
             }}
             onRecharge={() => setIsRechargeOpen(true)}
             onGoToHistory={() => setActiveTab('history')}
-          />
-
-          <CreateImageModal
-            isOpen={isCreateImageModalOpen}
-            onClose={() => setIsCreateImageModalOpen(false)}
-            user={user}
-            credits={credits}
-            onCreditsChange={(c) => setCredits(c)}
-            onImageGenerated={handleImageCreated}
-            onOpenRecharge={() => setIsRechargeOpen(true)}
-            initialMode={createImageInitialData.mode}
-            initialPhotoUrl={createImageInitialData.photoUrl}
-            initialPrompt={createImageInitialData.prompt}
-            initialFormat={createImageInitialData.format}
-            initialQuality={createImageInitialData.quality}
           />
         </>
       )}

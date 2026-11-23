@@ -18,7 +18,9 @@ import {
   Sparkles,
   Volume2,
   Check,
-  Clapperboard
+  Clapperboard,
+  Image as ImageIcon,
+  Wand2
 } from 'lucide-react';
 import type {
   UserProfile,
@@ -27,7 +29,10 @@ import type {
   StudioHistoryItem,
   AudioRepliqueInput,
   MediaGeneratePayload,
-  MotionProjectRecord
+  MotionProjectRecord,
+  StudioMediaType,
+  GeneratedImagePayload,
+  ImageHistoryRecord
 } from '../types';
 import {
   fetchMediaOptions,
@@ -46,7 +51,16 @@ import {
   fetchMotionProjects,
   insertMotionProject,
   renameMotionProject,
-  deleteMotionProject
+  deleteMotionProject,
+  fetchUserImages,
+  fetchSingleImageRecord,
+  refreshImageSignedUrl,
+  uploadImageSourceToStorage,
+  invokeGenerateImageFunction,
+  downloadFreshImage,
+  downloadImageFile,
+  getImageFilename,
+  deleteImageRecord
 } from '../services/supabase';
 import {
   StudioSidebar,
@@ -54,6 +68,7 @@ import {
 } from './studio/StudioSidebar';
 import {
   StudioSettingsPanel,
+  type ImageSettingsState,
   type VideoSettingsState,
   type AudioSettingsState,
   type MusiqueSettingsState
@@ -66,17 +81,32 @@ import {
 } from './studio/StudioModals';
 import {
   STUDIO_PROMPT_IDEAS,
+  IMAGE_MODE_OPTIONS,
+  resolveImageParams,
   calculateVideoDurationCost,
   getSingleMediaDisplayPrompt,
   getSingleMediaHistoryTitle,
   captureLastFrameJpeg,
-  mergeVideoPartsWithFfmpeg
+  mergeVideoPartsWithFfmpeg,
+  type ImageCreationMode,
+  type ImageQualityTier,
+  type ImageSourcePhotoItem
 } from './studio/studioUtils';
 import { MotionWorkspace } from './studio/MotionWorkspace';
 import {
   PromptAssistantModal,
   type AssistantMediaType
 } from './studio/PromptAssistantModal';
+
+export interface StudioTabSwitchRequest {
+  token: number;
+  tab: StudioMediaType;
+  imageMode?: ImageCreationMode;
+  imagePhotoUrl?: string;
+  imagePrompt?: string;
+  imageFormat?: string;
+  imageQuality?: ImageQualityTier;
+}
 
 interface MediaStudioProps {
   isOpen?: boolean;
@@ -86,16 +116,15 @@ interface MediaStudioProps {
   credits: number | null;
   onCreditsChange: (newCredits: number) => void;
   onOpenRecharge: () => void;
-  initialTab?: 'video' | 'audio' | 'musique' | 'motion';
-  tabSwitchRequest?: {
-    token: number;
-    tab: 'video' | 'audio' | 'musique' | 'motion';
-  } | null;
+  initialTab?: StudioMediaType;
+  tabSwitchRequest?: StudioTabSwitchRequest | null;
   onConsumeTabSwitchRequest?: () => void;
   reeditMotionProject?: { token: number; project: MotionProjectRecord } | null;
   onConsumeReeditMotionProject?: () => void;
   externalMobileDrawerOpen?: boolean;
   onExternalMobileDrawerOpenChange?: (open: boolean) => void;
+  onImageGenerated?: (payload: GeneratedImagePayload) => void;
+  onImageDeleted?: (imageId: string) => void;
 }
 
 type ActiveConversation =
@@ -125,6 +154,21 @@ type ActiveConversation =
       cout?: number | null;
       options?: any;
       isLoading: boolean;
+    }
+  | {
+      kind: 'image';
+      id: string;
+      mode: ImageCreationMode;
+      prompt: string;
+      format?: string;
+      resolution?: '1K' | '2K';
+      qualite?: 'standard' | 'premium';
+      cout?: number | null;
+      url?: string;
+      chemin?: string;
+      sources?: string[];
+      error?: string;
+      isLoading: boolean;
     };
 
 const getLastConvStorageKey = (userId: string) =>
@@ -138,13 +182,15 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
   credits,
   onCreditsChange,
   onOpenRecharge,
-  initialTab = 'video',
+  initialTab = 'image',
   tabSwitchRequest,
   onConsumeTabSwitchRequest,
   reeditMotionProject,
   onConsumeReeditMotionProject,
   externalMobileDrawerOpen,
-  onExternalMobileDrawerOpenChange
+  onExternalMobileDrawerOpenChange,
+  onImageGenerated,
+  onImageDeleted
 }) => {
   // Options & tarifs serveur
   const [options, setOptions] = useState<MediaOptionsResponse | null>(null);
@@ -188,11 +234,17 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
   const [activeConv, setActiveConv] = useState<ActiveConversation | null>(null);
 
   // Sélecteur de création & zone de saisie
-  const [creationType, setCreationType] = useState<'video' | 'audio' | 'musique' | 'motion'>(
-    initialTab
-  );
+  const [creationType, setCreationType] = useState<StudioMediaType>(initialTab);
   const [composerText, setComposerText] = useState('');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+
+  // Réglages Image
+  const [imageSettings, setImageSettings] = useState<ImageSettingsState>({
+    mode: 'image',
+    format: '1:1',
+    quality: 'standard',
+    photos: []
+  });
 
   // Réglages Vidéo
   const [videoSettings, setVideoSettings] = useState<VideoSettingsState>({
@@ -258,6 +310,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const manualFrameInputRef = useRef<HTMLInputElement>(null);
+  const composerImagePhotosRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pollTimerRef = useRef<number | null>(null);
   const activeConvRef = useRef<ActiveConversation | null>(null);
@@ -311,7 +364,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
 
   // Persistance localStorage de la dernière conversation consultée
   const saveLastConversation = useCallback(
-    (kind: 'project' | 'media', id: string) => {
+    (kind: 'project' | 'media' | 'image', id: string) => {
       if (!user?.id) return;
       try {
         localStorage.setItem(
@@ -500,10 +553,57 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
     [saveLastConversation, syncVideoProject, scrollToBottom]
   );
 
+  // Ouvrir une image générée depuis l'historique ou localStorage
+  const openImageCreation = useCallback(
+    async (item: StudioHistoryItem) => {
+      if (pollTimerRef.current) {
+        window.clearTimeout(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
+      setCreationType('image');
+      setComposerError(null);
+      setComposerErrorInsufficient(false);
+      setFrameCaptureFailed(false);
+      setIsSettingsOpen(false);
+      saveLastConversation('image', item.id);
+
+      const rec = item.imageRecord;
+      const modeValue = (rec?.mode as ImageCreationMode) || 'image';
+      const qualiteValue: 'standard' | 'premium' =
+        rec?.modele === 'premium' ? 'premium' : 'standard';
+
+      setActiveConv({
+        kind: 'image',
+        id: item.id,
+        mode: modeValue,
+        prompt: rec?.prompt || item.prompt || item.title,
+        qualite: qualiteValue,
+        url: rec?.signedUrl,
+        chemin: rec?.chemin,
+        isLoading: !rec?.signedUrl && Boolean(rec?.chemin)
+      });
+
+      if (!rec?.signedUrl && rec?.chemin) {
+        const freshUrl = await refreshImageSignedUrl(rec.chemin);
+        setActiveConv((prev) =>
+          prev && prev.kind === 'image' && prev.id === item.id
+            ? { ...prev, url: freshUrl || undefined, isLoading: false, error: freshUrl ? undefined : 'Image indisponible.' }
+            : prev
+        );
+      }
+      scrollToBottom(false);
+    },
+    [saveLastConversation, scrollToBottom]
+  );
+
   // Ouvrir un média unique (voix, musique ou ancienne vidéo)
   const openSingleMedia = useCallback(
     async (item: StudioHistoryItem) => {
       if (item.kind === 'motion' || item.type === 'motion') {
+        return;
+      }
+      if (item.kind === 'image' || item.type === 'image') {
+        await openImageCreation(item);
         return;
       }
       const singleMediaType: 'audio' | 'musique' | 'video' =
@@ -573,7 +673,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
         );
       }
     },
-    [saveLastConversation, onCreditsChange, scrollToBottom]
+    [saveLastConversation, onCreditsChange, scrollToBottom, openImageCreation]
   );
 
   // Chargement initial : options + historique + projets Motion + restauration localStorage
@@ -620,10 +720,11 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
       setOptionsError(null);
       setMotionProjectsError(null);
 
-      const [optRes, projectsRows, mediasRows, motionRes] = await Promise.all([
+      const [optRes, projectsRows, mediasRows, imagesRes, motionRes] = await Promise.all([
         fetchMediaOptions(false),
         fetchStudioVideoProjects(user?.id),
         fetchStudioSingleMedias(user?.id),
+        fetchUserImages(),
         fetchMotionProjects(0, 20)
       ]);
 
@@ -671,7 +772,19 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
       setLoadingOptions(false);
 
       // Historique fusionné (hors Motion, combiné ensuite dynamiquement avec motionProjects)
+      const imagesRows = imagesRes.data || [];
       const merged: StudioHistoryItem[] = [
+        ...imagesRows.map((img) => ({
+          kind: 'image' as const,
+          id: img.id,
+          type: 'image' as const,
+          title: (img.prompt || 'Image générée').trim(),
+          created_at: img.created_at,
+          statut: 'termine',
+          modele: img.modele,
+          prompt: img.prompt,
+          imageRecord: img
+        })),
         ...projectsRows.map((p) => ({
           kind: 'project' as const,
           id: p.id,
@@ -708,7 +821,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
       try {
         const raw = localStorage.getItem(getLastConvStorageKey(user.id));
         if (raw) {
-          const parsed = JSON.parse(raw) as { kind?: 'project' | 'media'; id?: string };
+          const parsed = JSON.parse(raw) as { kind?: 'project' | 'media' | 'image'; id?: string };
           if (parsed?.kind && parsed?.id) {
             const found = merged.find(
               (it) => it.kind === parsed.kind && it.id === parsed.id
@@ -716,6 +829,8 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
             if (found) {
               if (found.kind === 'project') {
                 openVideoProject(found);
+              } else if (found.kind === 'image') {
+                openImageCreation(found);
               } else {
                 openSingleMedia(found);
               }
@@ -738,10 +853,36 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
     };
   }, [isOpen, user?.id]);
 
-  // Bascule explicite de type demandée depuis l'extérieur (ex. menu + de Documents)
+  // Bascule explicite de type demandée depuis l'extérieur
   useEffect(() => {
     if (!isOpen || !tabSwitchRequest) return;
     setCreationType(tabSwitchRequest.tab);
+    if (tabSwitchRequest.tab === 'image') {
+      if (
+        tabSwitchRequest.imageMode ||
+        tabSwitchRequest.imageFormat ||
+        tabSwitchRequest.imageQuality ||
+        tabSwitchRequest.imagePhotoUrl
+      ) {
+        setImageSettings((prev) => ({
+          mode: tabSwitchRequest.imageMode || prev.mode,
+          format: tabSwitchRequest.imageFormat || prev.format,
+          quality: tabSwitchRequest.imageQuality || prev.quality,
+          photos: tabSwitchRequest.imagePhotoUrl
+            ? [
+                {
+                  id: 'ext_' + Date.now(),
+                  url: tabSwitchRequest.imagePhotoUrl,
+                  name: 'Image sélectionnée'
+                }
+              ]
+            : prev.photos
+        }));
+      }
+      if (tabSwitchRequest.imagePrompt) {
+        setComposerText(tabSwitchRequest.imagePrompt);
+      }
+    }
     setIsSettingsOpen(false);
     setComposerError(null);
     setComposerErrorInsufficient(false);
@@ -826,6 +967,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
   // Boucle de polling 5s tant que la conversation active est en cours
   const isActiveGenerating = Boolean(
     activeConv &&
+      activeConv.kind !== 'image' &&
       (activeConv.kind === 'project'
         ? !activeConv.termine || activeConv.parts.some((p) => p.statut === 'en_cours')
         : activeConv.statut === 'en_cours')
@@ -848,6 +990,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
     const schedule = () => {
       pollTimerRef.current = window.setTimeout(async () => {
         if (cancelled) return;
+        if (targetKind === 'image') return;
         if (targetKind === 'project') {
           const res = await syncVideoProject(targetId);
           if (!cancelled && res && !res.termine) {
@@ -908,7 +1051,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
   }, [composerText]);
 
   // Nouvelle création
-  const handleNewCreation = (forcedType?: 'video' | 'audio' | 'musique' | 'motion') => {
+  const handleNewCreation = (forcedType?: StudioMediaType) => {
     if (pollTimerRef.current) {
       window.clearTimeout(pollTimerRef.current);
       pollTimerRef.current = null;
@@ -918,7 +1061,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
     if (forcedType) {
       setCreationType(forcedType);
     } else if (creationType === 'motion') {
-      setCreationType('video');
+      setCreationType('image');
     }
     setComposerText('');
     setComposerError(null);
@@ -928,6 +1071,55 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
     setManualFramePreview(null);
     setMergeFailed(false);
     setExtendStatusText(null);
+  };
+
+  // Photos de référence pour Studio > Image (1 à 3 photos JPG/PNG/WebP, max 10 Mo)
+  const handleAddImagePhotos = (files: File[]) => {
+    setComposerError(null);
+    const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    const maxFiles = 3;
+    const added: ImageSourcePhotoItem[] = [];
+
+    for (const file of files) {
+      if (imageSettings.photos.length + added.length >= maxFiles) {
+        setComposerError('Tu peux ajouter au maximum 3 photos.');
+        break;
+      }
+      if (!validTypes.includes(file.type)) {
+        setComposerError('Format non supporté. Utilise des images JPG, PNG ou WebP.');
+        continue;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        setComposerError(`Le fichier "${file.name}" dépasse la limite de 10 Mo.`);
+        continue;
+      }
+      added.push({
+        id: 'photo_' + Math.random().toString(36).substring(2, 9),
+        file,
+        url: URL.createObjectURL(file),
+        name: file.name
+      });
+    }
+
+    if (added.length > 0) {
+      setImageSettings((prev) => ({
+        ...prev,
+        photos: [...prev.photos, ...added]
+      }));
+    }
+  };
+
+  const handleRemoveImagePhoto = (id: string) => {
+    setImageSettings((prev) => {
+      const target = prev.photos.find((p) => p.id === id);
+      if (target && target.url.startsWith('blob:')) {
+        URL.revokeObjectURL(target.url);
+      }
+      return {
+        ...prev,
+        photos: prev.photos.filter((p) => p.id !== id)
+      };
+    });
   };
 
   // Sélection modèle vidéo (nouvelle vidéo)
@@ -1044,8 +1236,17 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
       ? options?.video?.find((m) => m.id === activeConv.meta?.modele) || options?.video?.[0]
       : options?.video?.find((m) => m.id === videoSettings.modele) || options?.video?.[0];
 
+  const currentImageModeConfig =
+    IMAGE_MODE_OPTIONS.find((m) => m.mode === imageSettings.mode) || IMAGE_MODE_OPTIONS[0];
+  const currentImageParams = resolveImageParams(imageSettings.mode, imageSettings.quality);
+  const isImageMissingRequiredPhoto =
+    creationType === 'image' &&
+    Boolean(currentImageModeConfig.requiresPhoto) &&
+    imageSettings.photos.length === 0;
+
   const currentCost: number | null = (() => {
     if (creationType === 'motion') return null;
+    if (creationType === 'image') return currentImageParams.cost;
     if (!options) return null;
     if (creationType === 'video') {
       const res = isVideoProjectOpen && activeConv.meta ? activeConv.meta.resolution : videoSettings.resolution;
@@ -1069,6 +1270,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
 
   const maxCharsForInput: number | undefined = (() => {
     if (creationType === 'motion') return undefined;
+    if (creationType === 'image') return 1000;
     if (!options) return undefined;
     if (creationType === 'video') return options.editeur?.prompt_caracteres_max ?? 2500;
     if (creationType === 'audio') return options.audio?.caracteres_max;
@@ -1084,9 +1286,19 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
 
   const canSend = (() => {
     if (creationType === 'motion') return false;
-    if (!options || loadingOptions || optionsError) return false;
     if (isSubmitting || isActiveGenerating || isMergingDownload) return false;
     if (isBalanceInsufficient || currentCost === null) return false;
+
+    if (creationType === 'image') {
+      const trimmed = composerText.trim();
+      return (
+        trimmed.length > 0 &&
+        composerText.length <= 1000 &&
+        !isImageMissingRequiredPhoto
+      );
+    }
+
+    if (!options || loadingOptions || optionsError) return false;
 
     if (creationType === 'video') {
       if (isVideoProjectOpen) {
@@ -1132,11 +1344,17 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
   })();
 
   // ===========================================================================
-  // ENVOI PRINCIPAL (VIDÉO PARTIE 1 / VIDÉO SUITE / VOIX / MUSIQUE)
+  // ENVOI PRINCIPAL (IMAGE / VIDÉO PARTIE 1 / VIDÉO SUITE / VOIX / MUSIQUE)
   // ===========================================================================
   const handleSend = async () => {
     if (creationType === 'motion') return;
-    if (isSubmitting || isActiveGenerating || !options) return;
+    if (isSubmitting || isActiveGenerating) return;
+    if (creationType !== 'image' && !options) return;
+
+    if (creationType === 'image' && isImageMissingRequiredPhoto) {
+      setComposerError('Ajoute au moins 1 photo de référence pour ce mode.');
+      return;
+    }
 
     // Si musique avec paroles sans style, ouvrir les réglages avec message clair
     if (
@@ -1157,6 +1375,130 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
     setIsSubmitting(true);
 
     try {
+      // -----------------------------------------------------------------------
+      // 0) IMAGE
+      // -----------------------------------------------------------------------
+      if (creationType === 'image') {
+        const trimmed = composerText.trim();
+        const uploadedSourcePaths: string[] = [];
+
+        for (const item of imageSettings.photos) {
+          if (item.serverPath) {
+            uploadedSourcePaths.push(item.serverPath);
+          } else if (item.file) {
+            const path = await uploadImageSourceToStorage(user.id, item.file);
+            if (!path) {
+              setComposerError("Impossible d'envoyer une des photos de référence. Réessaie.");
+              setIsSubmitting(false);
+              return;
+            }
+            uploadedSourcePaths.push(path);
+          } else if (item.url) {
+            uploadedSourcePaths.push(item.url);
+          }
+        }
+
+        const { qualite, resolution, cost } = currentImageParams;
+        const result = await invokeGenerateImageFunction(
+          {
+            mode: imageSettings.mode,
+            prompt: trimmed,
+            format: imageSettings.format,
+            resolution,
+            qualite,
+            sources: uploadedSourcePaths
+          },
+          user.id
+        );
+
+        if (typeof result.credits_restants === 'number') {
+          onCreditsChange(result.credits_restants);
+        }
+
+        if (result.error) {
+          setComposerError(result.error);
+          setComposerErrorInsufficient(Boolean(result.isInsufficientCredits));
+          setIsSubmitting(false);
+          return;
+        }
+
+        if (!result.url) {
+          setComposerError("Aucune image n'a été renvoyée par le service. Réessaie.");
+          setIsSubmitting(false);
+          return;
+        }
+
+        const nowIso = new Date().toISOString();
+        const finalId = result.image_id || `img_${Date.now()}`;
+        const payload: GeneratedImagePayload = {
+          image_id: result.image_id,
+          url: result.url,
+          mode: imageSettings.mode,
+          prompt: trimmed,
+          format: imageSettings.format,
+          resolution,
+          qualite: result.qualite || qualite,
+          cout: result.cout || cost,
+          sources: uploadedSourcePaths,
+          sourceLocalUrls: imageSettings.photos.map((p) => p.url),
+          created_at: nowIso
+        };
+
+        onImageGenerated?.(payload);
+
+        const freshRecord = result.image_id
+          ? await fetchSingleImageRecord(result.image_id)
+          : null;
+
+        const recordForHistory: ImageHistoryRecord = freshRecord || {
+          id: finalId,
+          mode: imageSettings.mode,
+          prompt: trimmed,
+          modele: payload.qualite || qualite,
+          chemin: `outputs/${finalId}.png`,
+          created_at: nowIso,
+          statut: 'termine',
+          signedUrl: result.url
+        };
+
+        const newItem: StudioHistoryItem = {
+          kind: 'image',
+          id: recordForHistory.id,
+          type: 'image',
+          title: trimmed,
+          created_at: recordForHistory.created_at,
+          statut: 'termine',
+          modele: recordForHistory.modele,
+          prompt: trimmed,
+          imageRecord: recordForHistory
+        };
+
+        setHistoryItems((prev) => [
+          newItem,
+          ...prev.filter((i) => !(i.kind === 'image' && i.id === newItem.id))
+        ]);
+        saveLastConversation('image', recordForHistory.id);
+        setComposerText('');
+        setImageSettings((prev) => ({ ...prev, photos: [] }));
+
+        setActiveConv({
+          kind: 'image',
+          id: recordForHistory.id,
+          mode: imageSettings.mode,
+          prompt: trimmed,
+          format: imageSettings.format,
+          resolution,
+          qualite: payload.qualite || qualite,
+          cout: payload.cout,
+          url: result.url,
+          chemin: recordForHistory.chemin,
+          sources: uploadedSourcePaths,
+          isLoading: false
+        });
+        scrollToBottom();
+        return;
+      }
+
       // -----------------------------------------------------------------------
       // A) VIDÉO : CRÉATION PARTIE 1 OU SUITE (PROLONGER)
       // -----------------------------------------------------------------------
@@ -1678,10 +2020,14 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
   };
 
   // ===========================================================================
-  // RÉGÉNÉRER VOIX OU MUSIQUE (CRÉE UNE NOUVELLE CRÉATION)
+  // RÉGÉNÉRER IMAGE, VOIX OU MUSIQUE (CRÉE UNE NOUVELLE CRÉATION)
   // ===========================================================================
   const getRegenMediaCost = (): number | null => {
-    if (activeConv?.kind !== 'media' || !options) return null;
+    if (!activeConv) return null;
+    if (activeConv.kind === 'image') {
+      return activeConv.cout ?? (activeConv.qualite === 'premium' || activeConv.resolution === '2K' ? 2 : 1);
+    }
+    if (activeConv.kind !== 'media' || !options) return null;
     if (activeConv.type === 'musique') {
       return options.musique?.cout ?? activeConv.cout ?? null;
     }
@@ -1700,7 +2046,104 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
   };
 
   const handleConfirmRegenMedia = async () => {
-    if (activeConv?.kind !== 'media' || isSubmitting || !options) return;
+    if (!activeConv || isSubmitting) return;
+
+    if (activeConv.kind === 'image') {
+      setIsSubmitting(true);
+      setComposerError(null);
+      setComposerErrorInsufficient(false);
+      try {
+        const res = await invokeGenerateImageFunction(
+          {
+            mode: activeConv.mode,
+            prompt: activeConv.prompt,
+            format: activeConv.format || imageSettings.format || '1:1',
+            resolution: activeConv.resolution || (activeConv.qualite === 'premium' ? '2K' : '1K'),
+            qualite: activeConv.qualite || 'standard',
+            sources: activeConv.sources || []
+          },
+          user.id
+        );
+        if (typeof res.credits_restants === 'number') {
+          onCreditsChange(res.credits_restants);
+        }
+        setRegenMediaConfirmOpen(false);
+        if (res.error) {
+          setComposerError(res.error);
+          setComposerErrorInsufficient(Boolean(res.isInsufficientCredits));
+          return;
+        }
+        if (!res.url) {
+          setComposerError("Impossible de régénérer l'image. Réessaie.");
+          return;
+        }
+        const nowIso = new Date().toISOString();
+        const newId = res.image_id || `img_${Date.now()}`;
+        const cost = getRegenMediaCost() ?? 1;
+        const payload: GeneratedImagePayload = {
+          image_id: res.image_id,
+          url: res.url,
+          mode: activeConv.mode,
+          prompt: activeConv.prompt,
+          format: activeConv.format || imageSettings.format || '1:1',
+          resolution: activeConv.resolution || '1K',
+          qualite: res.qualite || activeConv.qualite || 'standard',
+          cout: res.cout || cost,
+          sources: activeConv.sources || [],
+          created_at: nowIso
+        };
+        onImageGenerated?.(payload);
+        const freshRecord = res.image_id ? await fetchSingleImageRecord(res.image_id) : null;
+        const rec: ImageHistoryRecord = freshRecord || {
+          id: newId,
+          mode: activeConv.mode,
+          prompt: activeConv.prompt,
+          modele: payload.qualite || 'standard',
+          chemin: `outputs/${newId}.png`,
+          created_at: nowIso,
+          statut: 'termine',
+          signedUrl: res.url
+        };
+        setHistoryItems((prev) => [
+          {
+            kind: 'image',
+            id: rec.id,
+            type: 'image',
+            title: activeConv.prompt,
+            created_at: rec.created_at,
+            statut: 'termine',
+            modele: rec.modele,
+            prompt: activeConv.prompt,
+            imageRecord: rec
+          },
+          ...prev.filter((i) => !(i.kind === 'image' && i.id === rec.id))
+        ]);
+        saveLastConversation('image', rec.id);
+        setActiveConv({
+          kind: 'image',
+          id: rec.id,
+          mode: activeConv.mode,
+          prompt: activeConv.prompt,
+          format: payload.format,
+          resolution: payload.resolution,
+          qualite: payload.qualite,
+          cout: payload.cout,
+          url: res.url,
+          chemin: rec.chemin,
+          sources: activeConv.sources,
+          isLoading: false
+        });
+        scrollToBottom();
+      } catch {
+        setRegenMediaConfirmOpen(false);
+        setComposerError("Impossible de régénérer cette image.");
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
+    if (activeConv.kind !== 'media' || !options) return;
     if (activeConv.type === 'video') return;
 
     const opts = activeConv.options || {};
@@ -1817,6 +2260,8 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
     const res =
       target.kind === 'motion'
         ? await handleDeleteMotionProject(target.id)
+        : target.kind === 'image'
+        ? await deleteImageRecord(target.id, target.imageRecord?.chemin, user.id)
         : target.kind === 'project'
         ? await deleteStudioVideoProject(target.id, user.id)
         : await deleteStudioMedia(target.id, user.id);
@@ -1826,6 +2271,10 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
       setDeleteTargetItem(null);
       setComposerError(res.error || 'Suppression impossible.');
       return;
+    }
+
+    if (target.kind === 'image') {
+      onImageDeleted?.(target.id);
     }
 
     if (target.kind !== 'motion') {
@@ -1840,7 +2289,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
   };
 
   // ===========================================================================
-  // RAFRAÎCHISSEMENT LIENS EXPIRÉS (<video>/<audio> onError)
+  // RAFRAÎCHISSEMENT LIENS EXPIRÉS (<video>/<audio>/<img> onError)
   // ===========================================================================
   const handleRefreshExpiredMedia = async (key: string) => {
     if (refreshedUrlsGuardRef.current.has(key)) return;
@@ -1848,6 +2297,15 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
 
     if (activeConv?.kind === 'project') {
       await syncVideoProject(activeConv.id);
+    } else if (activeConv?.kind === 'image' && activeConv.chemin) {
+      const fresh = await refreshImageSignedUrl(activeConv.chemin);
+      if (fresh) {
+        setActiveConv((prev) =>
+          prev && prev.kind === 'image' && prev.id === activeConv.id
+            ? { ...prev, url: fresh }
+            : prev
+        );
+      }
     } else if (activeConv?.kind === 'media') {
       try {
         const res = await fetchMediaStatus(activeConv.id);
@@ -1872,10 +2330,18 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
 
   if (!isOpen) return null;
 
-  //Libellé contextuel au-dessus de l'entrée
   const contextLabel = (() => {
     if (creationType === 'motion') {
       return 'Motion · Gratuit (navigateur)';
+    }
+    if (creationType === 'image') {
+      const qLabel =
+        currentImageParams.effectiveTier === 'premium'
+          ? 'Premium'
+          : currentImageParams.effectiveTier === 'haute'
+          ? 'Haute'
+          : 'Standard';
+      return `${currentImageModeConfig.label} · ${imageSettings.format} · ${qLabel}`;
     }
     if (creationType === 'video') {
       if (isVideoProjectOpen) {
@@ -1909,6 +2375,8 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
     activeConv && creationType !== 'motion'
       ? activeConv.kind === 'project'
         ? activeConv.title
+        : activeConv.kind === 'image'
+        ? activeConv.prompt
         : activeConv.displayPrompt
       : "Que veux-tu créer aujourd'hui ?";
 
@@ -1916,6 +2384,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
     <div className="studio-types">
       {(
         [
+          { id: 'image', label: 'Image', icon: ImageIcon },
           { id: 'video', label: 'Vidéo', icon: Video },
           { id: 'audio', label: 'Voix', icon: Mic },
           { id: 'musique', label: 'Musique', icon: Music },
@@ -1939,7 +2408,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
             }}
             title={
               isDisabled
-                ? 'Clique sur Nouvelle création pour créer une voix ou une musique'
+                ? 'Clique sur Nouvelle création pour changer de type'
                 : undefined
             }
             className={`min-h-[40px] px-3.5 rounded-[12px] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
@@ -2048,6 +2517,8 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
               triggerReeditMotionProject(item.motionProject);
             } else if (item.kind === 'project') {
               openVideoProject(item);
+            } else if (item.kind === 'image') {
+              openImageCreation(item);
             } else {
               openSingleMedia(item);
             }
@@ -2139,12 +2610,12 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
                       Qu'est-ce qu'on crée ?
                     </h2>
                     <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                      Choisis Vidéo, Voix, Musique ou Motion ci-dessous, règle tes options avec ⚙️ et lance ta création.
+                      Choisis Image, Vidéo, Voix, Musique ou Motion ci-dessus, règle tes options avec ⚙️ et lance ta création.
                     </p>
                   </div>
 
-                  {/* 3 idées de prompts cliquables */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full text-left">
+                  {/* 4 idées de prompts cliquables */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full text-left">
                     {STUDIO_PROMPT_IDEAS.map((idea) => (
                       <button
                         key={idea.id}
@@ -2165,7 +2636,9 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
                         <div className="flex items-center justify-between gap-2">
                           <span
                             className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide ${
-                              idea.type === 'video'
+                              idea.type === 'image'
+                                ? 'bg-sky-500/20 text-sky-300'
+                                : idea.type === 'video'
                                 ? 'bg-blue-500/20 text-blue-300'
                                 : idea.type === 'audio'
                                 ? 'bg-teal-500/20 text-teal-300'
@@ -2185,6 +2658,114 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
                         </div>
                       </button>
                     ))}
+                  </div>
+                </div>
+              )}
+
+              {/* ============================================================= */}
+              {/* CONVERSATION IMAGE GÉNÉRÉE                                    */}
+              {/* ============================================================= */}
+              {activeConv?.kind === 'image' && !activeConv.isLoading && (
+                <div className="space-y-4">
+                  {/* Bulle droite : demande utilisateur */}
+                  <div className="flex justify-end">
+                    <div className="max-w-[88%] sm:max-w-[78%] rounded-2xl rounded-tr-sm bg-blue-600 text-white px-4 py-3 shadow-md space-y-1.5 select-text">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-blue-100">
+                        <span className="px-2 py-0.5 rounded-md bg-blue-700/70">
+                          {IMAGE_MODE_OPTIONS.find((m) => m.mode === activeConv.mode)?.label || 'Image'}
+                        </span>
+                        {activeConv.format && (
+                          <span className="opacity-90">{activeConv.format}</span>
+                        )}
+                        {activeConv.qualite && (
+                          <span className="opacity-90 capitalize">{activeConv.qualite}</span>
+                        )}
+                      </div>
+                      <p className="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap break-words">
+                        {activeConv.prompt}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Bulle gauche : résultat image */}
+                  <div className="flex justify-start">
+                    <div className="w-full max-w-[94%] sm:max-w-[82%] rounded-2xl rounded-tl-sm bg-[var(--carte)] border border-[var(--bord)] p-3.5 sm:p-4 shadow-md space-y-3">
+                      {activeConv.error ? (
+                        <div className="p-3 rounded-xl bg-red-950/50 border border-red-700/50 text-xs text-red-200 flex items-start gap-2.5">
+                          <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                          <span>{activeConv.error}</span>
+                        </div>
+                      ) : activeConv.url ? (
+                        <div className="space-y-3">
+                          <div className="rounded-xl overflow-hidden bg-black/40 border border-[var(--bord)] flex items-center justify-center">
+                            <img
+                              key={activeConv.url}
+                              src={activeConv.url}
+                              alt={activeConv.prompt}
+                              onError={() => handleRefreshExpiredMedia(`img_${activeConv.id}`)}
+                              className="w-full max-h-[58dvh] object-contain"
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              disabled={isSubmitting}
+                              onClick={() => setRegenMediaConfirmOpen(true)}
+                              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--carte-2)] hover:bg-[var(--bord-fort)] border border-[var(--bord)] text-xs font-bold text-slate-100 flex items-center gap-2 transition cursor-pointer disabled:opacity-40"
+                            >
+                              <RefreshCw className="w-3.5 h-3.5 text-sky-400" />
+                              <span>Régénérer</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isSubmitting}
+                              onClick={() => {
+                                setCreationType('image');
+                                setImageSettings((prev) => ({
+                                  ...prev,
+                                  mode: 'modifier',
+                                  format: activeConv.format || prev.format,
+                                  photos: [
+                                    {
+                                      id: 'edit_' + Date.now(),
+                                      url: activeConv.url!,
+                                      name: 'Image générée'
+                                    }
+                                  ]
+                                }));
+                                setComposerText('');
+                                requestAnimationFrame(() => textareaRef.current?.focus());
+                              }}
+                              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--carte-2)] hover:bg-[var(--bord-fort)] border border-[var(--bord)] text-xs font-bold text-slate-100 flex items-center gap-2 transition cursor-pointer disabled:opacity-40"
+                            >
+                              <Wand2 className="w-3.5 h-3.5 text-amber-300" />
+                              <span>Modifier</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const filename = getImageFilename(activeConv.chemin || '');
+                                if (activeConv.url) {
+                                  await downloadFreshImage(activeConv.url, filename);
+                                } else if (activeConv.chemin) {
+                                  const fresh = await refreshImageSignedUrl(activeConv.chemin);
+                                  if (fresh) {
+                                    await downloadFreshImage(fresh, filename);
+                                  }
+                                }
+                              }}
+                              className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-xs font-bold text-white flex items-center gap-2 transition cursor-pointer"
+                            >
+                              <Download className="w-4 h-4" />
+                              <span>Télécharger</span>
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
               )}
@@ -2620,6 +3201,10 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
                 activeType={creationType}
                 options={options}
                 isBusy={isSubmitting || isActiveGenerating}
+                imageSettings={imageSettings}
+                onChangeImageSettings={setImageSettings}
+                onAddImagePhotos={handleAddImagePhotos}
+                onRemoveImagePhoto={handleRemoveImagePhoto}
                 isVideoLocked={isVideoProjectOpen}
                 lockedVideoMeta={
                   activeConv?.kind === 'project' ? activeConv.meta : null
@@ -2697,8 +3282,9 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
                 </div>
               )}
 
-              {/* Erreur serveur / options */}
-              {creationType !== 'motion' && (optionsError || composerError) && (
+              {/* Erreur serveur / options (pour Image on ignore optionsError des autres médias) */}
+              {creationType !== 'motion' &&
+                ((creationType !== 'image' && optionsError) || composerError) && (
                 <div className="mb-2 p-2.5 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-xs text-[var(--danger-texte)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-start gap-2">
                     <AlertCircle className="w-4 h-4 text-[var(--erreur)] shrink-0 mt-0.5" />
@@ -2846,28 +3432,82 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
                     )}
                   </div>
                 ) : (
-                  /* Textarea standard (Vidéo, Voix Narration, Musique) */
-                  <textarea
-                    ref={textareaRef}
-                    rows={1}
-                    maxLength={maxCharsForInput}
-                    value={composerText}
-                    onChange={(e) => setComposerText(e.target.value)}
-                    onKeyDown={handleTextareaKeyDown}
-                    disabled={isSubmitting || loadingOptions}
-                    placeholder={
-                      creationType === 'video'
-                        ? isVideoProjectOpen
-                          ? 'Décris la suite de la vidéo (min. 5 caractères)…'
-                          : 'Décris la vidéo à créer (min. 5 caractères)…'
-                        : creationType === 'audio'
-                        ? 'Saisis le texte à transformer en voix…'
-                        : musiqueSettings.mode === 'paroles'
-                        ? 'Écris les paroles de la chanson (min. 10 caractères)…'
-                        : 'Décris le style et l’ambiance de ta musique…'
-                    }
-                    className="w-full min-w-0 min-h-[44px] max-h-[30dvh] px-3 py-2.5 rounded-xl bg-[var(--fond)] border border-[var(--bord)] text-base text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none leading-relaxed"
-                  />
+                  /* Textarea standard (Image, Vidéo, Voix Narration, Musique) */
+                  <>
+                    {creationType === 'image' &&
+                      (currentImageModeConfig.requiresPhoto || imageSettings.photos.length > 0) && (
+                        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                          <input
+                            ref={composerImagePhotosRef}
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            multiple
+                            onChange={(e) => {
+                              const files = Array.from(e.target.files || []);
+                              if (files.length > 0) handleAddImagePhotos(files);
+                              e.target.value = '';
+                            }}
+                            className="hidden"
+                          />
+                          {imageSettings.photos.map((p) => (
+                            <div
+                              key={p.id}
+                              className="relative w-12 h-12 rounded-xl overflow-hidden border border-[var(--bord)] bg-[var(--fond)] shrink-0"
+                            >
+                              <img src={p.url} alt={p.name} className="w-full h-full object-cover" />
+                              <button
+                                type="button"
+                                disabled={isSubmitting}
+                                onClick={() => handleRemoveImagePhoto(p.id)}
+                                className="absolute top-0.5 right-0.5 w-5 h-5 rounded-md bg-black/75 text-white flex items-center justify-center cursor-pointer"
+                                aria-label="Retirer la photo"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                          ))}
+                          {imageSettings.photos.length < 3 && (
+                            <button
+                              type="button"
+                              disabled={isSubmitting}
+                              onClick={() => composerImagePhotosRef.current?.click()}
+                              className="min-h-[44px] px-3 py-1.5 rounded-xl border border-dashed border-[var(--bord-fort)] bg-[var(--fond)] hover:bg-[var(--carte-2)] text-xs font-semibold text-sky-300 flex items-center gap-1.5 shrink-0 cursor-pointer transition"
+                            >
+                              <Upload className="w-3.5 h-3.5 shrink-0" />
+                              <span>
+                                {imageSettings.photos.length === 0
+                                  ? 'Photo requise (1 à 3)'
+                                  : `Ajouter (${imageSettings.photos.length}/3)`}
+                              </span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                    <textarea
+                      ref={textareaRef}
+                      rows={1}
+                      maxLength={maxCharsForInput}
+                      value={composerText}
+                      onChange={(e) => setComposerText(e.target.value)}
+                      onKeyDown={handleTextareaKeyDown}
+                      disabled={isSubmitting || (creationType !== 'image' && loadingOptions)}
+                      placeholder={
+                        creationType === 'image'
+                          ? currentImageModeConfig.placeholder
+                          : creationType === 'video'
+                          ? isVideoProjectOpen
+                            ? 'Décris la suite de la vidéo (min. 5 caractères)…'
+                            : 'Décris la vidéo à créer (min. 5 caractères)…'
+                          : creationType === 'audio'
+                          ? 'Saisis le texte à transformer en voix…'
+                          : musiqueSettings.mode === 'paroles'
+                          ? 'Écris les paroles de la chanson (min. 10 caractères)…'
+                          : 'Décris le style et l’ambiance de ta musique…'
+                      }
+                      className="w-full min-w-0 min-h-[44px] max-h-[30dvh] px-3 py-2.5 rounded-xl bg-[var(--fond)] border border-[var(--bord)] text-base text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none leading-relaxed"
+                    />
+                  </>
                 )}
 
                 {/* Alerte style musical manquant */}
@@ -2889,7 +3529,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
                     <button
                       type="button"
                       onClick={() => setIsSettingsOpen((v) => !v)}
-                      disabled={loadingOptions || isActiveGenerating}
+                      disabled={(creationType !== 'image' && loadingOptions) || isActiveGenerating}
                       className={`min-w-[44px] min-h-[44px] px-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-40 shrink-0 ${
                         isSettingsOpen
                           ? 'bg-[var(--accent)] border-[var(--accent)] text-white'
@@ -2995,7 +3635,9 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
       <RegenerateMediaConfirmModal
         isOpen={regenMediaConfirmOpen}
         typeLabel={
-          activeConv?.kind === 'media' && activeConv.type === 'musique'
+          activeConv?.kind === 'image'
+            ? 'cette image'
+            : activeConv?.kind === 'media' && activeConv.type === 'musique'
             ? 'cette musique'
             : 'cette voix'
         }
@@ -3015,7 +3657,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
       <PromptAssistantModal
         isOpen={isPromptAssistantOpen}
         initialType={
-          creationType === 'motion' ? 'video' : (creationType as AssistantMediaType)
+          creationType === 'motion' ? 'image' : (creationType as AssistantMediaType)
         }
         isVideoTypeLocked={isVideoProjectOpen}
         onClose={() => setIsPromptAssistantOpen(false)}

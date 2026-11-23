@@ -8,10 +8,20 @@ import {
   Trash2,
   Lock,
   Sparkles,
-  ChevronDown
+  ChevronDown,
+  Image as ImageIcon
 } from 'lucide-react';
 import type { MediaOptionsResponse, VideoModelOption } from '../../types';
-import { calculateVideoDurationCost, EMOTION_TAGS } from './studioUtils';
+import {
+  calculateVideoDurationCost,
+  EMOTION_TAGS,
+  IMAGE_MODE_OPTIONS,
+  IMAGE_FORMAT_OPTIONS,
+  resolveImageParams,
+  type ImageCreationMode,
+  type ImageQualityTier,
+  type ImageSourcePhotoItem
+} from './studioUtils';
 
 export interface VideoSettingsState {
   modele: string;
@@ -43,12 +53,25 @@ export interface MusiqueSettingsState {
   style: string;
 }
 
+export interface ImageSettingsState {
+  mode: ImageCreationMode;
+  format: string;
+  quality: ImageQualityTier;
+  photos: ImageSourcePhotoItem[];
+}
+
 interface StudioSettingsPanelProps {
   isOpen: boolean;
   onClose: () => void;
-  activeType: 'video' | 'audio' | 'musique';
+  activeType: 'image' | 'video' | 'audio' | 'musique';
   options: MediaOptionsResponse | null;
   isBusy: boolean;
+
+  // Image
+  imageSettings: ImageSettingsState;
+  onChangeImageSettings: (updater: (prev: ImageSettingsState) => ImageSettingsState) => void;
+  onAddImagePhotos: (files: File[]) => void;
+  onRemoveImagePhoto: (id: string) => void;
 
   // Video
   isVideoLocked: boolean;
@@ -80,6 +103,10 @@ export const StudioSettingsPanel: React.FC<StudioSettingsPanelProps> = ({
   activeType,
   options,
   isBusy,
+  imageSettings,
+  onChangeImageSettings,
+  onAddImagePhotos,
+  onRemoveImagePhoto,
   isVideoLocked,
   lockedVideoMeta,
   videoSettings,
@@ -94,12 +121,21 @@ export const StudioSettingsPanel: React.FC<StudioSettingsPanelProps> = ({
   onChangeMusiqueSettings
 }) => {
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const refPhotosInputRef = useRef<HTMLInputElement>(null);
 
-  if (!isOpen || !options) return null;
+  if (!isOpen) return null;
+  if (activeType !== 'image' && !options) return null;
+
+  const { effectiveTier: effectiveImageTier } = resolveImageParams(
+    imageSettings.mode,
+    imageSettings.quality
+  );
+  const currentImageModeConfig =
+    IMAGE_MODE_OPTIONS.find((m) => m.mode === imageSettings.mode) || IMAGE_MODE_OPTIONS[0];
 
   const activeModelId = isVideoLocked && lockedVideoMeta ? lockedVideoMeta.modele : videoSettings.modele;
   const activeVideoModel: VideoModelOption | undefined =
-    options.video?.find((m) => m.id === activeModelId) || options.video?.[0];
+    options?.video?.find((m) => m.id === activeModelId) || options?.video?.[0];
   const effectiveResolution =
     isVideoLocked && lockedVideoMeta ? lockedVideoMeta.resolution : videoSettings.resolution;
   const effectiveSon =
@@ -130,7 +166,9 @@ export const StudioSettingsPanel: React.FC<StudioSettingsPanelProps> = ({
           style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
         >
           <span className="font-title text-sm font-bold text-white uppercase tracking-wider truncate">
-            {activeType === 'video'
+            {activeType === 'image'
+              ? 'Réglages Image'
+              : activeType === 'video'
               ? isVideoLocked
                 ? 'Réglages de la suite'
                 : 'Réglages Vidéo'
@@ -151,9 +189,245 @@ export const StudioSettingsPanel: React.FC<StudioSettingsPanelProps> = ({
         {/* Corps scrollable */}
         <div className="p-4 overflow-y-auto overflow-x-hidden space-y-4 min-h-0">
         {/* =============================================================== */}
+        {/* IMAGE                                                           */}
+        {/* =============================================================== */}
+        {activeType === 'image' && (
+          <div className="space-y-4">
+            {/* Mode */}
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                Type d'image
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {IMAGE_MODE_OPTIONS.map((opt) => {
+                  const isSelected = imageSettings.mode === opt.mode;
+                  return (
+                    <button
+                      key={opt.mode}
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() =>
+                        onChangeImageSettings((prev) => ({ ...prev, mode: opt.mode }))
+                      }
+                      className={`min-h-[44px] p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${
+                        isSelected
+                          ? 'border-blue-500 bg-blue-950/60 text-white'
+                          : 'border-[var(--bord)] bg-[var(--fond)] text-slate-300 hover:bg-[var(--carte-2)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-bold text-white">{opt.label}</span>
+                        {isSelected && (
+                          <span className="w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0">
+                            <Check className="w-2.5 h-2.5 stroke-[3]" />
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-slate-400 mt-1 line-clamp-2">
+                        {opt.description}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Photos de référence (obligatoire pour Fiche produit & Modifier photo, optionnelle pour Image/Affiche) */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-xs font-semibold text-slate-300">
+                  {currentImageModeConfig.requiresPhoto
+                    ? 'Photo de référence (obligatoire)'
+                    : 'Photos de référence (facultatif)'}
+                </label>
+                <span className="text-[11px] text-slate-400">1 à 3 photos · max 10 Mo</span>
+              </div>
+
+              {imageSettings.photos.length > 0 && (
+                <div className="grid grid-cols-3 gap-2">
+                  {imageSettings.photos.map((item) => (
+                    <div
+                      key={item.id}
+                      className="relative rounded-xl overflow-hidden border border-[var(--bord)] aspect-square bg-[var(--fond)]"
+                    >
+                      <img
+                        src={item.url}
+                        alt={item.name}
+                        className="w-full h-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => onRemoveImagePhoto(item.id)}
+                        className="absolute top-1 right-1 w-8 h-8 flex items-center justify-center rounded-lg bg-black/75 hover:bg-red-600 text-white transition cursor-pointer"
+                        aria-label="Retirer cette photo"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {imageSettings.photos.length < 3 && (
+                <div>
+                  <input
+                    ref={refPhotosInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    disabled={isBusy}
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files || []);
+                      if (files.length > 0) onAddImagePhotos(files);
+                      e.target.value = '';
+                    }}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => refPhotosInputRef.current?.click()}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-dashed border-[var(--bord)] bg-[var(--fond)] hover:bg-[var(--carte-2)] text-xs font-semibold text-slate-300 flex items-center justify-center gap-2 cursor-pointer transition"
+                  >
+                    <Upload className="w-4 h-4 text-blue-400" />
+                    <span>Ajouter une photo (JPG, PNG, WebP)</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Format */}
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                Format d'image
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {IMAGE_FORMAT_OPTIONS.map((f) => {
+                  const isSelected = imageSettings.format === f.id;
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() =>
+                        onChangeImageSettings((prev) => ({ ...prev, format: f.id }))
+                      }
+                      className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                        isSelected
+                          ? 'bg-[var(--accent)] border-[var(--accent)] text-white'
+                          : 'bg-[var(--fond)] border-[var(--bord)] text-slate-300 hover:bg-[var(--carte-2)]'
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`border border-current rounded-xs shrink-0 ${f.aspect}`}
+                      />
+                      <span>{f.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Qualité */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold text-slate-300">
+                  Qualité de rendu
+                </label>
+                {imageSettings.mode === 'fiche_produit' && (
+                  <span className="text-[10px] font-semibold text-blue-300">
+                    Verrouillé sur Premium
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  disabled={isBusy || imageSettings.mode === 'fiche_produit'}
+                  onClick={() =>
+                    onChangeImageSettings((prev) => ({ ...prev, quality: 'standard' }))
+                  }
+                  className={`min-h-[44px] p-3 rounded-xl border text-left transition flex items-center sm:flex-col sm:items-start justify-between ${
+                    imageSettings.mode === 'fiche_produit'
+                      ? 'opacity-40 cursor-not-allowed border-[var(--bord)] bg-[var(--fond)]'
+                      : effectiveImageTier === 'standard'
+                      ? 'border-blue-500 bg-blue-950/60 text-white cursor-pointer'
+                      : 'border-[var(--bord)] bg-[var(--fond)] text-slate-300 hover:bg-[var(--carte-2)] cursor-pointer'
+                  }`}
+                >
+                  <div>
+                    <div className="text-xs font-bold text-white">Standard</div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">1 crédit · 1K rapide</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isBusy || imageSettings.mode === 'fiche_produit'}
+                  onClick={() =>
+                    onChangeImageSettings((prev) => ({ ...prev, quality: 'haute' }))
+                  }
+                  className={`min-h-[44px] p-3 rounded-xl border text-left transition flex items-center sm:flex-col sm:items-start justify-between ${
+                    imageSettings.mode === 'fiche_produit'
+                      ? 'opacity-40 cursor-not-allowed border-[var(--bord)] bg-[var(--fond)]'
+                      : effectiveImageTier === 'haute'
+                      ? 'border-blue-500 bg-blue-950/60 text-white cursor-pointer'
+                      : 'border-[var(--bord)] bg-[var(--fond)] text-slate-300 hover:bg-[var(--carte-2)] cursor-pointer'
+                  }`}
+                >
+                  <div>
+                    <div className="text-xs font-bold text-white">Haute</div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">2 crédits · 2K détaillé</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() =>
+                    onChangeImageSettings((prev) => ({ ...prev, quality: 'premium' }))
+                  }
+                  className={`min-h-[44px] p-3 rounded-xl border text-left transition flex items-center sm:flex-col sm:items-start justify-between cursor-pointer ${
+                    effectiveImageTier === 'premium'
+                      ? 'border-blue-500 bg-blue-950/60 text-white'
+                      : 'border-[var(--bord)] bg-[var(--fond)] text-slate-300 hover:bg-[var(--carte-2)]'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-bold text-white">Premium</span>
+                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">
+                        Texte & Pro
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">2 crédits · Recommandé</div>
+                  </div>
+                </button>
+              </div>
+
+              {imageSettings.mode === 'affiche' && (
+                <p className="text-[11px] text-[var(--avertissement-texte)] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] rounded-xl px-3 py-2 mt-2 leading-relaxed">
+                  Premium recommandé pour le texte. Vérifie l'orthographe avant d'utiliser l'affiche.
+                </p>
+              )}
+            </div>
+
+            <div className="p-2.5 rounded-xl bg-[var(--fond)] border border-[var(--bord)] flex items-start gap-2 text-[11px] text-slate-400 leading-relaxed">
+              <ImageIcon className="w-3.5 h-3.5 text-blue-400 shrink-0 mt-0.5" />
+              <span>
+                N'utilise pas cet outil pour des images de personnes réelles sans leur accord, ni pour des contenus choquants ou illégaux.
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* =============================================================== */}
         {/* VIDÉO                                                           */}
         {/* =============================================================== */}
-        {activeType === 'video' && (
+        {activeType === 'video' && options && (
           <>
             {isVideoLocked && lockedVideoMeta ? (
               <div className="space-y-3">
@@ -469,7 +743,7 @@ export const StudioSettingsPanel: React.FC<StudioSettingsPanelProps> = ({
         {/* =============================================================== */}
         {/* VOIX                                                            */}
         {/* =============================================================== */}
-        {activeType === 'audio' && options.audio && (
+        {activeType === 'audio' && options?.audio && (
           <div className="space-y-4">
             {/* Mode : Narration | Dialogue */}
             <div>
@@ -704,7 +978,7 @@ export const StudioSettingsPanel: React.FC<StudioSettingsPanelProps> = ({
         {/* =============================================================== */}
         {/* MUSIQUE                                                         */}
         {/* =============================================================== */}
-        {activeType === 'musique' && options.musique && (
+        {activeType === 'musique' && options?.musique && (
           <div className="space-y-4">
             {/* Mode : Simple | Avec paroles */}
             <div>

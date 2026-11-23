@@ -92,11 +92,14 @@ export function getSupabaseAnonKey(): string {
   return currentAnonKey;
 }
 
+export function getSupabaseConfigError(): string | null {
+  if (isConfiguredState && supabaseInstance !== null) return null;
+  return "Configuration manquante : définis VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY dans les variables d'environnement.";
+}
+
 export function initSupabase(overrideUrl?: string, overrideKey?: string): boolean {
-  const env: Record<string, any> =
-    (typeof import.meta !== 'undefined' && (import.meta as any).env) ||
-    (typeof process !== 'undefined' && process.env) ||
-    {};
+  const env: Record<string, string | undefined> =
+    (typeof import.meta !== 'undefined' && (import.meta as any).env) || {};
   const rawUrl = overrideUrl !== undefined ? overrideUrl : env.VITE_SUPABASE_URL;
   const rawKey = overrideKey !== undefined ? overrideKey : env.VITE_SUPABASE_ANON_KEY;
 
@@ -104,7 +107,6 @@ export function initSupabase(overrideUrl?: string, overrideKey?: string): boolea
   const candidateKey = cleanSupabaseKey(rawKey);
 
   if (!isValidSupabaseUrl(candidateUrl) || !isValidSupabaseKey(candidateKey)) {
-    console.warn('Variables Supabase absentes');
     if (!supabaseInstance) {
       supabaseInstance = null;
       isConfiguredState = false;

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   X,
   Clapperboard,
-  FileText,
+  Mic,
   Clock,
   Layers,
   User,
@@ -12,7 +12,6 @@ import {
   HelpCircle,
   ChevronRight,
   ShieldCheck,
-  Image as ImageIcon,
   Zap
 } from 'lucide-react';
 import type { AppTab, UserProfile } from '../types';
@@ -29,7 +28,6 @@ interface SidebarDrawerProps {
   credits: number | null;
   onSignOut: () => void;
   onOpenHelp?: () => void;
-  onOpenCreateImage?: () => void;
   onOpenRecharge?: () => void;
 }
 
@@ -42,7 +40,6 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
   credits,
   onSignOut,
   onOpenHelp,
-  onOpenCreateImage,
   onOpenRecharge
 }) => {
   const [showAdminLink, setShowAdminLink] = useState(false);
@@ -186,12 +183,12 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
 
           <button
             type="button"
-            onClick={() => handleNavClick('chat')}
-            className={navButtonClass(activeTab === 'chat')}
+            onClick={() => handleNavClick('transcription')}
+            className={navButtonClass(activeTab === 'transcription')}
           >
             <div className="flex items-center gap-3">
-              <FileText className="w-4 h-4 shrink-0" />
-              <span>Documents</span>
+              <Mic className="w-4 h-4 shrink-0" />
+              <span>Transcription</span>
             </div>
             <ChevronRight className="w-4 h-4 opacity-40" />
           </button>
@@ -219,23 +216,6 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
             </div>
             <ChevronRight className="w-4 h-4 opacity-40" />
           </button>
-
-          {onOpenCreateImage && (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenCreateImage();
-              }}
-              className={navButtonClass(false)}
-            >
-              <div className="flex items-center gap-3">
-                <ImageIcon className="w-4 h-4 text-[#8fb3ff] shrink-0" />
-                <span>Créer une image</span>
-              </div>
-              <ChevronRight className="w-4 h-4 opacity-40" />
-            </button>
-          )}
 
           <div className="my-2 border-t border-[var(--bord)]" />
 

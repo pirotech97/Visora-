@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import { initTheme } from './services/theme';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 initTheme();
 
@@ -25,10 +26,14 @@ function setupDynamicViewport() {
 
 setupDynamicViewport();
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(
+  <ErrorBoundary>
+    <App />
+  </ErrorBoundary>
+);
 
-// Enregistrement du Service Worker PWA
-if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+// Enregistrement du Service Worker PWA uniquement en production
+if (import.meta.env.PROD && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register('/sw.js')

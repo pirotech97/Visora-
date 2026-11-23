@@ -56,14 +56,12 @@ export const MediaPlayer: React.FC<MediaPlayerProps> = ({
         .createSignedUrl(cleanFichier, 3600);
 
       if (signError || !data?.signedUrl) {
-        console.log('media: lien', signError || new Error('URL signée introuvable'));
         setError(true);
       } else {
         setSignedUrl(data.signedUrl);
         generatedAtRef.current = Date.now();
       }
-    } catch (err) {
-      console.log('media: lien', err);
+    } catch {
       setError(true);
     } finally {
       setLoading(false);

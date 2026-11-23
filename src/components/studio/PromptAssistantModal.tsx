@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   X,
   Sparkles,
+  Image as ImageIcon,
   Video,
   Mic,
   Music,
@@ -11,7 +12,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 
-export type AssistantMediaType = 'video' | 'audio' | 'musique';
+export type AssistantMediaType = 'image' | 'video' | 'audio' | 'musique';
 
 interface PromptAssistantModalProps {
   isOpen: boolean;
@@ -19,6 +20,15 @@ interface PromptAssistantModalProps {
   isVideoTypeLocked?: boolean;
   onClose: () => void;
   onApplyPrompt: (type: AssistantMediaType, promptText: string) => void;
+}
+
+interface ImageFormState {
+  sujet: string;
+  style: string;
+  ambiance: string;
+  cadrage: string;
+  couleurs: string;
+  aEviter: string;
 }
 
 interface VideoFormState {
@@ -53,6 +63,110 @@ interface PromptExample<T> {
   prompt: string;
   form: T;
 }
+
+const IMAGE_STYLE_OPTIONS = [
+  'Photo réaliste',
+  'Illustration moderne',
+  'Rendu 3D soigné',
+  'Affiche publicitaire',
+  'Logo minimaliste'
+];
+
+const IMAGE_AMBIANCE_OPTIONS = [
+  'Lumière dorée naturelle',
+  'Studio propre et lumineux',
+  'Néon moderne contrasté',
+  'Luxe sobre et sombre',
+  'Coloré et festif'
+];
+
+const IMAGE_CADRAGE_OPTIONS = [
+  'Gros plan sur le produit',
+  'Plan moyen centré',
+  'Vue large aérée',
+  'Vue de dessus (flatlay)'
+];
+
+const IMAGE_EXAMPLES: PromptExample<ImageFormState>[] = [
+  {
+    titre: 'Flacon cosmétique studio',
+    prompt:
+      'Flacon de sérum doré posé sur une pierre naturelle beige avec des gouttes d’eau, photo réaliste, studio propre et lumineux, gros plan sur le produit, tons beiges, or et blanc pur, sans texte ni filigrane.',
+    form: {
+      sujet: 'Flacon de sérum doré posé sur une pierre naturelle beige',
+      style: 'Photo réaliste',
+      ambiance: 'Studio propre et lumineux',
+      cadrage: 'Gros plan sur le produit',
+      couleurs: 'Beige, or et blanc pur',
+      aEviter: 'Sans texte ni filigrane'
+    }
+  },
+  {
+    titre: 'Affiche événement concert',
+    prompt:
+      'Affiche de festival de musique afrobeats avec scène illuminée et foule festive en silhouette, affiche publicitaire, néon moderne contrasté, vue large aérée, bleu nuit, or soleil et magenta, sans fautes ni éléments flous.',
+    form: {
+      sujet: 'Scène illuminée de festival afrobeats avec texte SOIRÉE LIVE SAMEDI 20H',
+      style: 'Affiche publicitaire',
+      ambiance: 'Néon moderne contrasté',
+      cadrage: 'Vue large aérée',
+      couleurs: 'Bleu nuit, or et magenta',
+      aEviter: 'Éléments flous'
+    }
+  },
+  {
+    titre: 'Plat gastronomique appétissant',
+    prompt:
+      'Assiette de poisson braisé doré accompagné d’alloco et de légumes frais sur table en bois, photo réaliste, lumière dorée naturelle, vue de dessus (flatlay), tons chauds dorés et vert frais, sans mains ni couverts coupés.',
+    form: {
+      sujet: 'Assiette de poisson braisé doré avec alloco et légumes frais',
+      style: 'Photo réaliste',
+      ambiance: 'Lumière dorée naturelle',
+      cadrage: 'Vue de dessus (flatlay)',
+      couleurs: 'Tons chauds dorés et vert frais',
+      aEviter: 'Mains coupées'
+    }
+  },
+  {
+    titre: 'Logo boutique moderne',
+    prompt:
+      'Emblème géométrique d’une feuille stylisée intégrée à une goutte d’or pour une marque de beauté naturelle, logo minimaliste, studio propre et lumineux, plan moyen centré, vert émeraude et or sur fond crème, sans dégradé complexe.',
+    form: {
+      sujet: 'Emblème feuille stylisée et goutte d’or pour marque beauté',
+      style: 'Logo minimaliste',
+      ambiance: 'Studio propre et lumineux',
+      cadrage: 'Plan moyen centré',
+      couleurs: 'Vert émeraude, or et fond crème',
+      aEviter: 'Dégradés complexes ou ombres lourdes'
+    }
+  },
+  {
+    titre: 'Portrait mode wax studio',
+    prompt:
+      'Mannequin africaine élégante portant une veste structurée en pagne wax contemporain, photo réaliste, luxe sobre et sombre, plan moyen centré, bleu cobalt, ocre et noir profond, sans arrière-plan encombré.',
+    form: {
+      sujet: 'Mannequin élégante portant une veste en pagne wax contemporain',
+      style: 'Photo réaliste',
+      ambiance: 'Luxe sobre et sombre',
+      cadrage: 'Plan moyen centré',
+      couleurs: 'Bleu cobalt, ocre et noir profond',
+      aEviter: 'Arrière-plan encombré'
+    }
+  },
+  {
+    titre: 'Icône 3D application mobile',
+    prompt:
+      'Trophée brillant entouré d’étoiles flottantes sur un piédestal arrondi, rendu 3D soigné, coloré et festif, plan moyen centré, bleu électrique, violet et or brillant, sans fond chargé.',
+    form: {
+      sujet: 'Trophée brillant avec étoiles flottantes sur piédestal arrondi',
+      style: 'Rendu 3D soigné',
+      ambiance: 'Coloré et festif',
+      cadrage: 'Plan moyen centré',
+      couleurs: 'Bleu électrique, violet et or',
+      aEviter: 'Fond chargé'
+    }
+  }
+];
 
 const VIDEO_LUMIERE_OPTIONS = [
   'Lumière dorée du soleil',
@@ -368,6 +482,19 @@ const MUSIQUE_EXAMPLES: PromptExample<MusiqueFormState>[] = [
   }
 ];
 
+function assembleImagePrompt(f: ImageFormState): string {
+  const parts: string[] = [];
+  if (f.sujet.trim()) parts.push(f.sujet.trim());
+  if (f.style.trim()) parts.push(f.style.trim().toLowerCase());
+  if (f.ambiance.trim()) parts.push(f.ambiance.trim().toLowerCase());
+  if (f.cadrage.trim()) parts.push(f.cadrage.trim().toLowerCase());
+  if (f.couleurs.trim()) parts.push(`couleurs ${f.couleurs.trim().toLowerCase()}`);
+  if (f.aEviter.trim()) parts.push(`à éviter : ${f.aEviter.trim().toLowerCase()}`);
+  if (parts.length === 0) return '';
+  const joined = parts.join(', ');
+  return joined.charAt(0).toUpperCase() + joined.slice(1) + '.';
+}
+
 function assembleVideoPrompt(f: VideoFormState): string {
   const parts: string[] = [];
   if (f.sujet.trim()) parts.push(f.sujet.trim());
@@ -428,6 +555,15 @@ export const PromptAssistantModal: React.FC<PromptAssistantModalProps> = ({
 }) => {
   const [activeType, setActiveType] = useState<AssistantMediaType>(initialType);
 
+  const [imageForm, setImageForm] = useState<ImageFormState>({
+    sujet: '',
+    style: '',
+    ambiance: '',
+    cadrage: '',
+    couleurs: '',
+    aEviter: ''
+  });
+
   const [videoForm, setVideoForm] = useState<VideoFormState>({
     sujet: '',
     action: '',
@@ -469,18 +605,30 @@ export const PromptAssistantModal: React.FC<PromptAssistantModalProps> = ({
   // Recalculer l'aperçu guidé tant que l'utilisateur ne l'a pas édité manuellement
   useEffect(() => {
     if (manualOverride) return;
-    if (activeType === 'video') {
+    if (activeType === 'image') {
+      setPreviewText(assembleImagePrompt(imageForm));
+    } else if (activeType === 'video') {
       setPreviewText(assembleVideoPrompt(videoForm));
     } else if (activeType === 'audio') {
       setPreviewText(assembleAudioPrompt(audioForm));
     } else {
       setPreviewText(assembleMusiquePrompt(musiqueForm));
     }
-  }, [activeType, videoForm, audioForm, musiqueForm, manualOverride]);
+  }, [activeType, imageForm, videoForm, audioForm, musiqueForm, manualOverride]);
 
   if (!isOpen) return null;
 
   const filledCount = (() => {
+    if (activeType === 'image') {
+      return [
+        imageForm.sujet,
+        imageForm.style,
+        imageForm.ambiance,
+        imageForm.cadrage,
+        imageForm.couleurs,
+        imageForm.aEviter
+      ].filter((v) => v.trim().length > 0).length;
+    }
     if (activeType === 'video') {
       return [
         videoForm.sujet,
@@ -531,7 +679,9 @@ export const PromptAssistantModal: React.FC<PromptAssistantModalProps> = ({
 
   const handleReset = () => {
     setManualOverride(false);
-    if (activeType === 'video') {
+    if (activeType === 'image') {
+      setImageForm({ sujet: '', style: '', ambiance: '', cadrage: '', couleurs: '', aEviter: '' });
+    } else if (activeType === 'video') {
       setVideoForm({ sujet: '', action: '', decor: '', lumiere: '', camera: '', style: '' });
     } else if (activeType === 'audio') {
       setAudioForm({ format: '', publicCible: '', accroche: '', details: '', appelAction: '', ton: '' });
@@ -603,10 +753,11 @@ export const PromptAssistantModal: React.FC<PromptAssistantModalProps> = ({
 
         {/* Contenu défilant */}
         <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5 min-w-0">
-          {/* Sélecteur Vidéo | Voix | Musique */}
-          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[var(--fond)] border border-[var(--bord)]">
+          {/* Sélecteur Image | Vidéo | Voix | Musique */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-[var(--fond)] border border-[var(--bord)]">
             {(
               [
+                { id: 'image', label: 'Image', icon: ImageIcon },
                 { id: 'video', label: 'Vidéo', icon: Video },
                 { id: 'audio', label: 'Voix', icon: Mic },
                 { id: 'musique', label: 'Musique', icon: Music }
@@ -668,6 +819,85 @@ export const PromptAssistantModal: React.FC<PromptAssistantModalProps> = ({
           </div>
 
           {/* Formulaire guidé selon le type */}
+          {activeType === 'image' && (
+            <div className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-200 mb-1">
+                  1. Sujet principal
+                </label>
+                <input
+                  type="text"
+                  value={imageForm.sujet}
+                  onChange={(e) => {
+                    setManualOverride(false);
+                    setImageForm((p) => ({ ...p, sujet: e.target.value }));
+                  }}
+                  placeholder="Ex. Flacon de parfum en verre ambré sur marbre"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--fond)] border border-[var(--bord)] text-base text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-200 mb-1.5">
+                  2. Style visuel
+                </label>
+                {renderChipRow(IMAGE_STYLE_OPTIONS, imageForm.style, (val) =>
+                  setImageForm((p) => ({ ...p, style: val }))
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-200 mb-1.5">
+                  3. Ambiance et lumière
+                </label>
+                {renderChipRow(IMAGE_AMBIANCE_OPTIONS, imageForm.ambiance, (val) =>
+                  setImageForm((p) => ({ ...p, ambiance: val }))
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-200 mb-1.5">
+                  4. Cadrage
+                </label>
+                {renderChipRow(IMAGE_CADRAGE_OPTIONS, imageForm.cadrage, (val) =>
+                  setImageForm((p) => ({ ...p, cadrage: val }))
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-200 mb-1">
+                  5. Couleurs dominantes
+                </label>
+                <input
+                  type="text"
+                  value={imageForm.couleurs}
+                  onChange={(e) => {
+                    setManualOverride(false);
+                    setImageForm((p) => ({ ...p, couleurs: e.target.value }));
+                  }}
+                  placeholder="Ex. Bleu nuit, or et blanc épuré"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--fond)] border border-[var(--bord)] text-base text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-200 mb-1">
+                  6. Éléments à éviter (facultatif)
+                </label>
+                <input
+                  type="text"
+                  value={imageForm.aEviter}
+                  onChange={(e) => {
+                    setManualOverride(false);
+                    setImageForm((p) => ({ ...p, aEviter: e.target.value }));
+                  }}
+                  placeholder="Ex. Texte flou, fond encombré, filigrane"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--fond)] border border-[var(--bord)] text-base text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            </div>
+          )}
+
           {activeType === 'video' && (
             <div className="space-y-3.5">
               <div>
@@ -938,7 +1168,9 @@ export const PromptAssistantModal: React.FC<PromptAssistantModalProps> = ({
               6 exemples prêts à l’emploi
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {(activeType === 'video'
+              {(activeType === 'image'
+                ? IMAGE_EXAMPLES
+                : activeType === 'video'
                 ? VIDEO_EXAMPLES
                 : activeType === 'audio'
                 ? AUDIO_EXAMPLES
@@ -949,7 +1181,9 @@ export const PromptAssistantModal: React.FC<PromptAssistantModalProps> = ({
                   type="button"
                   onClick={() => {
                     setManualOverride(false);
-                    if (activeType === 'video') {
+                    if (activeType === 'image') {
+                      setImageForm(ex.form as ImageFormState);
+                    } else if (activeType === 'video') {
                       setVideoForm(ex.form as VideoFormState);
                     } else if (activeType === 'audio') {
                       setAudioForm(ex.form as AudioFormState);

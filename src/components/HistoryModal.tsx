@@ -78,7 +78,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
               </div>
               <p className="text-sm font-bold text-[var(--texte)]">Aucun document pour le moment</p>
               <p className="text-xs text-[var(--texte-doux)] mt-1 max-w-xs mx-auto leading-relaxed">
-                Envoie un document PDF ou une photo dans Documents pour commencer l'extraction.
+                Envoie un document PDF ou une photo dans Outils → Extraire un document pour commencer l'extraction.
               </p>
             </div>
           ) : (

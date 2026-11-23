@@ -6,7 +6,8 @@ import type {
   AdminJournalEntry,
   AdminCreditTransaction,
   AdminUserCreation,
-  AdminAnnonceItem
+  AdminAnnonceItem,
+  AdminInscriptionSettings
 } from '../types';
 
 export interface AdminApiResponse<T = any> {
@@ -389,4 +390,59 @@ export async function deleteAdminAnnonce(
     status: res.status
   };
 }
+
+/**
+ * Récupère les paramètres d'inscription (crédits offerts aux nouveaux comptes)
+ * Action : "parametres"
+ */
+export async function fetchAdminParametres(): Promise<{
+  data?: AdminInscriptionSettings;
+  error?: string;
+  status?: number;
+}> {
+  const res = await invokeAdminApi<AdminInscriptionSettings>({
+    action: 'parametres'
+  });
+
+  if (res.error) {
+    return { error: res.error, status: res.status };
+  }
+
+  return {
+    data: res.data,
+    status: res.status
+  };
+}
+
+/**
+ * Enregistre le nombre de crédits offerts à l'inscription
+ * Action : "parametres_enregistrer"
+ */
+export async function saveAdminCreditsInscription(
+  creditsInscription: number
+): Promise<{
+  ok?: boolean;
+  credits_inscription?: number;
+  inchange?: boolean;
+  error?: string;
+  status?: number;
+}> {
+  const res = await invokeAdminApi<{
+    ok?: boolean;
+    credits_inscription?: number;
+    inchange?: boolean;
+  }>({
+    action: 'parametres_enregistrer',
+    credits_inscription: creditsInscription
+  });
+
+  return {
+    ok: res.data?.ok,
+    credits_inscription: res.data?.credits_inscription,
+    inchange: res.data?.inchange,
+    error: res.error,
+    status: res.status
+  };
+}
+
 

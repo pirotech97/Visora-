@@ -11,13 +11,99 @@ export const EMOTION_TAGS = [
 
 export interface StudioPromptIdea {
   id: string;
-  type: 'video' | 'audio' | 'musique';
+  type: 'image' | 'video' | 'audio' | 'musique';
   badge: string;
   title: string;
   prompt: string;
 }
 
+export type ImageCreationMode = 'image' | 'affiche' | 'fiche_produit' | 'modifier';
+export type ImageQualityTier = 'standard' | 'haute' | 'premium';
+
+export interface ImageSourcePhotoItem {
+  id: string;
+  file?: File;
+  url: string;
+  serverPath?: string;
+  name: string;
+}
+
+export const IMAGE_MODE_OPTIONS: Array<{
+  mode: ImageCreationMode;
+  label: string;
+  description: string;
+  placeholder: string;
+  requiresPhoto?: boolean;
+}> = [
+  {
+    mode: 'image',
+    label: 'Image',
+    description: 'Illustration, photo réaliste ou scène sur mesure',
+    placeholder:
+      'Décris l’image à créer (ex. Coucher de soleil chaleureux sur une plage tropicale)…'
+  },
+  {
+    mode: 'affiche',
+    label: 'Affiche',
+    description: 'Affiche événementielle, promo ou publicitaire',
+    placeholder:
+      'Décris ton affiche avec le titre, la date et le style souhaité…'
+  },
+  {
+    mode: 'fiche_produit',
+    label: 'Fiche produit',
+    description: 'Mise en scène studio d’un produit (1 photo min.)',
+    placeholder:
+      'Décris le décor de ton produit (ex. Flacon sur marbre blanc, lumière studio douce)…',
+    requiresPhoto: true
+  },
+  {
+    mode: 'modifier',
+    label: 'Modifier photo',
+    description: 'Retouche ou change le décor d’une photo (1 photo min.)',
+    placeholder:
+      'Décris la modification souhaitée (ex. Remplace le fond par un bureau moderne)…',
+    requiresPhoto: true
+  }
+];
+
+export const IMAGE_FORMAT_OPTIONS: Array<{ id: string; label: string; aspect: string }> = [
+  { id: '1:1', label: '1:1', aspect: 'w-3.5 h-3.5' },
+  { id: '4:3', label: '4:3', aspect: 'w-4 h-3' },
+  { id: '3:4', label: '3:4', aspect: 'w-3 h-4' },
+  { id: '3:2', label: '3:2', aspect: 'w-4.5 h-3' },
+  { id: '2:3', label: '2:3', aspect: 'w-3 h-4.5' },
+  { id: '16:9', label: '16:9', aspect: 'w-5 h-2.5' },
+  { id: '9:16', label: '9:16', aspect: 'w-2.5 h-5' }
+];
+
+export function resolveImageParams(
+  mode: ImageCreationMode,
+  selectedQuality: ImageQualityTier
+): {
+  effectiveTier: ImageQualityTier;
+  qualite: 'standard' | 'premium';
+  resolution: '1K' | '2K';
+  cost: number;
+} {
+  const effectiveTier: ImageQualityTier =
+    mode === 'fiche_produit' ? 'premium' : selectedQuality;
+  const qualite: 'standard' | 'premium' =
+    effectiveTier === 'premium' ? 'premium' : 'standard';
+  const resolution: '1K' | '2K' = effectiveTier === 'standard' ? '1K' : '2K';
+  const cost = effectiveTier === 'standard' ? 1 : 2;
+  return { effectiveTier, qualite, resolution, cost };
+}
+
 export const STUDIO_PROMPT_IDEAS: StudioPromptIdea[] = [
+  {
+    id: 'idea_image',
+    type: 'image',
+    badge: 'Image',
+    title: 'Visuel produit studio lumineux',
+    prompt:
+      'Flacon de parfum en verre ambré posé sur un socle en marbre clair avec des feuilles tropicales en arrière-plan, lumière dorée douce et reflets réalistes.'
+  },
   {
     id: 'idea_video',
     type: 'video',

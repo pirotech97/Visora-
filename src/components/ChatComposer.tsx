@@ -13,7 +13,7 @@ import {
   Mic,
   Music
 } from 'lucide-react';
-import type { PendingFile, ConvertedPage } from '../types';
+import type { PendingFile, ConvertedPage, StudioMediaType } from '../types';
 import { processDocumentFile } from '../services/pdfConverter';
 import { SEUIL_ALERTE } from '../services/constants';
 import { triggerOpenRecharge } from '../services/paiementService';
@@ -39,8 +39,7 @@ interface ChatComposerProps {
   credits?: number | null;
   userEmail?: string;
   onOpenRecharge?: () => void;
-  onOpenCreateImage?: () => void;
-  onOpenCreateMedia?: (initialTab?: 'video' | 'audio' | 'musique') => void;
+  onOpenCreateMedia?: (initialTab?: StudioMediaType) => void;
 }
 
 export const ChatComposer: React.FC<ChatComposerProps> = ({
@@ -56,7 +55,6 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
   credits = null,
   userEmail = '',
   onOpenRecharge,
-  onOpenCreateImage,
   onOpenCreateMedia
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -490,34 +488,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                       </div>
                     </button>
 
-                    {/* Ligne 3 : "Créer une image" */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsMenuOpen(false);
-                        onOpenCreateImage?.();
-                      }}
-                      disabled={isProcessing}
-                      className="w-full min-h-[44px] flex items-center gap-3 p-2 rounded-[12px] text-left hover:bg-[var(--carte-2)] transition active:scale-[0.99] group cursor-pointer disabled:opacity-40"
-                      title="Générer une image avec Visorax Studio"
-                    >
-                      <div className="w-8 h-8 rounded-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center shrink-0">
-                        <ImageIcon className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0 flex-1 flex items-center justify-between">
-                        <div>
-                          <span className="block text-xs font-semibold text-[var(--texte)]">
-                            Créer une image
-                          </span>
-                          <p className="text-[11px] text-[var(--texte-doux)]">Génération d'images</p>
-                        </div>
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-[6px] bg-[var(--accent-doux)] text-[#8fb3ff] tracking-wide uppercase">
-                          Nouveau
-                        </span>
-                      </div>
-                    </button>
-
-                    {/* Ligne 4 : "Créer une vidéo" */}
+                    {/* Ligne 3 : "Créer une vidéo" */}
                     <button
                       type="button"
                       onClick={() => {
@@ -675,24 +646,6 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                         <h4 className="font-title text-xs font-bold text-[var(--texte)]">Extract</h4>
                         <p className="text-[11px] text-[var(--texte-doux)] mt-0.5 leading-snug">
                           Convertir un PDF ou photo en Word
-                        </p>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsMenuOpen(false);
-                          onOpenCreateImage?.();
-                        }}
-                        disabled={isProcessing}
-                        className="p-3.5 rounded-[14px] bg-[var(--fond-2)] hover:bg-[var(--carte-2)] border border-[var(--bord)] hover:border-[var(--bord-fort)] text-left transition cursor-pointer"
-                      >
-                        <div className="w-8 h-8 rounded-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center mb-2.5">
-                          <ImageIcon className="w-4 h-4" />
-                        </div>
-                        <h4 className="font-title text-xs font-bold text-[var(--texte)]">Créer une image</h4>
-                        <p className="text-[11px] text-[var(--texte-doux)] mt-0.5 leading-snug">
-                          Images, affiches et visuels IA
                         </p>
                       </button>
 

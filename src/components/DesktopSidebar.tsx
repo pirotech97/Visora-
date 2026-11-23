@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Clapperboard,
-  FileText,
+  Mic,
   Clock,
   Layers,
   User,
@@ -9,7 +9,6 @@ import {
   LogOut,
   Coins,
   ShieldCheck,
-  Image as ImageIcon,
   Zap,
   HelpCircle
 } from 'lucide-react';
@@ -24,7 +23,6 @@ interface DesktopSidebarProps {
   user: UserProfile;
   credits: number | null;
   onSignOut: () => void;
-  onOpenCreateImage?: () => void;
   onOpenRecharge: () => void;
   onOpenHelp?: () => void;
 }
@@ -35,7 +33,6 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   user,
   credits,
   onSignOut,
-  onOpenCreateImage,
   onOpenRecharge,
   onOpenHelp
 }) => {
@@ -69,7 +66,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
 
   const navItems: Array<{ tab: AppTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { tab: 'studio', label: 'Studio', icon: Clapperboard },
-    { tab: 'chat', label: 'Documents', icon: FileText },
+    { tab: 'transcription', label: 'Transcription', icon: Mic },
     { tab: 'tools', label: 'Outils', icon: Layers },
     { tab: 'history', label: 'Historique', icon: Clock },
     { tab: 'profile', label: 'Mon compte', icon: User },
@@ -116,16 +113,6 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
           </button>
         </div>
 
-        {onOpenCreateImage && (
-          <button
-            type="button"
-            onClick={onOpenCreateImage}
-            className="w-full min-h-[40px] py-2 px-3 rounded-[14px] bg-[var(--carte)] hover:bg-[var(--carte-2)] text-[var(--texte)] border border-[var(--bord-fort)] text-xs font-semibold flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer"
-          >
-            <ImageIcon className="w-3.5 h-3.5 text-[#8fb3ff]" />
-            <span>Créer une image</span>
-          </button>
-        )}
       </div>
 
       {/* 3. Navigation principale */}

@@ -41,13 +41,16 @@ export const ResetPasswordScreen: React.FC<ResetPasswordScreenProps> = ({ onGoTo
       }
     };
 
-    // Vérification immédiate du hash pour erreurs explicites
+    // Vérification immédiate du hash et des paramètres de requête pour erreurs explicites
     if (typeof window !== 'undefined') {
       const hash = window.location.hash || '';
+      const search = window.location.search || '';
       if (
         hash.includes('error=') ||
         hash.includes('error_code=otp_expired') ||
-        hash.includes('error_description=')
+        hash.includes('error_description=') ||
+        search.includes('error=') ||
+        search.includes('error_code=otp_expired')
       ) {
         markExpired();
         return;
@@ -65,7 +68,7 @@ export const ResetPasswordScreen: React.FC<ResetPasswordScreenProps> = ({ onGoTo
       const { data } = supabase.auth.onAuthStateChange((event, session) => {
         if (
           event === 'PASSWORD_RECOVERY' ||
-          (session && window.location.hash.includes('type=recovery'))
+          (session && (window.location.hash.includes('type=recovery') || window.location.search.includes('code=')))
         ) {
           markReady();
         }
@@ -75,17 +78,34 @@ export const ResetPasswordScreen: React.FC<ResetPasswordScreenProps> = ({ onGoTo
       // Ignorer
     }
 
-    // Vérification de la session en cours
-    supabase.auth.getSession().then(({ data }) => {
-      if (data?.session) {
-        const hash = typeof window !== 'undefined' ? window.location.hash : '';
-        if (hash.includes('type=recovery') || hash.includes('access_token')) {
-          markReady();
+    // Vérification PKCE (?code=...) puis session en cours
+    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const pkceCode = params?.get('code');
+    if (pkceCode) {
+      supabase.auth
+        .exchangeCodeForSession(pkceCode)
+        .then(({ data, error }) => {
+          if (!error && data?.session) {
+            markReady();
+          } else {
+            markExpired();
+          }
+        })
+        .catch(() => {
+          markExpired();
+        });
+    } else {
+      supabase.auth.getSession().then(({ data }) => {
+        if (data?.session) {
+          const hash = typeof window !== 'undefined' ? window.location.hash : '';
+          if (hash.includes('type=recovery') || hash.includes('access_token')) {
+            markReady();
+          }
         }
-      }
-    }).catch(() => {
-      // Ignorer
-    });
+      }).catch(() => {
+        // Ignorer
+      });
+    }
 
     // Règle des 3 secondes maximum sans validation
     timer = setTimeout(() => {
