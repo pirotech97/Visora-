@@ -916,7 +916,7 @@ body {
 }
 
 /* ==========================================================================
-   RESPONSIVITÉ MOBILE DU STUDIO VISORAX & ÉDITEUR MOTION
+   RESPONSIVITÉ MOBILE DU STUDIO VISORAX
    ========================================================================== */
 .studio-app,
 .studio-body,
@@ -1035,79 +1035,6 @@ body {
   white-space: nowrap;
 }
 
-/* Éditeur Motion responsive */
-.studio-motion-grid {
-  display: grid;
-  gap: 12px;
-  padding: 12px;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.studio-motion-right-stack {
-  display: contents;
-}
-
-.studio-motion-preview-col {
-  order: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.studio-motion-form-col {
-  order: 2;
-  min-width: 0;
-}
-
-.studio-motion-barre-export {
-  order: 3;
-  min-width: 0;
-}
-
-.studio-motion-barre-export[data-sticky="true"] {
-  position: sticky;
-  bottom: 0;
-  z-index: 10;
-  padding: 12px 12px 10px;
-  margin: 0 -12px -12px;
-  background: linear-gradient(to bottom, rgba(6, 16, 31, 0), var(--fond) 28%);
-}
-
-.studio-motion-apercu {
-  display: flex;
-  justify-content: center;
-  min-width: 0;
-}
-
-.studio-motion-cadre {
-  width: 100%;
-  max-height: 42dvh;
-  aspect-ratio: var(--ratio, 9 / 16);
-  max-width: min(100%, calc(42dvh * var(--ratio-num, 0.5625)));
-  background: var(--fond-2);
-  border-radius: 16px;
-  overflow: hidden;
-}
-
-.studio-motion-cadre canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.studio-motion-lecteur {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.studio-motion-lecteur input[type="range"] {
-  flex: 1;
-  min-width: 0;
-}
-
 /* Modales & Panneaux plein écran mobile / max 640px desktop */
 .studio-modal-backdrop {
   position: fixed;
@@ -1148,37 +1075,6 @@ body {
 @media (min-width: 900px) {
   .studio-body {
     grid-template-columns: 288px minmax(0, 1fr);
-  }
-  .studio-motion-grid {
-    grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
-    align-items: start;
-    max-width: 1200px;
-    margin: 0 auto;
-    gap: 20px;
-    padding: 20px;
-  }
-  .studio-motion-form-col {
-    order: 1;
-  }
-  .studio-motion-right-stack {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    order: 2;
-    position: sticky;
-    top: 12px;
-    min-width: 0;
-  }
-  .studio-motion-barre-export,
-  .studio-motion-barre-export[data-sticky="true"] {
-    position: static;
-    background: none;
-    padding: 0;
-    margin: 0;
-  }
-  .studio-motion-cadre {
-    max-height: 70dvh;
-    max-width: min(100%, calc(70dvh * var(--ratio-num, 0.5625)));
   }
 }
 

@@ -128,7 +128,7 @@ export interface ExtractResult {
 }
 
 export type AppTab = 'studio' | 'transcription' | 'tools' | 'history' | 'profile' | 'settings' | 'admin';
-export type StudioMediaType = 'image' | 'video' | 'audio' | 'musique' | 'motion';
+export type StudioMediaType = 'image' | 'video' | 'audio' | 'musique' | 'spot';
 
 export interface SignUpData {
   nom: string;
@@ -628,33 +628,8 @@ export interface StudioSingleMediaRow {
   created_at: string;
 }
 
-export interface MotionProjectConfig {
-  version: number;
-  fondType?: 'uni' | 'degrade';
-  couleurFond1?: string;
-  couleurFond2?: string;
-  angleDegrade?: number;
-  couleurTexte?: string;
-  couleurAccent?: string;
-  police?: string;
-  valeurs?: Record<string, string>;
-  logo_requis?: boolean;
-  [key: string]: any;
-}
-
-export interface MotionProjectRecord {
-  id: string;
-  modele: string;
-  nom: string;
-  format: '9:16' | '1:1' | '16:9';
-  duree: number;
-  config: MotionProjectConfig;
-  created_at: string;
-  updated_at?: string;
-}
-
 export interface StudioHistoryItem {
-  kind: 'project' | 'media' | 'motion' | 'image';
+  kind: 'project' | 'media' | 'image';
   id: string;
   type: StudioMediaType;
   title: string;
@@ -664,7 +639,6 @@ export interface StudioHistoryItem {
   prompt?: string | null;
   options?: any;
   cout?: number | null;
-  motionProject?: MotionProjectRecord;
   imageRecord?: ImageHistoryRecord;
 }
 
@@ -869,4 +843,239 @@ export interface TranscriptionExportOptions {
   fond?: string;
 }
 
+// ============================================================================
+// MES SONS (BIBLIOTHÈQUE AUDIO PRIVÉE) & SPOT PUB (RADIO AUDIO & VIDÉO)
+// ============================================================================
+
+export type UserSonGenre = 'musique' | 'effet';
+
+export interface UserSonRecord {
+  id: string;
+  user_id?: string;
+  genre: UserSonGenre;
+  nom: string;
+  chemin: string;
+  duree_s: number;
+  taille_octets: number;
+  droits_confirmes: boolean;
+  created_at: string;
+}
+
+export interface SpotEffectConfig {
+  son_id: string;
+  debut_s: number | 'apres_voix';
+  niveau: number;
+}
+
+export interface SpotBuiltinEffectConfig {
+  effet_id: string;
+  debut_s: number | 'apres_voix';
+  niveau: number;
+}
+
+export type SpotFormat = '9:16' | '1:1' | '16:9';
+export type SpotStoredFormat = 'audio' | SpotFormat;
+export type SpotQualite = 'standard' | 'leger';
+export type SpotTransition = 'aucune' | 'fondu' | 'enchaine' | 'glisse';
+
+export interface SpotFinitionConfig {
+  sous_titres: boolean;
+  ecran_final: boolean;
+  ecran_final_duree_s: number;
+  format: SpotFormat;
+  qualite: SpotQualite;
+  transition: SpotTransition;
+}
+
+export interface BrandKit {
+  nom: string;
+  slogan: string;
+  whatsapp: string;
+  telephone: string;
+  lieu: string;
+  lien: string;
+  cta: string;
+  couleur1: string;
+  couleur2: string;
+  logoDataUrl: string;
+}
+
+export interface SpotVideoClipConfig {
+  media_id: string;
+  duree_voix_s: number;
+  duree_clip_s: number;
+}
+
+export interface SpotVideoClip {
+  url: string;
+  duree_voix_s: number;
+  duree_clip_s?: number;
+  label?: string;
+  texte?: string;
+}
+
+export interface SpotEffectAsset {
+  id?: string;
+  son_id: string;
+  effet_id?: string;
+  nom: string;
+  url: string;
+  debut_s: number | 'apres_voix';
+  apres_voix?: boolean;
+  niveau: number;
+}
+
+export interface SpotConfig {
+  musique_niveau: number;
+  intro_s: number;
+  version?: 'A' | 'B';
+  duree_cible_s?: number;
+  duree_visee?: number;
+  musique_decalage_s?: number;
+  cible_lufs?: number;
+  voix?: string;
+  style_musical?: string;
+  dico?: Array<[string, string]>;
+  effets?: SpotEffectConfig[];
+  effets_integres?: SpotBuiltinEffectConfig[];
+  scene_clips?: SpotVideoClipConfig[];
+  format_source?: SpotFormat;
+  finition?: SpotFinitionConfig;
+}
+
+export interface SpotRecord {
+  id: string;
+  user_id?: string;
+  type: 'audio' | 'video';
+  titre: string;
+  script: string;
+  voix_media_id: string;
+  musique_media_id?: string | null;
+  musique_son_id?: string | null;
+  video_media_id?: string | null;
+  config: SpotConfig;
+  fichier_chemin?: string | null;
+  fichier_taille_octets?: number | null;
+  format?: SpotStoredFormat | null;
+  created_at: string;
+}
+
+export interface SpotControlItem {
+  id: string;
+  niveau: 'ok' | 'attention' | 'probleme';
+  message: string;
+  conseil: string;
+}
+
+export interface SpotControlReport {
+  niveau: 'ok' | 'attention' | 'probleme';
+  controles: SpotControlItem[];
+  problemes: SpotControlItem[];
+  attentions: SpotControlItem[];
+}
+
+export interface SpotDuplicateRequest {
+  token: number;
+  spot: SpotRecord;
+}
+
+export interface MasteringReport {
+  lufs_avant: number | null;
+  lufs_apres: number | null;
+  gain_db: number | null;
+  reduction_limiteur_db: number | null;
+  pic_db: number | null;
+  cible_lufs: number;
+}
+
+export interface MixSpotEffect {
+  octets: ArrayBuffer;
+  debut_s?: number;
+  apres_voix?: boolean;
+  decalage_s?: number;
+  niveau?: number;
+}
+
+export interface MixSpotOptions {
+  intro_s?: number;
+  fin_s?: number;
+  musique_niveau?: number;
+  musique_sous_voix?: number;
+  musique_decalage_s?: number;
+  glissement_s?: number;
+  fondu_entree_s?: number;
+  fondu_sortie_s?: number;
+  duree_cible_s?: number;
+  duree_max_s?: number;
+  masteriser?: boolean;
+  cible_lufs?: number;
+  effets?: MixSpotEffect[];
+}
+
+export interface MixSpotResult {
+  buffer: AudioBuffer;
+  duree_s: number;
+  parole_s: number;
+  debut_voix_s: number;
+  fin_voix_s: number;
+  voix_depasse: boolean;
+  mastering: MasteringReport | null;
+}
+
+export interface SpotScriptScene {
+  role: string;
+  texte: string;
+}
+
+export interface PlanScene {
+  index: number;
+  texte: string;
+  debut_s: number;
+  fin_s: number;
+  duree_voix_s: number;
+  duree_clip_s: number;
+  recadrage_s: number;
+  trop_court: boolean;
+}
+
+export interface PlanScenesResult {
+  scenes: PlanScene[];
+  parole_s: number;
+  total_s: number;
+  nb_clips: number;
+  avertissements: string[];
+}
+
+export interface ParcoursTask<T = any> {
+  nom?: string;
+  executer: (ctx: { essai: number; signal?: AbortSignal }) => Promise<T>;
+}
+
+export interface ParcoursTaskState<T = any> {
+  index: number;
+  nom: string;
+  statut: 'attente' | 'en_cours' | 'termine' | 'echec' | 'annule' | 'non_lance';
+  resultat: T | null;
+  erreur: string | null;
+  tentatives: number;
+}
+
+export interface ParcoursExecResult<T = any> {
+  etat: ParcoursTaskState<T>[];
+  ok: boolean;
+  echecs: number[];
+}
+
+export interface SceneVersion {
+  media_id: string;
+  url: string;
+  prompt: string;
+  cree_le?: number;
+}
+
+export interface SceneState {
+  index: number;
+  versions: SceneVersion[];
+  active: number;
+}
 

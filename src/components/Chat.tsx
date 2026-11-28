@@ -11,7 +11,7 @@ import {
   Zap,
   Menu
 } from 'lucide-react';
-import type { MessageRecord, DocumentRecord, UserProfile, PendingFile, ConvertedPage, AppTab, MediaRecord, VideoProjectRecord, VideoProjectScene, MotionProjectRecord, StudioMediaType } from '../types';
+import type { MessageRecord, DocumentRecord, UserProfile, PendingFile, ConvertedPage, AppTab, MediaRecord, VideoProjectRecord, VideoProjectScene, StudioMediaType } from '../types';
 import type { ImageCreationMode, ImageQualityTier } from './studio/studioUtils';
 import { MessageBubble } from './MessageBubble';
 import { ChatComposer } from './ChatComposer';
@@ -76,8 +76,6 @@ interface ChatProps {
   onOpenRecharge?: () => void;
   pendingHelpFile?: { token: number; file: File } | null;
   onConsumePendingHelpFile?: () => void;
-  motionReeditTrigger?: { token: number; project: MotionProjectRecord } | null;
-  onConsumeMotionReedit?: () => void;
 }
 
 const WELCOME_TEXT =
@@ -103,9 +101,7 @@ export const Chat: React.FC<ChatProps> = ({
   onImageCreated,
   onOpenRecharge,
   pendingHelpFile,
-  onConsumePendingHelpFile,
-  motionReeditTrigger,
-  onConsumeMotionReedit
+  onConsumePendingHelpFile
 }) => {
   const [messages, setMessages] = useState<MessageRecord[]>([]);
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
@@ -125,27 +121,20 @@ export const Chat: React.FC<ChatProps> = ({
   // Confirmation de regénération
   const [confirmRegeneratePayload, setConfirmRegeneratePayload] = useState<GeneratedImagePayload | null>(null);
 
-  // Modal "Créer une vidéo / audio / musique / motion" (mode autonome uniquement)
+  // Modal "Créer une vidéo / audio / musique" (mode autonome uniquement)
   const [isCreateMediaModalOpen, setIsCreateMediaModalOpen] = useState(false);
-  const [createMediaInitialTab, setCreateMediaInitialTab] = useState<'video' | 'audio' | 'musique' | 'motion'>('video');
+  const [createMediaInitialTab, setCreateMediaInitialTab] = useState<'video' | 'audio' | 'musique'>('video');
 
   const handleOpenCreateMedia = (tab: StudioMediaType = 'video') => {
     if (onOpenStudioType) {
       onOpenStudioType(tab);
       return;
     }
-    if (tab !== 'image') {
+    if (tab !== 'image' && tab !== 'spot') {
       setCreateMediaInitialTab(tab);
       setIsCreateMediaModalOpen(true);
     }
   };
-
-  useEffect(() => {
-    if (!embedded && motionReeditTrigger) {
-      setCreateMediaInitialTab('motion');
-      setIsCreateMediaModalOpen(true);
-    }
-  }, [embedded, motionReeditTrigger?.token]);
 
   const [showWelcomeBanner, setShowWelcomeBanner] = useState<boolean>(() => {
     try {
@@ -1428,8 +1417,6 @@ export const Chat: React.FC<ChatProps> = ({
             onProjectGenerated={handleProjectGenerated}
             onOpenRecharge={onOpenRecharge || triggerOpenRecharge}
             initialTab={createMediaInitialTab}
-            reeditMotionProject={motionReeditTrigger}
-            onConsumeReeditMotionProject={onConsumeMotionReedit}
           />
         </>
       )}

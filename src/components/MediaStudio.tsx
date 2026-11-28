@@ -18,9 +18,9 @@ import {
   Sparkles,
   Volume2,
   Check,
-  Clapperboard,
   Image as ImageIcon,
-  Wand2
+  Wand2,
+  Megaphone
 } from 'lucide-react';
 import type {
   UserProfile,
@@ -29,10 +29,11 @@ import type {
   StudioHistoryItem,
   AudioRepliqueInput,
   MediaGeneratePayload,
-  MotionProjectRecord,
   StudioMediaType,
   GeneratedImagePayload,
-  ImageHistoryRecord
+  ImageHistoryRecord,
+  SpotDuplicateRequest,
+  SpotRecord
 } from '../types';
 import {
   fetchMediaOptions,
@@ -48,10 +49,6 @@ import {
   fetchStudioSingleMedias,
   deleteStudioVideoProject,
   deleteStudioMedia,
-  fetchMotionProjects,
-  insertMotionProject,
-  renameMotionProject,
-  deleteMotionProject,
   fetchUserImages,
   fetchSingleImageRecord,
   refreshImageSignedUrl,
@@ -92,11 +89,16 @@ import {
   type ImageQualityTier,
   type ImageSourcePhotoItem
 } from './studio/studioUtils';
-import { MotionWorkspace } from './studio/MotionWorkspace';
+import { SpotWorkspace } from './studio/SpotWorkspace';
 import {
   PromptAssistantModal,
   type AssistantMediaType
 } from './studio/PromptAssistantModal';
+import {
+  cleanVoiceText,
+  pickDefaultVoice,
+  pickAlternativeVoice
+} from '../utils/cleanVoiceText';
 
 export interface StudioTabSwitchRequest {
   token: number;
@@ -119,12 +121,13 @@ interface MediaStudioProps {
   initialTab?: StudioMediaType;
   tabSwitchRequest?: StudioTabSwitchRequest | null;
   onConsumeTabSwitchRequest?: () => void;
-  reeditMotionProject?: { token: number; project: MotionProjectRecord } | null;
-  onConsumeReeditMotionProject?: () => void;
   externalMobileDrawerOpen?: boolean;
   onExternalMobileDrawerOpenChange?: (open: boolean) => void;
   onImageGenerated?: (payload: GeneratedImagePayload) => void;
   onImageDeleted?: (imageId: string) => void;
+  spotDuplicateRequest?: SpotDuplicateRequest | null;
+  onConsumeSpotDuplicateRequest?: () => void;
+  onSpotCreated?: (spot: SpotRecord) => void;
 }
 
 type ActiveConversation =
@@ -185,12 +188,13 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
   initialTab = 'image',
   tabSwitchRequest,
   onConsumeTabSwitchRequest,
-  reeditMotionProject,
-  onConsumeReeditMotionProject,
   externalMobileDrawerOpen,
   onExternalMobileDrawerOpenChange,
   onImageGenerated,
-  onImageDeleted
+  onImageDeleted,
+  spotDuplicateRequest,
+  onConsumeSpotDuplicateRequest,
+  onSpotCreated
 }) => {
   // Options & tarifs serveur
   const [options, setOptions] = useState<MediaOptionsResponse | null>(null);
@@ -215,18 +219,6 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
     [externalMobileDrawerOpen, onExternalMobileDrawerOpenChange]
   );
 
-  // Projets Motion sauvegardés (table `projets_motion`)
-  const [motionProjects, setMotionProjects] = useState<MotionProjectRecord[]>([]);
-  const [loadingMotionProjects, setLoadingMotionProjects] = useState(false);
-  const [loadingMoreMotionProjects, setLoadingMoreMotionProjects] = useState(false);
-  const [hasMoreMotionProjects, setHasMoreMotionProjects] = useState(false);
-  const [motionProjectsError, setMotionProjectsError] = useState<string | null>(null);
-  const [motionHomeSubTab, setMotionHomeSubTab] = useState<'modeles' | 'projets'>('modeles');
-  const [motionReeditRequest, setMotionReeditRequest] = useState<{
-    token: number;
-    project: MotionProjectRecord;
-  } | null>(null);
-
   // Assistant de prompt (100 % navigateur)
   const [isPromptAssistantOpen, setIsPromptAssistantOpen] = useState(false);
 
@@ -234,7 +226,9 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
   const [activeConv, setActiveConv] = useState<ActiveConversation | null>(null);
 
   // Sélecteur de création & zone de saisie
-  const [creationType, setCreationType] = useState<StudioMediaType>(initialTab);
+  const [creationType, setCreationType] = useState<StudioMediaType>(
+    (initialTab as string) === 'motion' ? 'image' : initialTab
+  );
   const [composerText, setComposerText] = useState('');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
@@ -302,6 +296,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
   const [regenMediaConfirmOpen, setRegenMediaConfirmOpen] = useState(false);
   const [deleteTargetItem, setDeleteTargetItem] = useState<StudioHistoryItem | null>(null);
   const [isDeletingItem, setIsDeletingItem] = useState(false);
+  const [retryAudioVoice, setRetryAudioVoice] = useState('');
 
   // Fusion ffmpeg pour vidéo multi-parties
   const [isMergingDownload, setIsMergingDownload] = useState(false);
@@ -599,9 +594,6 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
   // Ouvrir un média unique (voix, musique ou ancienne vidéo)
   const openSingleMedia = useCallback(
     async (item: StudioHistoryItem) => {
-      if (item.kind === 'motion' || item.type === 'motion') {
-        return;
-      }
       if (item.kind === 'image' || item.type === 'image') {
         await openImageCreation(item);
         return;
@@ -676,68 +668,28 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
     [saveLastConversation, onCreditsChange, scrollToBottom, openImageCreation]
   );
 
-  // Chargement initial : options + historique + projets Motion + restauration localStorage
-  const reloadMotionProjects = useCallback(async () => {
-    setLoadingMotionProjects(true);
-    setMotionProjectsError(null);
-    const res = await fetchMotionProjects(0, 20);
-    setLoadingMotionProjects(false);
-    if (res.error) {
-      setMotionProjectsError(res.error);
-    } else {
-      setMotionProjects(res.data);
-      setHasMoreMotionProjects(res.hasMore);
-    }
-  }, []);
-
-  const loadMoreMotionProjects = useCallback(async () => {
-    if (loadingMoreMotionProjects || !hasMoreMotionProjects) return;
-    setLoadingMoreMotionProjects(true);
-    const res = await fetchMotionProjects(motionProjects.length, 20);
-    setLoadingMoreMotionProjects(false);
-    if (!res.error) {
-      setMotionProjects((prev) => {
-        const seen = new Set(prev.map((p) => p.id));
-        const next = res.data.filter((p) => !seen.has(p.id));
-        return [...prev, ...next];
-      });
-      setHasMoreMotionProjects(res.hasMore);
-    }
-  }, [loadingMoreMotionProjects, hasMoreMotionProjects, motionProjects.length]);
-
+  // Chargement initial : options + historique + restauration localStorage
   useEffect(() => {
     if (!isOpen) return;
 
     let cancelled = false;
-    setCreationType(reeditMotionProject ? 'motion' : initialTab);
+    setCreationType((initialTab as string) === 'motion' ? 'image' : initialTab);
     setComposerError(null);
     setComposerErrorInsufficient(false);
 
     async function initStudio() {
       setLoadingOptions(true);
       setLoadingHistory(true);
-      setLoadingMotionProjects(true);
       setOptionsError(null);
-      setMotionProjectsError(null);
 
-      const [optRes, projectsRows, mediasRows, imagesRes, motionRes] = await Promise.all([
+      const [optRes, projectsRows, mediasRows, imagesRes] = await Promise.all([
         fetchMediaOptions(false),
         fetchStudioVideoProjects(user?.id),
         fetchStudioSingleMedias(user?.id),
-        fetchUserImages(),
-        fetchMotionProjects(0, 20)
+        fetchUserImages()
       ]);
 
       if (cancelled) return;
-
-      // Projets Motion
-      if (motionRes.error) {
-        setMotionProjectsError(motionRes.error);
-      } else {
-        setMotionProjects(motionRes.data);
-        setHasMoreMotionProjects(motionRes.hasMore);
-      }
-      setLoadingMotionProjects(false);
 
       // Options & défauts
       if (optRes.error || !optRes.data) {
@@ -762,16 +714,24 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
         }
         const voices = optRes.data.audio?.voix || [];
         if (voices.length > 0) {
-          setAudioSettings((prev) => ({
-            ...prev,
-            voix: prev.voix || voices[0],
-            voix2: prev.voix2 || voices[1] || voices[0]
-          }));
+          const defaultVoice = pickDefaultVoice(voices);
+          setAudioSettings((prev) => {
+            const v1 = prev.voix && voices.includes(prev.voix) ? prev.voix : defaultVoice;
+            const v2 =
+              prev.voix2 && voices.includes(prev.voix2)
+                ? prev.voix2
+                : pickAlternativeVoice(voices, v1);
+            return {
+              ...prev,
+              voix: v1,
+              voix2: v2
+            };
+          });
         }
       }
       setLoadingOptions(false);
 
-      // Historique fusionné (hors Motion, combiné ensuite dynamiquement avec motionProjects)
+      // Historique fusionné
       const imagesRows = imagesRes.data || [];
       const merged: StudioHistoryItem[] = [
         ...imagesRows.map((img) => ({
@@ -812,11 +772,6 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
       setHistoryItems(merged);
       setLoadingHistory(false);
 
-      // Si une réédition Motion a été demandée à l'ouverture, rester sur Motion
-      if (reeditMotionProject) {
-        return;
-      }
-
       // Restaurer la dernière conversation consultée depuis localStorage
       try {
         const raw = localStorage.getItem(getLastConvStorageKey(user.id));
@@ -856,7 +811,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
   // Bascule explicite de type demandée depuis l'extérieur
   useEffect(() => {
     if (!isOpen || !tabSwitchRequest) return;
-    setCreationType(tabSwitchRequest.tab);
+    setCreationType((tabSwitchRequest.tab as string) === 'motion' ? 'image' : tabSwitchRequest.tab);
     if (tabSwitchRequest.tab === 'image') {
       if (
         tabSwitchRequest.imageMode ||
@@ -888,81 +843,6 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
     setComposerErrorInsufficient(false);
     onConsumeTabSwitchRequest?.();
   }, [isOpen, tabSwitchRequest?.token]);
-
-  // Transmettre toute demande externe de réédition Motion (depuis Historique)
-  useEffect(() => {
-    if (!isOpen || !reeditMotionProject) return;
-    setCreationType('motion');
-    setIsSettingsOpen(false);
-    setComposerError(null);
-    setMotionReeditRequest(reeditMotionProject);
-    onConsumeReeditMotionProject?.();
-  }, [isOpen, reeditMotionProject?.token]);
-
-  // Handlers CRUD pour « Mes projets Motion »
-  const handleMotionProjectSaved = useCallback(
-    (saved: MotionProjectRecord, _isNew: boolean) => {
-      setMotionProjects((prev) =>
-        [saved, ...prev.filter((p) => p.id !== saved.id)].slice(0, 100)
-      );
-    },
-    []
-  );
-
-  const handleDuplicateMotionProject = useCallback(
-    async (proj: MotionProjectRecord) => {
-      const suffix = ' (copie)';
-      const maxBase = 80 - suffix.length;
-      const base = (proj.nom || 'Projet').trim().slice(0, maxBase).trim();
-      const copyName = `${base}${suffix}`;
-      const res = await insertMotionProject({
-        modele: proj.modele,
-        nom: copyName,
-        format: proj.format,
-        duree: proj.duree,
-        config: proj.config
-      });
-      if (res.project) {
-        setMotionProjects((prev) => [res.project!, ...prev].slice(0, 100));
-      } else {
-        setMotionProjectsError(res.error || 'Duplication impossible.');
-      }
-    },
-    []
-  );
-
-  const handleRenameMotionProject = useCallback(
-    async (id: string, newName: string) => {
-      const res = await renameMotionProject(id, newName);
-      if (res.error || !res.nom) {
-        return { ok: false, error: res.error || 'Renommage impossible.' };
-      }
-      setMotionProjects((prev) =>
-        prev.map((p) => (p.id === id ? { ...p, nom: res.nom! } : p))
-      );
-      return { ok: true };
-    },
-    []
-  );
-
-  const handleDeleteMotionProject = useCallback(async (id: string) => {
-    const res = await deleteMotionProject(id);
-    if (!res.ok) {
-      return { ok: false, error: res.error || 'Suppression impossible.' };
-    }
-    setMotionProjects((prev) => prev.filter((p) => p.id !== id));
-    return { ok: true };
-  }, []);
-
-  const triggerReeditMotionProject = useCallback((proj: MotionProjectRecord) => {
-    setCreationType('motion');
-    setIsSettingsOpen(false);
-    setComposerError(null);
-    setMotionReeditRequest({
-      token: Date.now() + Math.random(),
-      project: proj
-    });
-  }, []);
 
   // Boucle de polling 5s tant que la conversation active est en cours
   const isActiveGenerating = Boolean(
@@ -1041,6 +921,25 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
     };
   }, [isOpen, activeConv?.kind, activeConv?.id, isActiveGenerating, syncVideoProject, onCreditsChange]);
 
+  const activeMediaStatus = activeConv?.kind === 'media' ? activeConv.statut : null;
+  const activeMediaFailedVoice =
+    activeConv?.kind === 'media' && activeConv.type === 'audio'
+      ? activeConv.options?.voix || ''
+      : '';
+
+  useEffect(() => {
+    if (
+      activeConv?.kind === 'media' &&
+      activeConv.type === 'audio' &&
+      activeMediaStatus === 'echec'
+    ) {
+      const voices = options?.audio?.voix || [];
+      if (voices.length > 0) {
+        setRetryAudioVoice(pickAlternativeVoice(voices, activeMediaFailedVoice));
+      }
+    }
+  }, [activeConv?.kind, activeConv?.id, activeMediaStatus, activeMediaFailedVoice, options]);
+
   // Ajustement auto de la hauteur du textarea
   useEffect(() => {
     if (textareaRef.current) {
@@ -1059,8 +958,8 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
     clearLastConversation();
     setActiveConv(null);
     if (forcedType) {
-      setCreationType(forcedType);
-    } else if (creationType === 'motion') {
+      setCreationType((forcedType as string) === 'motion' ? 'image' : forcedType);
+    } else if (creationType === 'spot') {
       setCreationType('image');
     }
     setComposerText('');
@@ -1244,8 +1143,21 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
     Boolean(currentImageModeConfig.requiresPhoto) &&
     imageSettings.photos.length === 0;
 
+  const cleanedAudioNarrationText =
+    creationType === 'audio' && audioSettings.mode === 'narration'
+      ? cleanVoiceText(composerText, { preserveEmotionTags: true })
+      : '';
+
+  const cleanedDialogueRepliques =
+    creationType === 'audio' && audioSettings.mode === 'dialogue'
+      ? dialogueRepliques.map((r) => ({
+          ...r,
+          cleanedText: cleanVoiceText(r.texte, { preserveEmotionTags: true })
+        }))
+      : [];
+
   const currentCost: number | null = (() => {
-    if (creationType === 'motion') return null;
+    if (creationType === 'spot') return null;
     if (creationType === 'image') return currentImageParams.cost;
     if (!options) return null;
     if (creationType === 'video') {
@@ -1256,8 +1168,8 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
     if (creationType === 'audio') {
       const len =
         audioSettings.mode === 'narration'
-          ? composerText.length
-          : dialogueRepliques.reduce((sum, r) => sum + r.texte.length, 0);
+          ? cleanedAudioNarrationText.length
+          : cleanedDialogueRepliques.reduce((sum, r) => sum + r.cleanedText.length, 0);
       if (len === 0) return 0;
       return Math.ceil(len / 1000) * (options.audio?.credits_par_1000_caracteres ?? 0);
     }
@@ -1269,7 +1181,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
     currentCost !== null && currentCost > 0 && currentBalance < currentCost;
 
   const maxCharsForInput: number | undefined = (() => {
-    if (creationType === 'motion') return undefined;
+    if (creationType === 'spot') return undefined;
     if (creationType === 'image') return 1000;
     if (!options) return undefined;
     if (creationType === 'video') return options.editeur?.prompt_caracteres_max ?? 2500;
@@ -1280,12 +1192,14 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
   })();
 
   const currentCharCount =
-    creationType === 'audio' && audioSettings.mode === 'dialogue'
-      ? dialogueRepliques.reduce((s, r) => s + r.texte.length, 0)
+    creationType === 'audio'
+      ? audioSettings.mode === 'dialogue'
+        ? cleanedDialogueRepliques.reduce((s, r) => s + r.cleanedText.length, 0)
+        : cleanedAudioNarrationText.length
       : composerText.length;
 
   const canSend = (() => {
-    if (creationType === 'motion') return false;
+    if (creationType === 'spot') return false;
     if (isSubmitting || isActiveGenerating || isMergingDownload) return false;
     if (isBalanceInsufficient || currentCost === null) return false;
 
@@ -1316,14 +1230,14 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
     if (creationType === 'audio') {
       if (audioSettings.mode === 'narration') {
         return (
-          composerText.trim().length > 0 &&
+          cleanedAudioNarrationText.length > 0 &&
           Boolean(audioSettings.voix) &&
-          (!maxCharsForInput || composerText.length <= maxCharsForInput)
+          (!maxCharsForInput || cleanedAudioNarrationText.length <= maxCharsForInput)
         );
       }
       return (
-        dialogueRepliques.length > 0 &&
-        dialogueRepliques.every((r) => r.texte.trim().length > 0) &&
+        cleanedDialogueRepliques.length > 0 &&
+        cleanedDialogueRepliques.every((r) => r.cleanedText.length > 0) &&
         Boolean(audioSettings.voix) &&
         Boolean(audioSettings.voix2) &&
         (!maxCharsForInput || currentCharCount <= maxCharsForInput)
@@ -1347,7 +1261,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
   // ENVOI PRINCIPAL (IMAGE / VIDÉO PARTIE 1 / VIDÉO SUITE / VOIX / MUSIQUE)
   // ===========================================================================
   const handleSend = async () => {
-    if (creationType === 'motion') return;
+    if (creationType === 'spot') return;
     if (isSubmitting || isActiveGenerating) return;
     if (creationType !== 'image' && !options) return;
 
@@ -1702,7 +1616,12 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
         let displayPrompt = '';
 
         if (audioSettings.mode === 'narration') {
-          const txt = composerText.trim();
+          const txt = cleanVoiceText(composerText, { preserveEmotionTags: true });
+          if (!txt) {
+            setComposerError('Ajoute au moins une phrase à prononcer après nettoyage.');
+            setIsSubmitting(false);
+            return;
+          }
           displayPrompt = txt;
           payload = {
             type: 'audio',
@@ -1716,8 +1635,16 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
           };
         } else {
           const cleanReps: AudioRepliqueInput[] = dialogueRepliques
-            .filter((r) => r.texte.trim().length > 0)
-            .map((r) => ({ locuteur: r.locuteur, texte: r.texte.trim() }));
+            .map((r) => ({
+              locuteur: r.locuteur,
+              texte: cleanVoiceText(r.texte, { preserveEmotionTags: true })
+            }))
+            .filter((r) => r.texte.length > 0);
+          if (cleanReps.length === 0) {
+            setComposerError('Ajoute au moins une réplique à prononcer après nettoyage.');
+            setIsSubmitting(false);
+            return;
+          }
           displayPrompt = cleanReps
             .map((r) => `Voix ${r.locuteur} : ${r.texte}`)
             .join('\n');
@@ -2045,6 +1972,123 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
     return null;
   };
 
+  const buildCleanAudioPayloadFromConv = (
+    conv: Extract<ActiveConversation, { kind: 'media' }>,
+    overrideVoice?: string
+  ): Extract<MediaGeneratePayload, { type: 'audio' }> | null => {
+    if (!options) return null;
+    const opts = conv.options || {};
+    const voices = options.audio?.voix || [];
+    const chosenVoice = overrideVoice || opts.voix || pickDefaultVoice(voices);
+
+    if (opts.mode === 'dialogue' && Array.isArray(opts.repliques) && opts.repliques.length > 0) {
+      const cleanedRepliques: AudioRepliqueInput[] = opts.repliques
+        .map((r: any) => ({
+          locuteur: r.locuteur === 2 ? 2 : 1,
+          texte: cleanVoiceText(String(r.texte || ''), { preserveEmotionTags: true })
+        }))
+        .filter((r: AudioRepliqueInput) => r.texte.length > 0);
+
+      if (cleanedRepliques.length === 0) return null;
+
+      return {
+        type: 'audio',
+        mode: 'dialogue',
+        repliques: cleanedRepliques,
+        voix: chosenVoice,
+        voix_2: opts.voix_2 || pickAlternativeVoice(voices, chosenVoice),
+        ...(opts.accent ? { accent: opts.accent } : {}),
+        ...(opts.style ? { style: opts.style } : {}),
+        ...(opts.rythme ? { rythme: opts.rythme } : {}),
+        ...(opts.accent_2 ? { accent_2: opts.accent_2 } : {}),
+        ...(opts.style_2 ? { style_2: opts.style_2 } : {}),
+        ...(opts.rythme_2 ? { rythme_2: opts.rythme_2 } : {}),
+        ...(opts.scene ? { scene: opts.scene } : {})
+      };
+    }
+
+    const cleanedText = cleanVoiceText(String(opts.texte || conv.displayPrompt || ''), {
+      preserveEmotionTags: true
+    });
+    if (!cleanedText) return null;
+
+    return {
+      type: 'audio',
+      mode: 'narration',
+      texte: cleanedText,
+      voix: chosenVoice,
+      ...(opts.accent ? { accent: opts.accent } : {}),
+      ...(opts.style ? { style: opts.style } : {}),
+      ...(opts.rythme ? { rythme: opts.rythme } : {}),
+      ...(opts.scene ? { scene: opts.scene } : {})
+    };
+  };
+
+  const handleRetryAudioWithVoice = async (nextVoice: string) => {
+    if (!activeConv || activeConv.kind !== 'media' || activeConv.type !== 'audio') return;
+    if (!options || isSubmitting) return;
+
+    const payload = buildCleanAudioPayloadFromConv(activeConv, nextVoice);
+    if (!payload) {
+      setComposerError('Aucun texte valide à relancer pour cette voix.');
+      return;
+    }
+
+    const cleanDisplayPrompt =
+      payload.mode === 'dialogue' && Array.isArray(payload.repliques)
+        ? payload.repliques.map((r) => `Voix ${r.locuteur} : ${r.texte}`).join('\n')
+        : (payload.texte || activeConv.displayPrompt);
+
+    setAudioSettings((prev) => ({ ...prev, voix: nextVoice }));
+    setIsSubmitting(true);
+    setComposerError(null);
+    setComposerErrorInsufficient(false);
+
+    try {
+      const res = await invokeGenerateMedia(payload);
+      if (typeof res.credits_restants === 'number') {
+        onCreditsChange(res.credits_restants);
+      }
+      if (res.error) {
+        setComposerError(res.error);
+        setComposerErrorInsufficient(Boolean(res.isInsufficientCredits));
+        return;
+      }
+
+      const newId = res.media_id || `audio_${Date.now()}`;
+      const newCost = res.cout ?? getRegenMediaCost();
+      const newItem: StudioHistoryItem = {
+        kind: 'media',
+        id: newId,
+        type: 'audio',
+        title: cleanDisplayPrompt.replace(/\s+/g, ' ').trim() || 'Voix générée',
+        created_at: new Date().toISOString(),
+        statut: 'en_cours',
+        prompt: cleanDisplayPrompt,
+        options: payload,
+        cout: newCost
+      };
+
+      setHistoryItems((prev) => [newItem, ...prev]);
+      saveLastConversation('media', newId);
+      setActiveConv({
+        kind: 'media',
+        id: newId,
+        type: 'audio',
+        displayPrompt: cleanDisplayPrompt,
+        statut: 'en_cours',
+        cout: newCost,
+        options: payload,
+        isLoading: false
+      });
+      scrollToBottom();
+    } catch {
+      setComposerError('Impossible de relancer cette voix.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleConfirmRegenMedia = async () => {
     if (!activeConv || isSubmitting) return;
 
@@ -2150,33 +2194,13 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
     let payload: MediaGeneratePayload;
 
     if (activeConv.type === 'audio') {
-      if (opts.mode === 'dialogue' && Array.isArray(opts.repliques) && opts.repliques.length > 0) {
-        payload = {
-          type: 'audio',
-          mode: 'dialogue',
-          repliques: opts.repliques,
-          voix: opts.voix || options.audio.voix[0] || '',
-          voix_2: opts.voix_2 || options.audio.voix[1] || options.audio.voix[0] || '',
-          ...(opts.accent ? { accent: opts.accent } : {}),
-          ...(opts.style ? { style: opts.style } : {}),
-          ...(opts.rythme ? { rythme: opts.rythme } : {}),
-          ...(opts.accent_2 ? { accent_2: opts.accent_2 } : {}),
-          ...(opts.style_2 ? { style_2: opts.style_2 } : {}),
-          ...(opts.rythme_2 ? { rythme_2: opts.rythme_2 } : {}),
-          ...(opts.scene ? { scene: opts.scene } : {})
-        };
-      } else {
-        payload = {
-          type: 'audio',
-          mode: 'narration',
-          texte: opts.texte || activeConv.displayPrompt,
-          voix: opts.voix || options.audio.voix[0] || '',
-          ...(opts.accent ? { accent: opts.accent } : {}),
-          ...(opts.style ? { style: opts.style } : {}),
-          ...(opts.rythme ? { rythme: opts.rythme } : {}),
-          ...(opts.scene ? { scene: opts.scene } : {})
-        };
+      const cleanAudio = buildCleanAudioPayloadFromConv(activeConv);
+      if (!cleanAudio) {
+        setRegenMediaConfirmOpen(false);
+        setComposerError('Aucun texte valide à régénérer.');
+        return;
       }
+      payload = cleanAudio;
     } else {
       if (opts.mode === 'paroles') {
         payload = {
@@ -2214,16 +2238,23 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
 
       const newId = res.media_id || `${activeConv.type}_${Date.now()}`;
       const newCost = res.cout ?? getRegenMediaCost();
+      const newDisplayPrompt =
+        payload.type === 'audio'
+          ? payload.mode === 'dialogue' && Array.isArray(payload.repliques)
+            ? payload.repliques.map((r) => `Voix ${r.locuteur} : ${r.texte}`).join('\n')
+            : payload.texte || activeConv.displayPrompt
+          : activeConv.displayPrompt;
+
       const newItem: StudioHistoryItem = {
         kind: 'media',
         id: newId,
         type: activeConv.type,
         title:
           (activeConv.type === 'musique' && opts.titre) ||
-          activeConv.displayPrompt.replace(/\s+/g, ' ').trim(),
+          newDisplayPrompt.replace(/\s+/g, ' ').trim(),
         created_at: new Date().toISOString(),
         statut: 'en_cours',
-        prompt: activeConv.displayPrompt,
+        prompt: newDisplayPrompt,
         options: payload,
         cout: newCost
       };
@@ -2234,7 +2265,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
         kind: 'media',
         id: newId,
         type: activeConv.type,
-        displayPrompt: activeConv.displayPrompt,
+        displayPrompt: newDisplayPrompt,
         statut: 'en_cours',
         cout: newCost,
         options: payload,
@@ -2258,9 +2289,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
 
     const target = deleteTargetItem;
     const res =
-      target.kind === 'motion'
-        ? await handleDeleteMotionProject(target.id)
-        : target.kind === 'image'
+      target.kind === 'image'
         ? await deleteImageRecord(target.id, target.imageRecord?.chemin, user.id)
         : target.kind === 'project'
         ? await deleteStudioVideoProject(target.id, user.id)
@@ -2277,13 +2306,11 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
       onImageDeleted?.(target.id);
     }
 
-    if (target.kind !== 'motion') {
-      setHistoryItems((prev) =>
-        prev.filter((i) => !(i.kind === target.kind && i.id === target.id))
-      );
-      if (activeConv?.kind === target.kind && activeConv.id === target.id) {
-        handleNewCreation();
-      }
+    setHistoryItems((prev) =>
+      prev.filter((i) => !(i.kind === target.kind && i.id === target.id))
+    );
+    if (activeConv?.kind === target.kind && activeConv.id === target.id) {
+      handleNewCreation();
     }
     setDeleteTargetItem(null);
   };
@@ -2330,9 +2357,11 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
 
   if (!isOpen) return null;
 
+  const isCustomWorkspace = creationType === 'spot';
+
   const contextLabel = (() => {
-    if (creationType === 'motion') {
-      return 'Motion · Gratuit (navigateur)';
+    if (creationType === 'spot') {
+      return 'Spot pub · Voix + Musique';
     }
     if (creationType === 'image') {
       const qLabel =
@@ -2372,7 +2401,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
       : [];
 
   const headerSubtitle =
-    activeConv && creationType !== 'motion'
+    activeConv && !isCustomWorkspace
       ? activeConv.kind === 'project'
         ? activeConv.title
         : activeConv.kind === 'image'
@@ -2388,13 +2417,15 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
           { id: 'video', label: 'Vidéo', icon: Video },
           { id: 'audio', label: 'Voix', icon: Mic },
           { id: 'musique', label: 'Musique', icon: Music },
-          { id: 'motion', label: 'Motion', icon: Clapperboard }
+          { id: 'spot', label: 'Spot pub', icon: Megaphone }
         ] as const
       ).map((tab) => {
         const Icon = tab.icon;
         const isSelected = creationType === tab.id;
         const isDisabled =
-          isVideoProjectOpen && tab.id !== 'video' && tab.id !== 'motion';
+          isVideoProjectOpen &&
+          tab.id !== 'video' &&
+          tab.id !== 'spot';
         return (
           <button
             key={tab.id}
@@ -2493,29 +2524,13 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
       {/* ===================================================================== */}
       <div className="studio-body">
         <StudioSidebar
-          items={[
-            ...historyItems,
-            ...motionProjects.map((mp) => ({
-              kind: 'motion' as const,
-              id: mp.id,
-              type: 'motion' as const,
-              title: mp.nom,
-              created_at: mp.created_at,
-              modele: mp.modele,
-              motionProject: mp
-            }))
-          ].sort(
-            (a, b) =>
-              new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-          )}
+          items={historyItems}
           isLoading={loadingHistory}
           activeKey={activeKey}
           filter={historyFilter}
           onFilterChange={setHistoryFilter}
           onSelectItem={(item) => {
-            if (item.kind === 'motion' && item.motionProject) {
-              triggerReeditMotionProject(item.motionProject);
-            } else if (item.kind === 'project') {
+            if (item.kind === 'project') {
               openVideoProject(item);
             } else if (item.kind === 'image') {
               openImageCreation(item);
@@ -2528,20 +2543,6 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
           activeGeneratingKey={activeGeneratingKey}
           mobileOpen={mobileDrawerOpen}
           onCloseMobile={() => setMobileDrawerOpen(false)}
-          loadingMotionProjects={loadingMotionProjects}
-          loadingMoreMotionProjects={loadingMoreMotionProjects}
-          hasMoreMotionProjects={hasMoreMotionProjects}
-          motionProjectsError={motionProjectsError}
-          onRetryMotionProjects={reloadMotionProjects}
-          onLoadMoreMotionProjects={loadMoreMotionProjects}
-          onDuplicateMotion={handleDuplicateMotionProject}
-          onRenameMotion={handleRenameMotionProject}
-          onOpenMotionProjectsGrid={() => {
-            setCreationType('motion');
-            setMotionHomeSubTab('projets');
-            setMotionReeditRequest(null);
-            reloadMotionProjects();
-          }}
         />
 
         {/* Colonne droite : sélecteur de type (en haut si embedded) + zone défilante + barre de saisie */}
@@ -2550,7 +2551,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
             <div className="shrink-0 bg-[var(--fond-2)] border-b border-[var(--bord)] px-3 py-1.5">
               <div className="max-w-3xl mx-auto w-full flex flex-col gap-1">
                 {studioTypeTabs}
-                {creationType !== 'motion' && (isVideoProjectOpen || activeConv) && (
+                {!isCustomWorkspace && (isVideoProjectOpen || activeConv) && (
                   <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--texte-doux)] min-w-0 px-0.5">
                     <span className="truncate">{contextLabel}</span>
                     {isVideoProjectOpen && (
@@ -2569,24 +2570,20 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
           )}
 
           <div className="studio-zone">
-            {creationType === 'motion' ? (
-              <MotionWorkspace
+            {creationType === 'spot' ? (
+              <SpotWorkspace
                 userId={user.id}
-                homeSubTab={motionHomeSubTab}
-                onChangeHomeSubTab={setMotionHomeSubTab}
-                motionProjects={motionProjects}
-                loadingMotionProjects={loadingMotionProjects}
-                loadingMoreMotionProjects={loadingMoreMotionProjects}
-                hasMoreMotionProjects={hasMoreMotionProjects}
-                motionProjectsError={motionProjectsError}
-                onReloadMotionProjects={reloadMotionProjects}
-                onLoadMoreMotionProjects={loadMoreMotionProjects}
-                onProjectSaved={handleMotionProjectSaved}
-                onDuplicateMotionProject={handleDuplicateMotionProject}
-                onRenameMotionProject={handleRenameMotionProject}
-                onDeleteMotionProject={handleDeleteMotionProject}
-                projectToReedit={motionReeditRequest}
-                onConsumeProjectToReedit={() => setMotionReeditRequest(null)}
+                options={options}
+                loadingOptions={loadingOptions}
+                optionsError={optionsError}
+                credits={credits}
+                onCreditsChange={onCreditsChange}
+                onOpenRecharge={onOpenRecharge}
+                defaultVideoSettings={videoSettings}
+                defaultVoix={audioSettings.voix}
+                onSpotCreated={onSpotCreated}
+                duplicateRequest={spotDuplicateRequest}
+                onConsumeDuplicateRequest={onConsumeSpotDuplicateRequest}
               />
             ) : (
             <div className="px-3 sm:px-6 py-4 sm:py-6">
@@ -2610,7 +2607,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
                       Qu'est-ce qu'on crée ?
                     </h2>
                     <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                      Choisis Image, Vidéo, Voix, Musique ou Motion ci-dessus, règle tes options avec ⚙️ et lance ta création.
+                      Choisis Image, Vidéo, Voix, Musique ou Spot pub ci-dessus, règle tes options avec ⚙️ et lance ta création.
                     </p>
                   </div>
 
@@ -2996,16 +2993,66 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
                       )}
 
                       {activeConv.statut === 'echec' && (
-                        <div className="p-3 rounded-xl bg-red-950/50 border border-red-700/50 text-xs text-red-200 flex items-start gap-2.5">
-                          <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-                          <div className="space-y-1">
-                            <p className="font-bold">
-                              La génération a échoué, tes crédits ont été rendus.
-                            </p>
-                            {activeConv.error && (
-                              <p className="text-[11px] text-red-300">{activeConv.error}</p>
-                            )}
+                        <div className="p-3 rounded-xl bg-red-950/50 border border-red-700/50 text-xs text-red-200 space-y-3">
+                          <div className="flex items-start gap-2.5">
+                            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                            <div className="space-y-1">
+                              <p className="font-bold">
+                                La génération a échoué, tes crédits ont été rendus.
+                              </p>
+                              {activeConv.error && (
+                                <p className="text-[11px] text-red-300">{activeConv.error}</p>
+                              )}
+                            </div>
                           </div>
+
+                          {activeConv.type === 'audio' &&
+                            options?.audio?.voix &&
+                            options.audio.voix.length > 0 && (
+                              <div className="pt-2.5 border-t border-red-800/50 flex flex-col sm:flex-row sm:items-center gap-2">
+                                <select
+                                  value={
+                                    retryAudioVoice ||
+                                    pickAlternativeVoice(
+                                      options.audio.voix,
+                                      activeConv.options?.voix
+                                    )
+                                  }
+                                  onChange={(e) => setRetryAudioVoice(e.target.value)}
+                                  disabled={isSubmitting}
+                                  aria-label="Choisir une autre voix"
+                                  className="min-h-[44px] px-3 py-2 rounded-xl bg-[var(--fond)] border border-red-700/50 text-base text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500 sm:min-w-[150px]"
+                                >
+                                  {options.audio.voix.map((v) => (
+                                    <option key={v} value={v}>
+                                      {v}
+                                      {v === activeConv.options?.voix ? ' (échec)' : ''}
+                                    </option>
+                                  ))}
+                                </select>
+                                <button
+                                  type="button"
+                                  disabled={isSubmitting}
+                                  onClick={() =>
+                                    handleRetryAudioWithVoice(
+                                      retryAudioVoice ||
+                                        pickAlternativeVoice(
+                                          options.audio.voix,
+                                          activeConv.options?.voix
+                                        )
+                                    )
+                                  }
+                                  className="min-h-[44px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 disabled:opacity-45 text-xs font-bold text-white inline-flex items-center justify-center gap-2 transition cursor-pointer"
+                                >
+                                  {isSubmitting ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <RefreshCw className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>Réessayer avec une autre voix</span>
+                                </button>
+                              </div>
+                            )}
                         </div>
                       )}
 
@@ -3188,13 +3235,13 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
           </div>
 
           {/* ================================================================= */}
-          {/* ZONE DE SAISIE FIXE EN BAS (masquée pour Motion si intégré)       */}
+          {/* ZONE DE SAISIE FIXE EN BAS (masquée pour Spot pub si intégré)*/}
           {/* ================================================================= */}
-          {(!embedded || creationType !== 'motion') && (
+          {(!embedded || !isCustomWorkspace) && (
           <div className="studio-saisie">
             <div className="max-w-3xl mx-auto w-full min-w-0">
               {/* Panneau réglages ⚙️ (plein écran mobile / centré 640px desktop) */}
-              {creationType !== 'motion' && (
+              {!isCustomWorkspace && (
               <StudioSettingsPanel
                 isOpen={isSettingsOpen}
                 onClose={() => setIsSettingsOpen(false)}
@@ -3223,7 +3270,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
               )}
 
               {/* Secours si capture de la dernière image échoue */}
-              {creationType !== 'motion' && frameCaptureFailed && isVideoProjectOpen && (
+              {!isCustomWorkspace && frameCaptureFailed && isVideoProjectOpen && (
                 <div className="mb-2 p-3 rounded-[14px] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--avertissement-texte)]">
                   <div className="flex items-start gap-2">
                     <AlertCircle className="w-4 h-4 text-[var(--alerte)] shrink-0 mt-0.5" />
@@ -3252,7 +3299,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
               )}
 
               {/* Aperçu image manuelle prête pour la suite */}
-              {creationType !== 'motion' && manualFramePreview && isVideoProjectOpen && (
+              {!isCustomWorkspace && manualFramePreview && isVideoProjectOpen && (
                 <div className="mb-2 p-2 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)] flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <img
@@ -3283,7 +3330,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
               )}
 
               {/* Erreur serveur / options (pour Image on ignore optionsError des autres médias) */}
-              {creationType !== 'motion' &&
+              {!isCustomWorkspace &&
                 ((creationType !== 'image' && optionsError) || composerError) && (
                 <div className="mb-2 p-2.5 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-xs text-[var(--danger-texte)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-start gap-2">
@@ -3304,7 +3351,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
               )}
 
               {/* Progression capture/envoi suite */}
-              {creationType !== 'motion' && extendStatusText && (
+              {!isCustomWorkspace && extendStatusText && (
                 <div className="mb-2 px-3 py-2 rounded-[14px] bg-[var(--accent-doux)] border border-[rgba(26,92,255,0.35)] text-xs text-[#bfd4ff] flex items-center gap-2">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8fb3ff] shrink-0" />
                   <span>{extendStatusText}</span>
@@ -3313,10 +3360,10 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
 
               {/* Sélecteur de types (affiché ici uniquement en mode autonome !) */}
               {!embedded && (
-                <div className={creationType === 'motion' ? '' : 'mb-2 space-y-1.5'}>
+                <div className={isCustomWorkspace ? '' : 'mb-2 space-y-1.5'}>
                   {studioTypeTabs}
 
-                  {creationType !== 'motion' && (
+                  {!isCustomWorkspace && (
                     <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--texte-doux)] min-w-0">
                       <span className="truncate">{contextLabel}</span>
                       {isVideoProjectOpen && (
@@ -3333,8 +3380,8 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
                 </div>
               )}
 
-              {/* Zone de saisie principale (masquée quand Motion est actif) */}
-              {creationType !== 'motion' && (
+              {/* Zone de saisie principale (masquée quand Spot pub est actif) */}
+              {!isCustomWorkspace && (
               <div className="rounded-[16px] bg-[var(--carte)] border border-[var(--bord)] p-2 sm:p-2.5 space-y-1.5">
                 {isActiveGenerating ? (
                   <div className="min-h-[48px] px-2 py-2 flex items-center justify-center gap-2 text-xs font-semibold text-amber-300">
@@ -3510,6 +3557,56 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
                   </>
                 )}
 
+                {/* Aperçu du texte nettoyé avant envoi (Voix) */}
+                {!isActiveGenerating &&
+                  !isVideoMaxReached &&
+                  creationType === 'audio' &&
+                  ((audioSettings.mode === 'narration' && composerText.trim().length > 0) ||
+                    (audioSettings.mode === 'dialogue' &&
+                      dialogueRepliques.some((r) => r.texte.trim().length > 0))) && (
+                    <div className="p-2.5 rounded-xl bg-[var(--fond)] border border-[var(--bord)] space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-bold text-teal-300">
+                          Aperçu du texte envoyé à la voix
+                        </span>
+                        <span className="font-mono font-semibold text-slate-300 shrink-0">
+                          {maxCharsForInput
+                            ? `${currentCharCount} / ${maxCharsForInput} car.`
+                            : `${currentCharCount} car.`}
+                        </span>
+                      </div>
+                      {audioSettings.mode === 'narration' ? (
+                        cleanedAudioNarrationText ? (
+                          <p className="text-xs text-slate-200 whitespace-pre-wrap break-words max-h-24 overflow-y-auto leading-relaxed">
+                            {cleanedAudioNarrationText}
+                          </p>
+                        ) : (
+                          <p className="text-xs text-amber-300">
+                            Aucune phrase à prononcer après suppression des balises et symboles.
+                          </p>
+                        )
+                      ) : (
+                        <div className="text-xs text-slate-200 space-y-1 max-h-24 overflow-y-auto leading-relaxed">
+                          {cleanedDialogueRepliques.map((r, i) =>
+                            r.cleanedText ? (
+                              <p key={r.id || i} className="break-words">
+                                <span className="text-teal-300 font-semibold">
+                                  V{r.locuteur} :{' '}
+                                </span>
+                                {r.cleanedText}
+                              </p>
+                            ) : null
+                          )}
+                          {cleanedDialogueRepliques.every((r) => !r.cleanedText) && (
+                            <p className="text-amber-300">
+                              Aucune phrase à prononcer après suppression des balises et symboles.
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                 {/* Alerte style musical manquant */}
                 {creationType === 'musique' &&
                   musiqueSettings.mode === 'paroles' &&
@@ -3657,7 +3754,7 @@ export const MediaStudio: React.FC<MediaStudioProps> = ({
       <PromptAssistantModal
         isOpen={isPromptAssistantOpen}
         initialType={
-          creationType === 'motion' ? 'image' : (creationType as AssistantMediaType)
+          isCustomWorkspace ? 'image' : (creationType as AssistantMediaType)
         }
         isVideoTypeLocked={isVideoProjectOpen}
         onClose={() => setIsPromptAssistantOpen(false)}

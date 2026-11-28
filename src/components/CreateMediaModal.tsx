@@ -2,8 +2,7 @@ import React from 'react';
 import type {
   UserProfile,
   MediaRecord,
-  VideoProjectRecord,
-  MotionProjectRecord
+  VideoProjectRecord
 } from '../types';
 import { MediaStudio } from './MediaStudio';
 
@@ -16,9 +15,7 @@ interface CreateMediaModalProps {
   onMediaGenerated: (media: MediaRecord) => void;
   onProjectGenerated?: (project: VideoProjectRecord) => void;
   onOpenRecharge: () => void;
-  initialTab?: 'video' | 'audio' | 'musique' | 'motion';
-  reeditMotionProject?: { token: number; project: MotionProjectRecord } | null;
-  onConsumeReeditMotionProject?: () => void;
+  initialTab?: 'video' | 'audio' | 'musique';
 }
 
 export const CreateMediaModal: React.FC<CreateMediaModalProps> = ({
@@ -28,9 +25,7 @@ export const CreateMediaModal: React.FC<CreateMediaModalProps> = ({
   credits,
   onCreditsChange,
   onOpenRecharge,
-  initialTab = 'video',
-  reeditMotionProject,
-  onConsumeReeditMotionProject
+  initialTab = 'video'
 }) => {
   return (
     <MediaStudio
@@ -41,8 +36,6 @@ export const CreateMediaModal: React.FC<CreateMediaModalProps> = ({
       onCreditsChange={onCreditsChange}
       onOpenRecharge={onOpenRecharge}
       initialTab={initialTab}
-      reeditMotionProject={reeditMotionProject}
-      onConsumeReeditMotionProject={onConsumeReeditMotionProject}
     />
   );
 };

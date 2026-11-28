@@ -27,7 +27,8 @@ import { CreditsModal } from './components/CreditsModal';
 import { VisoraHelpModal } from './components/VisoraHelpModal';
 import { EVENT_OPEN_RECHARGE, verifierPaiement } from './services/paiementService';
 import { useKeyboardOpen } from './hooks/useKeyboardOpen';
-import { AlertTriangle, X, Loader2, CheckCircle2, Sparkles, History } from 'lucide-react';
+import { AlertTriangle, X, Loader2, CheckCircle2, Sparkles, History, ExternalLink } from 'lucide-react';
+import { VisoraxLogo } from './components/VisoraxLogo';
 import { fetchServerConfig } from './services/api';
 import {
   initSupabase,
@@ -44,9 +45,46 @@ import type {
   StudioMediaType,
   ImageHistoryRecord,
   GeneratedImagePayload,
-  MotionProjectRecord
+  SpotRecord,
+  SpotDuplicateRequest
 } from './types';
 import type { ToolsScreenToolId } from './components/ToolsScreen';
+
+const NOUVEAU_SITE_URL = 'https://visorax.vercel.app';
+
+function getAncienDomaineRedirectUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const h = window.location.hostname;
+    const ancien =
+      /\.run\.app$/.test(h) ||
+      /(^|\.)aistudio\.google\.com$/.test(h) ||
+      /\.googleusercontent\.com$/.test(h);
+    let dansApercu = false;
+    try {
+      dansApercu = window.self !== window.top;
+    } catch {
+      dansApercu = true;
+    }
+    const devParam = window.location.search.indexOf('dev=1') !== -1;
+    let devSession = false;
+    try {
+      if (devParam) {
+        window.sessionStorage.setItem('dev', '1');
+      }
+      devSession = window.sessionStorage.getItem('dev') === '1';
+    } catch {
+      devSession = false;
+    }
+    const dev = devParam || devSession;
+    if (ancien && !dansApercu && !dev && window.location.origin !== NOUVEAU_SITE_URL) {
+      return `${NOUVEAU_SITE_URL}${window.location.pathname}${window.location.search}${window.location.hash}`;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
 
 const TAB_TITLES: Record<AppTab, string> = {
   studio: 'Studio',
@@ -65,7 +103,77 @@ function getBottomNavTab(tab: AppTab): BottomNavTab {
   return 'studio';
 }
 
+type LegacyMotionLinkState = 'none' | 'redirect-studio' | 'unavailable-item';
+
+function checkLegacyMotionUrl(): LegacyMotionLinkState {
+  if (typeof window === 'undefined') return 'none';
+  try {
+    const path = window.location.pathname.toLowerCase();
+    const params = new URLSearchParams(window.location.search);
+    const hash = window.location.hash.toLowerCase();
+
+    // Ancien lien vers un projet Motion précis (/motion/<id>, ?projet_motion=<id>, etc.)
+    if (
+      /^\/(?:studio\/)?(?:projets?-)?motion\/[^/]+/.test(path) ||
+      /^\/(?:historique|history)\/motion\/[^/]+/.test(path) ||
+      Boolean(params.get('projet_motion')) ||
+      Boolean(params.get('motion_id')) ||
+      (Boolean(params.get('motion')) && params.get('motion') !== '1' && params.get('motion') !== 'true')
+    ) {
+      return 'unavailable-item';
+    }
+
+    // Ancien lien/favori pointant vers l'onglet Motion en général
+    const tabParam = (params.get('tab') || params.get('type') || params.get('studio') || '').toLowerCase();
+    if (
+      /^\/(?:studio\/)?(?:projets?-)?motion\/?$/.test(path) ||
+      tabParam === 'motion' ||
+      hash === '#motion' ||
+      hash === '#studio/motion' ||
+      params.has('motion')
+    ) {
+      return 'redirect-studio';
+    }
+  } catch {
+    // ignore
+  }
+  return 'none';
+}
+
 export default function App() {
+  const redirectUrl = getAncienDomaineRedirectUrl();
+
+  if (redirectUrl) {
+    return (
+      <div className="min-h-full h-full w-full flex items-center justify-center p-4 sm:p-6 bg-[#06101f] text-[#e8eefc]">
+        <div className="w-full max-w-md rounded-[20px] bg-[#0d1930] border border-white/15 p-6 sm:p-8 text-center space-y-5 shadow-2xl">
+          <div className="flex justify-center">
+            <VisoraxLogo variant="ligne" size={40} />
+          </div>
+          <div className="space-y-2">
+            <h1 className="font-title text-xl sm:text-2xl font-extrabold text-white">
+              Visorax Studio a déménagé
+            </h1>
+            <p className="text-sm text-[#a6b6d9] leading-relaxed">
+              L&apos;application est maintenant disponible sur sa nouvelle adresse officielle. Clique ci-dessous pour continuer.
+            </p>
+          </div>
+          <a
+            href={redirectUrl}
+            className="w-full min-h-[48px] px-5 py-3 rounded-[14px] bg-[#1a5cff] hover:bg-[#2a6bff] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition active:scale-[0.99]"
+          >
+            <span>Ouvrir le nouveau site</span>
+            <ExternalLink className="w-4 h-4 shrink-0" />
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  return <VisoraxApp />;
+}
+
+function VisoraxApp() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [unauthView, setUnauthView] = useState<'landing' | 'signin' | 'signup'>('landing');
@@ -118,6 +226,7 @@ export default function App() {
   // Coordination Studio & Outils
   const [studioMobileDrawerOpen, setStudioMobileDrawerOpen] = useState(false);
   const [studioTabRequest, setStudioTabRequest] = useState<StudioTabSwitchRequest | null>(null);
+  const [spotDuplicateRequest, setSpotDuplicateRequest] = useState<SpotDuplicateRequest | null>(null);
   const [toolsRequest, setToolsRequest] = useState<{
     token: number;
     tool: ToolsScreenToolId;
@@ -126,10 +235,15 @@ export default function App() {
     token: number;
     file: File;
   } | null>(null);
-  const [motionReeditTrigger, setMotionReeditTrigger] = useState<{
-    token: number;
-    project: MotionProjectRecord;
-  } | null>(null);
+  const [unavailableFeatureNotice, setUnavailableFeatureNotice] = useState<boolean>(() => {
+    const state = checkLegacyMotionUrl();
+    if (state === 'redirect-studio' && typeof window !== 'undefined') {
+      try {
+        window.history.replaceState(null, '', '/');
+      } catch {}
+    }
+    return state === 'unavailable-item';
+  });
   const [focusTranscriptionId, setFocusTranscriptionId] = useState<{
     token: number;
     id: string;
@@ -251,6 +365,20 @@ export default function App() {
     if (typeof window === 'undefined') return;
     const handlePopState = () => {
       const path = window.location.pathname;
+      const legacy = checkLegacyMotionUrl();
+      if (legacy === 'unavailable-item') {
+        setUnavailableFeatureNotice(true);
+        return;
+      }
+      if (legacy === 'redirect-studio') {
+        setUnavailableFeatureNotice(false);
+        setActiveTab('studio');
+        try {
+          window.history.replaceState(null, '', '/');
+        } catch {}
+        return;
+      }
+      setUnavailableFeatureNotice(false);
       if (path.startsWith('/reinitialiser-mot-de-passe')) {
         setIsResetPassword(true);
       } else {
@@ -449,19 +577,19 @@ export default function App() {
     if (tab === 'tools' && activeTab === 'tools') {
       setToolsRequest({ token: Date.now() + Math.random(), tool: 'hub' });
     }
+    setUnavailableFeatureNotice(false);
     setActiveTab(tab);
-  };
-
-  const handleReeditMotionFromHistory = (project: MotionProjectRecord) => {
-    setMotionReeditTrigger({ token: Date.now() + Math.random(), project });
-    setActiveTab('studio');
-    setIsMenuOpen(false);
   };
 
   const handleOpenTranscriptionFromHistory = (transcriptionId: string) => {
     setFocusTranscriptionId({ token: Date.now() + Math.random(), id: transcriptionId });
     setActiveTab('transcription');
     setIsMenuOpen(false);
+  };
+
+  const handleDuplicateSpot = (spot: SpotRecord) => {
+    setSpotDuplicateRequest({ token: Date.now() + Math.random(), spot });
+    handleOpenStudioType('spot');
   };
 
   // Juste après une génération réussie, ajoute l'image à la liste globale pour Historique
@@ -516,7 +644,16 @@ export default function App() {
       setActiveTab('settings');
     } else if (clean === '/studio/image' || clean === '/image' || clean === '/images') {
       handleOpenStudioType('image');
+    } else if (/^\/(?:studio\/)?(?:projets?-)?motion\/[^/]+/.test(clean) || /^\/(?:historique|history)\/motion\/[^/]+/.test(clean)) {
+      setUnavailableFeatureNotice(true);
+    } else if (clean === '/motion' || clean === '/studio/motion' || clean === '/projets-motion') {
+      setUnavailableFeatureNotice(false);
+      setActiveTab('studio');
+      try {
+        window.history.replaceState(null, '', '/');
+      } catch {}
     } else if (clean === '/' || clean === '/studio') {
+      setUnavailableFeatureNotice(false);
       setActiveTab('studio');
     } else {
       window.history.pushState(null, '', path);
@@ -624,7 +761,7 @@ export default function App() {
                   <div className="flex items-center gap-1.5 min-w-0 truncate">
                     <Sparkles className="w-3.5 h-3.5 text-[#8fb3ff] shrink-0" />
                     <span className="truncate">
-                      Bienvenue sur Visorax Studio ! Crée tes images, vidéos, voix, musiques, motion et extrais tes documents dans Outils.
+                      Bienvenue sur Visorax Studio ! Crée tes images, vidéos, voix, musiques, spots pub et extrais tes documents dans Outils.
                     </span>
                   </div>
                   <button
@@ -659,7 +796,31 @@ export default function App() {
 
             {/* Rangée 2 : Zone centrale active (seule zone défilante / interactive) */}
             <div className="min-h-0 flex flex-col overflow-hidden relative">
-              {activeTab === 'studio' && (
+              {unavailableFeatureNotice ? (
+                <div className="flex-1 flex items-center justify-center p-4 sm:p-6 bg-[var(--fond)]">
+                  <div className="w-full max-w-md rounded-[20px] bg-[var(--carte)] border border-[var(--bord-fort)] p-6 text-center space-y-4 shadow-xl">
+                    <div className="w-12 h-12 rounded-[14px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center mx-auto">
+                      <AlertTriangle className="w-6 h-6" />
+                    </div>
+                    <p className="font-title text-base font-bold text-[var(--texte)]">
+                      Cette fonctionnalité n&apos;est plus disponible
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUnavailableFeatureNotice(false);
+                        setActiveTab('studio');
+                        try {
+                          window.history.replaceState(null, '', '/');
+                        } catch {}
+                      }}
+                      className="min-h-[44px] w-full sm:w-auto px-5 py-2.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-sm font-bold inline-flex items-center justify-center transition cursor-pointer"
+                    >
+                      Retour au Studio
+                    </button>
+                  </div>
+                </div>
+              ) : activeTab === 'studio' && (
                 <MediaStudio
                   embedded={true}
                   isOpen={true}
@@ -671,12 +832,13 @@ export default function App() {
                   initialTab={studioTabRequest?.tab || 'image'}
                   tabSwitchRequest={studioTabRequest}
                   onConsumeTabSwitchRequest={() => setStudioTabRequest(null)}
-                  reeditMotionProject={motionReeditTrigger}
-                  onConsumeReeditMotionProject={() => setMotionReeditTrigger(null)}
                   externalMobileDrawerOpen={studioMobileDrawerOpen}
                   onExternalMobileDrawerOpenChange={setStudioMobileDrawerOpen}
                   onImageGenerated={handleImageCreated}
                   onImageDeleted={(id) => setImages((prev) => prev.filter((img) => img.id !== id))}
+                  spotDuplicateRequest={spotDuplicateRequest}
+                  onConsumeSpotDuplicateRequest={() => setSpotDuplicateRequest(null)}
+                  onSpotCreated={() => setHistoryRefreshKey((prev) => prev + 1)}
                 />
               )}
 
@@ -724,7 +886,7 @@ export default function App() {
                   />
                 )}
 
-                {activeTab === 'history' && (
+                {!unavailableFeatureNotice && activeTab === 'history' && (
                   <HistoryScreen
                     embedded={true}
                     user={user}
@@ -734,8 +896,8 @@ export default function App() {
                     onTabChange={handleSelectMainTab}
                     onOpenMenu={() => setIsMenuOpen(true)}
                     onGoToStudioImage={() => handleOpenStudioType('image')}
-                    onReeditMotionProject={handleReeditMotionFromHistory}
                     onOpenTranscription={handleOpenTranscriptionFromHistory}
+                    onDuplicateSpot={handleDuplicateSpot}
                     images={images}
                     loadingImages={loadingImages}
                     imagesError={imagesError}

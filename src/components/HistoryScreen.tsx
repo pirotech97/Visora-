@@ -19,12 +19,15 @@ import {
   CheckCircle2,
   RefreshCw,
   Play,
-  Clapperboard,
   Layers,
-  Edit3,
+  Megaphone,
+  Radio,
+  Film,
   Copy,
+  Share2,
   Pencil,
-  Check
+  Check,
+  AlertTriangle
 } from 'lucide-react';
 import type {
   DocumentSummary,
@@ -34,8 +37,10 @@ import type {
   ImageHistoryRecord,
   AppTab,
   MediaRecord,
-  MotionProjectRecord,
-  TranscriptionRecord
+  TranscriptionRecord,
+  SpotRecord,
+  SpotEffectAsset,
+  SpotVideoClip
 } from '../types';
 import {
   fetchUserDocumentsSummary,
@@ -51,12 +56,14 @@ import {
   downloadMediaFile,
   deleteMediaRecord,
   createMediaSignedUrl,
-  fetchMotionProjects,
-  insertMotionProject,
-  renameMotionProject,
-  deleteMotionProject,
   fetchTranscriptionsHistory,
-  deleteTranscriptionRecord
+  deleteTranscriptionRecord,
+  fetchSpotsHistory,
+  fetchSavedSpotsCount,
+  updateSpotRecord,
+  createSpotFinishedSignedUrl,
+  deleteSpotRecord,
+  fetchSpotMediaSignedAssets
 } from '../services/supabase';
 import { downloadDocx } from '../services/docxGenerator';
 import { downloadPdfFromDocument } from '../services/pdfGenerator';
@@ -64,9 +71,9 @@ import { downloadImagesFromDocument } from '../services/imageExporter';
 import { ExportButtons } from './ExportButtons';
 import { PWAInstallButton } from './PWAInstallButton';
 import { BottomNav } from './BottomNav';
-import { MotionProjectsPanel, MotionProjectThumbnail } from './studio/MotionProjectsPanel';
+import { SpotMixerPlayer } from './studio/SpotMixerPlayer';
 import { formatRelativeFrenchDate } from './studio/studioUtils';
-import { MODELES_MOTION } from '../motion/modeles';
+import { loadBrandKit } from '../spot/brandKit';
 import {
   formatMmSs,
   formatTranscriptionPlainText,
@@ -80,7 +87,7 @@ export type HistoryFilterSection =
   | 'videos'
   | 'voix'
   | 'musiques'
-  | 'motion'
+  | 'spots'
   | 'extractions'
   | 'transcriptions';
 
@@ -94,14 +101,50 @@ interface HistoryScreenProps {
   onOpenMenu?: () => void;
   onOpenCreateImage?: () => void;
   onGoToStudioImage?: () => void;
-  onReeditMotionProject?: (project: MotionProjectRecord) => void;
   onOpenTranscription?: (transcriptionId: string) => void;
+  onDuplicateSpot?: (spot: SpotRecord) => void;
   images?: ImageHistoryRecord[];
   loadingImages?: boolean;
   imagesError?: string | null;
   onReloadImages?: () => Promise<void> | void;
   onUpdateFreshUrl?: (id: string, freshUrl: string) => void;
   onDeleteImage?: (id: string) => void;
+}
+
+function formatSpotFileSize(bytes?: number | null): string | null {
+  if (!bytes || bytes <= 0) return null;
+  if (bytes < 1024 * 1024) {
+    return `${Math.max(1, Math.round(bytes / 1024))} Ko`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
+}
+
+function getSpotDisplayFormat(spot: SpotRecord): string {
+  if (spot.format) {
+    return spot.format === 'audio' ? 'Audio' : spot.format;
+  }
+  if (spot.type === 'audio') return 'Audio';
+  return spot.config?.finition?.format || spot.config?.format_source || '9:16';
+}
+
+function getSpotFileExtension(spot: SpotRecord): 'mp3' | 'wav' | 'mp4' {
+  const path = (spot.fichier_chemin || '').toLowerCase();
+  if (path.endsWith('.wav')) return 'wav';
+  if (path.endsWith('.mp4')) return 'mp4';
+  if (path.endsWith('.mp3')) return 'mp3';
+  return spot.type === 'video' ? 'mp4' : 'mp3';
+}
+
+function sanitizeSpotDownloadName(titre: string, ext: string): string {
+  const base =
+    String(titre || 'visorax-spot')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 50) || 'visorax-spot';
+  return `${base}.${ext}`;
 }
 
 function formatFrenchDate(dateStr: string): string {
@@ -328,9 +371,9 @@ const ImageHistoryCard: React.FC<ImageHistoryCardProps> = ({
 type UnifiedItem =
   | { kind: 'document'; id: string; created_at: string; doc: DocumentSummary }
   | { kind: 'media'; id: string; created_at: string; media: MediaRecord }
-  | { kind: 'motion'; id: string; created_at: string; project: MotionProjectRecord }
   | { kind: 'image'; id: string; created_at: string; image: ImageHistoryRecord }
-  | { kind: 'transcription'; id: string; created_at: string; transcription: TranscriptionRecord };
+  | { kind: 'transcription'; id: string; created_at: string; transcription: TranscriptionRecord }
+  | { kind: 'spot'; id: string; created_at: string; spot: SpotRecord };
 
 export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   embedded = false,
@@ -341,8 +384,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   onOpenMenu,
   onOpenCreateImage,
   onGoToStudioImage,
-  onReeditMotionProject,
   onOpenTranscription,
+  onDuplicateSpot,
   images: imagesProp,
   loadingImages: loadingImagesProp,
   imagesError: imagesErrorProp,
@@ -376,22 +419,6 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     Record<string, { loading: boolean; url?: string; url_2?: string; error?: string }>
   >({});
 
-  // Projets Motion
-  const [motionProjects, setMotionProjects] = useState<MotionProjectRecord[]>([]);
-  const [loadingMotionProjects, setLoadingMotionProjects] = useState(false);
-  const [loadingMoreMotionProjects, setLoadingMoreMotionProjects] = useState(false);
-  const [hasMoreMotionProjects, setHasMoreMotionProjects] = useState(false);
-  const [motionProjectsError, setMotionProjectsError] = useState<string | null>(null);
-
-  // Actions Motion inline pour la vue unifiée "Tout"
-  const [renamingMotionId, setRenamingMotionId] = useState<string | null>(null);
-  const [renameMotionDraft, setRenameMotionDraft] = useState('');
-  const [renameMotionError, setRenameMotionError] = useState<string | null>(null);
-  const [isRenamingMotionId, setIsRenamingMotionId] = useState<string | null>(null);
-  const [duplicatingMotionId, setDuplicatingMotionId] = useState<string | null>(null);
-  const [confirmDeleteMotion, setConfirmDeleteMotion] = useState<MotionProjectRecord | null>(null);
-  const [isDeletingMotionId, setIsDeletingMotionId] = useState<string | null>(null);
-
   const images = imagesProp !== undefined ? imagesProp : internalImages;
   const loadingImages = loadingImagesProp !== undefined ? loadingImagesProp : internalLoadingImages;
   const imagesError = imagesErrorProp !== undefined ? imagesErrorProp : internalImagesError;
@@ -411,6 +438,50 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   const [confirmDeleteTranscription, setConfirmDeleteTranscription] =
     useState<TranscriptionRecord | null>(null);
   const [deletingTranscriptionId, setDeletingTranscriptionId] = useState<string | null>(null);
+
+  // Spots publicitaires (« Mes spots »)
+  const [spots, setSpots] = useState<SpotRecord[]>([]);
+  const [savedSpotsCount, setSavedSpotsCount] = useState<number>(0);
+  const [loadingSpots, setLoadingSpots] = useState(false);
+  const [loadingMoreSpots, setLoadingMoreSpots] = useState(false);
+  const [hasMoreSpots, setHasMoreSpots] = useState(false);
+  const [spotsError, setSpotsError] = useState<string | null>(null);
+  const [spotPlayModal, setSpotPlayModal] = useState<{
+    spot: SpotRecord;
+    loading: boolean;
+    signedUrl?: string;
+    error?: string;
+  } | null>(null);
+  const [downloadingSpotId, setDownloadingSpotId] = useState<string | null>(null);
+  const [renameSpotModal, setRenameSpotModal] = useState<{
+    spot: SpotRecord;
+    value: string;
+    saving: boolean;
+    error?: string;
+  } | null>(null);
+  const [shareSpotModal, setShareSpotModal] = useState<{
+    spot: SpotRecord;
+    loading: boolean;
+    signedUrl?: string;
+    copied: boolean;
+    error?: string;
+  } | null>(null);
+  const [sharingSpotId, setSharingSpotId] = useState<string | null>(null);
+  const [openSpotModal, setOpenSpotModal] = useState<{
+    spot: SpotRecord;
+    loading: boolean;
+    error?: string;
+    voixUrl?: string;
+    musiqueUrlA?: string;
+    musiqueUrlB?: string;
+    musiqueDurationS?: number;
+    videoUrl?: string;
+    videoClips?: SpotVideoClip[];
+    effetsAssets?: SpotEffectAsset[];
+    hasMissingEffect?: boolean;
+  } | null>(null);
+  const [confirmDeleteSpot, setConfirmDeleteSpot] = useState<SpotRecord | null>(null);
+  const [deletingSpotId, setDeletingSpotId] = useState<string | null>(null);
 
   // Quick preview modal states for documents
   const [previewDoc, setPreviewDoc] = useState<DocumentSummary | null>(null);
@@ -473,19 +544,6 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     }
   };
 
-  const loadMotionProjects = async () => {
-    setLoadingMotionProjects(true);
-    setMotionProjectsError(null);
-    const res = await fetchMotionProjects(0, 20);
-    setLoadingMotionProjects(false);
-    if (res.error) {
-      setMotionProjectsError(res.error);
-    } else {
-      setMotionProjects(res.data);
-      setHasMoreMotionProjects(res.hasMore);
-    }
-  };
-
   const loadTranscriptions = async () => {
     setLoadingTranscriptions(true);
     setTranscriptionsError(null);
@@ -513,107 +571,255 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     }
   };
 
+  const loadSpots = async () => {
+    setLoadingSpots(true);
+    setSpotsError(null);
+    const [res, count] = await Promise.all([
+      fetchSpotsHistory(0, 30),
+      fetchSavedSpotsCount()
+    ]);
+    setLoadingSpots(false);
+    setSavedSpotsCount(count);
+    if (res.error) {
+      setSpotsError(res.error);
+    } else {
+      setSpots(res.data);
+      setHasMoreSpots(res.hasMore);
+    }
+  };
+
+  const handleLoadMoreSpots = async () => {
+    if (loadingMoreSpots || !hasMoreSpots) return;
+    setLoadingMoreSpots(true);
+    const res = await fetchSpotsHistory(spots.length, 30);
+    setLoadingMoreSpots(false);
+    if (!res.error) {
+      setSpots((prev) => {
+        const seen = new Set(prev.map((s) => s.id));
+        return [...prev, ...res.data.filter((s) => !seen.has(s.id))];
+      });
+      setHasMoreSpots(res.hasMore);
+    }
+  };
+
+  const handlePlaySavedSpot = async (spot: SpotRecord) => {
+    if (!spot.fichier_chemin) return;
+    setSpotPlayModal({ spot, loading: true });
+    const res = await createSpotFinishedSignedUrl(spot.fichier_chemin, 3600);
+    setSpotPlayModal((prev) => {
+      if (!prev || prev.spot.id !== spot.id) return prev;
+      if (res.error || !res.signedUrl) {
+        return {
+          ...prev,
+          loading: false,
+          error: res.error || 'Impossible de lire ce spot.'
+        };
+      }
+      return {
+        ...prev,
+        loading: false,
+        signedUrl: res.signedUrl
+      };
+    });
+  };
+
+  const handleDownloadSavedSpot = async (spot: SpotRecord) => {
+    if (!spot.fichier_chemin || downloadingSpotId) return;
+    setDownloadingSpotId(spot.id);
+    setErrorMsg(null);
+    try {
+      const res = await createSpotFinishedSignedUrl(spot.fichier_chemin, 3600);
+      if (res.error || !res.signedUrl) {
+        setErrorMsg(res.error || 'Téléchargement impossible pour ce spot.');
+        return;
+      }
+      const ext = getSpotFileExtension(spot);
+      const filename = sanitizeSpotDownloadName(spot.titre, ext);
+      const resp = await fetch(res.signedUrl);
+      if (!resp.ok) throw new Error('Téléchargement impossible.');
+      const blob = await resp.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      window.setTimeout(() => {
+        document.body.removeChild(link);
+        URL.revokeObjectURL(blobUrl);
+      }, 600);
+    } catch {
+      setErrorMsg('Téléchargement impossible pour ce spot.');
+    } finally {
+      setDownloadingSpotId(null);
+    }
+  };
+
+  const handleConfirmRenameSpot = async () => {
+    if (!renameSpotModal || renameSpotModal.saving) return;
+    const cleanTitle = renameSpotModal.value.trim();
+    if (!cleanTitle) {
+      setRenameSpotModal((prev) =>
+        prev ? { ...prev, error: 'Indique un titre pour ce spot.' } : prev
+      );
+      return;
+    }
+
+    setRenameSpotModal((prev) => (prev ? { ...prev, saving: true, error: undefined } : prev));
+    const target = renameSpotModal.spot;
+    const res = await updateSpotRecord(target.id, target.type, {
+      titre: cleanTitle.slice(0, 80)
+    });
+    if (res.error || !res.spot) {
+      setRenameSpotModal((prev) =>
+        prev
+          ? {
+              ...prev,
+              saving: false,
+              error: res.error || 'Impossible de renommer ce spot.'
+            }
+          : prev
+      );
+      return;
+    }
+    setSpots((prev) => prev.map((s) => (s.id === target.id ? res.spot! : s)));
+    setRenameSpotModal(null);
+  };
+
+  const handleShareSavedSpot = async (spot: SpotRecord) => {
+    if (!spot.fichier_chemin || sharingSpotId) return;
+    setSharingSpotId(spot.id);
+    setErrorMsg(null);
+
+    try {
+      const ext = getSpotFileExtension(spot);
+      const mime =
+        ext === 'mp4' ? 'video/mp4' : ext === 'wav' ? 'audio/wav' : 'audio/mpeg';
+      const filename = sanitizeSpotDownloadName(spot.titre, ext);
+
+      const canTryFileShare =
+        typeof navigator !== 'undefined' &&
+        typeof navigator.share === 'function' &&
+        typeof navigator.canShare === 'function' &&
+        typeof File !== 'undefined';
+
+      if (canTryFileShare) {
+        const testFile = new File([new Uint8Array([1])], filename, { type: mime });
+        if (navigator.canShare({ files: [testFile] })) {
+          const shortRes = await createSpotFinishedSignedUrl(spot.fichier_chemin, 3600);
+          if (shortRes.signedUrl) {
+            const resp = await fetch(shortRes.signedUrl);
+            if (resp.ok) {
+              const blob = await resp.blob();
+              const realFile = new File([blob], filename, { type: mime });
+              try {
+                await navigator.share({ files: [realFile], title: spot.titre });
+                return;
+              } catch (shareErr: any) {
+                if (shareErr?.name === 'AbortError') {
+                  return;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Repli (ex. ordinateur) : lien signé valable 7 jours (604800 s) avec avertissement
+      setShareSpotModal({ spot, loading: true, copied: false });
+      const res7d = await createSpotFinishedSignedUrl(spot.fichier_chemin, 604800);
+      setShareSpotModal((prev) => {
+        if (!prev || prev.spot.id !== spot.id) return prev;
+        if (res7d.error || !res7d.signedUrl) {
+          return {
+            ...prev,
+            loading: false,
+            error: res7d.error || 'Impossible de créer le lien de partage.'
+          };
+        }
+        return {
+          ...prev,
+          loading: false,
+          signedUrl: res7d.signedUrl
+        };
+      });
+    } catch {
+      setErrorMsg('Impossible de partager ce spot.');
+    } finally {
+      setSharingSpotId(null);
+    }
+  };
+
+  const handleOpenSpotModal = async (spot: SpotRecord) => {
+    setOpenSpotModal({ spot, loading: true });
+    const res = await fetchSpotMediaSignedAssets(spot);
+    setOpenSpotModal((prev) => {
+      if (!prev || prev.spot.id !== spot.id) return prev;
+      if (res.error || !res.voixUrl || !res.musiqueUrlA) {
+        return {
+          ...prev,
+          loading: false,
+          error: res.error || 'Impossible de charger les pistes de ce spot.'
+        };
+      }
+      return {
+        ...prev,
+        loading: false,
+        voixUrl: res.voixUrl,
+        musiqueUrlA: res.musiqueUrlA,
+        musiqueUrlB: res.musiqueUrlB,
+        musiqueDurationS: res.musiqueDurationS,
+        videoUrl: res.videoUrl,
+        videoClips: res.videoClips,
+        effetsAssets: res.effetsAssets,
+        hasMissingEffect: res.hasMissingEffect
+      };
+    });
+  };
+
+  const executeDeleteSpot = async (spot: SpotRecord) => {
+    setDeletingSpotId(spot.id);
+    setConfirmDeleteSpot(null);
+    setErrorMsg(null);
+    try {
+      const res = await deleteSpotRecord(spot.id, spot.fichier_chemin);
+      if (res.ok) {
+        setSpots((prev) => prev.filter((s) => s.id !== spot.id));
+        if (spot.fichier_chemin) {
+          setSavedSpotsCount((c) => Math.max(0, c - 1));
+        }
+        if (openSpotModal?.spot.id === spot.id) {
+          setOpenSpotModal(null);
+        }
+        if (spotPlayModal?.spot.id === spot.id) {
+          setSpotPlayModal(null);
+        }
+      } else {
+        setErrorMsg(res.error || 'Impossible de supprimer ce spot.');
+      }
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Impossible de supprimer ce spot.');
+    } finally {
+      setDeletingSpotId(null);
+    }
+  };
+
   const loadAllSources = async () => {
     await Promise.all([
       loadInitialDocs(),
       loadImages(),
       loadMedias(),
-      loadMotionProjects(),
-      loadTranscriptions()
+      loadTranscriptions(),
+      loadSpots()
     ]);
-  };
-
-  const handleLoadMoreMotion = async () => {
-    if (loadingMoreMotionProjects || !hasMoreMotionProjects) return;
-    setLoadingMoreMotionProjects(true);
-    const res = await fetchMotionProjects(motionProjects.length, 20);
-    setLoadingMoreMotionProjects(false);
-    if (!res.error) {
-      setMotionProjects((prev) => {
-        const seen = new Set(prev.map((p) => p.id));
-        return [...prev, ...res.data.filter((p) => !seen.has(p.id))];
-      });
-      setHasMoreMotionProjects(res.hasMore);
-    }
-  };
-
-  const handleDuplicateMotion = async (proj: MotionProjectRecord) => {
-    const suffix = ' (copie)';
-    const maxBase = 80 - suffix.length;
-    const base = (proj.nom || 'Projet').trim().slice(0, maxBase).trim();
-    setDuplicatingMotionId(proj.id);
-    try {
-      const res = await insertMotionProject({
-        modele: proj.modele,
-        nom: `${base}${suffix}`,
-        format: proj.format,
-        duree: proj.duree,
-        config: proj.config
-      });
-      if (res.project) {
-        setMotionProjects((prev) => [res.project!, ...prev].slice(0, 100));
-      } else if (res.error) {
-        setErrorMsg(res.error);
-      }
-    } finally {
-      setDuplicatingMotionId(null);
-    }
-  };
-
-  const handleRenameMotion = async (id: string, newName: string) => {
-    const res = await renameMotionProject(id, newName);
-    if (res.error || !res.nom) {
-      return { ok: false, error: res.error || 'Renommage impossible.' };
-    }
-    setMotionProjects((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, nom: res.nom! } : p))
-    );
-    return { ok: true };
-  };
-
-  const handleDeleteMotion = async (id: string) => {
-    const res = await deleteMotionProject(id);
-    if (!res.ok) {
-      return { ok: false, error: res.error || 'Suppression impossible.' };
-    }
-    setMotionProjects((prev) => prev.filter((p) => p.id !== id));
-    return { ok: true };
-  };
-
-  const handleConfirmInlineRenameMotion = async (projId: string) => {
-    const clean = renameMotionDraft.replace(/\s+/g, ' ').trim();
-    if (!clean || clean.length > 80) {
-      setRenameMotionError('Entre 1 et 80 caractères.');
-      return;
-    }
-    setIsRenamingMotionId(projId);
-    setRenameMotionError(null);
-    const res = await handleRenameMotion(projId, clean);
-    setIsRenamingMotionId(null);
-    if (!res.ok) {
-      setRenameMotionError(res.error || 'Renommage impossible.');
-      return;
-    }
-    setRenamingMotionId(null);
-  };
-
-  const handleConfirmDeleteMotion = async () => {
-    if (!confirmDeleteMotion || isDeletingMotionId) return;
-    setIsDeletingMotionId(confirmDeleteMotion.id);
-    const res = await handleDeleteMotion(confirmDeleteMotion.id);
-    setIsDeletingMotionId(null);
-    if (!res.ok) {
-      setErrorMsg(res.error || 'Suppression impossible.');
-    }
-    setConfirmDeleteMotion(null);
   };
 
   useEffect(() => {
     loadInitialDocs();
     loadImages();
     loadMedias();
-    loadMotionProjects();
     loadTranscriptions();
+    loadSpots();
   }, [user.id, refreshTrigger]);
 
   useEffect(() => {
@@ -842,12 +1048,6 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         created_at: media.created_at,
         media
       })),
-      ...motionProjects.map((project) => ({
-        kind: 'motion' as const,
-        id: `motion-${project.id}`,
-        created_at: project.created_at,
-        project
-      })),
       ...images.map((image) => ({
         kind: 'image' as const,
         id: `img-${image.id}`,
@@ -859,6 +1059,12 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         id: `tr-${transcription.id}`,
         created_at: transcription.created_at,
         transcription
+      })),
+      ...spots.map((spot) => ({
+        kind: 'spot' as const,
+        id: `spot-${spot.id}`,
+        created_at: spot.created_at,
+        spot
       }))
     ];
 
@@ -868,14 +1074,14 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
       return tb - ta;
     });
     return items;
-  }, [documents, medias, motionProjects, images, transcriptions]);
+  }, [documents, medias, images, transcriptions, spots]);
 
   const isAnyLoading =
     loading ||
     loadingMedias ||
     loadingImages ||
-    loadingMotionProjects ||
-    loadingTranscriptions;
+    loadingTranscriptions ||
+    loadingSpots;
 
   const filterPills: {
     id: HistoryFilterSection;
@@ -913,10 +1119,10 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
       onSelect: () => loadMedias()
     },
     {
-      id: 'motion',
-      label: 'Motion',
-      icon: <Clapperboard className="w-3.5 h-3.5 shrink-0" />,
-      onSelect: () => loadMotionProjects()
+      id: 'spots',
+      label: 'Mes spots',
+      icon: <Megaphone className="w-3.5 h-3.5 shrink-0" />,
+      onSelect: () => loadSpots()
     },
     {
       id: 'extractions',
@@ -1320,145 +1526,6 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     );
   };
 
-  const renderUnifiedMotionCard = (proj: MotionProjectRecord) => {
-    const modeleDef = MODELES_MOTION.find((m) => m.id === proj.modele);
-    const isRenaming = renamingMotionId === proj.id;
-    const isBusyRename = isRenamingMotionId === proj.id;
-    const isBusyDuplicate = duplicatingMotionId === proj.id;
-
-    return (
-      <article
-        key={`motion-${proj.id}`}
-        className="bg-[var(--carte)] rounded-[16px] p-4 border border-[var(--bord)] hover:border-[var(--bord-fort)] transition flex flex-col justify-between gap-3 min-w-0"
-      >
-        <div className="flex items-start gap-3 min-w-0">
-          <MotionProjectThumbnail project={proj} compact />
-
-          <div className="min-w-0 flex-1 space-y-1">
-            {isRenaming ? (
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <input
-                    type="text"
-                    maxLength={80}
-                    value={renameMotionDraft}
-                    disabled={isBusyRename}
-                    onChange={(e) => setRenameMotionDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleConfirmInlineRenameMotion(proj.id);
-                      } else if (e.key === 'Escape') {
-                        setRenamingMotionId(null);
-                      }
-                    }}
-                    autoFocus
-                    className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-[12px] border text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--fond)] border-[var(--bord-fort)] text-[var(--texte)]"
-                  />
-                  <button
-                    type="button"
-                    disabled={isBusyRename}
-                    onClick={() => handleConfirmInlineRenameMotion(proj.id)}
-                    className="min-w-[44px] min-h-[44px] rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50"
-                    aria-label="Valider le nouveau nom"
-                  >
-                    {isBusyRename ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isBusyRename}
-                    onClick={() => setRenamingMotionId(null)}
-                    className="min-w-[44px] min-h-[44px] rounded-[12px] bg-[var(--carte-2)] text-[var(--texte-doux)] hover:text-[var(--texte)] flex items-center justify-center shrink-0 cursor-pointer"
-                    aria-label="Annuler le renommage"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-                {renameMotionError && (
-                  <p className="text-[11px] text-[var(--erreur)]">{renameMotionError}</p>
-                )}
-              </div>
-            ) : (
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[rgba(236,72,153,0.16)] text-[#f9a8d4] border border-[rgba(236,72,153,0.35)]">
-                  Motion
-                </span>
-                <h4 className="text-sm font-bold text-[var(--texte)] truncate" title={proj.nom}>
-                  {proj.nom}
-                </h4>
-              </div>
-            )}
-
-            <div
-              className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--texte-doux)]"
-              title={formatFrenchDate(proj.created_at)}
-            >
-              <span className="font-semibold text-[#8fb3ff]">
-                {modeleDef ? modeleDef.nom : 'Modèle'}
-              </span>
-              <span>·</span>
-              <span>{proj.format}</span>
-              <span>·</span>
-              <span>{proj.duree} s</span>
-              <span>·</span>
-              <span>{formatRelativeFrenchDate(proj.created_at)}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="pt-2 border-t border-[var(--bord)] grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              if (onReeditMotionProject) onReeditMotionProject(proj);
-              else onGoToChat();
-            }}
-            className="min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
-          >
-            <Edit3 className="w-3.5 h-3.5 shrink-0" />
-            <span>Rééditer</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={isBusyDuplicate}
-            onClick={() => handleDuplicateMotion(proj)}
-            className="min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
-          >
-            {isBusyDuplicate ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-            ) : (
-              <Copy className="w-3.5 h-3.5 shrink-0" />
-            )}
-            <span>Dupliquer</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setRenamingMotionId(proj.id);
-              setRenameMotionDraft(proj.nom);
-              setRenameMotionError(null);
-            }}
-            className="min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--fond)] hover:bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte)] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
-          >
-            <Pencil className="w-3.5 h-3.5 shrink-0" />
-            <span>Renommer</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setConfirmDeleteMotion(proj)}
-            className="min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--danger-fond)] hover:brightness-110 border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5 shrink-0" />
-            <span>Supprimer</span>
-          </button>
-        </div>
-      </article>
-    );
-  };
-
   const handleQuickExportTranscriptionWord = async (t: TranscriptionRecord) => {
     if (exportingTranscriptionWordId || t.statut !== 'termine') return;
     setExportingTranscriptionWordId(t.id);
@@ -1608,6 +1675,165 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
             title={isPending ? 'Suppression indisponible pendant la transcription' : 'Supprimer'}
           >
             {deletingTranscriptionId === t.id ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Trash2 className="w-3.5 h-3.5" />
+            )}
+            <span>Supprimer</span>
+          </button>
+        </div>
+      </article>
+    );
+  };
+
+  const renderSpotCard = (spot: SpotRecord, showTypeBadge = false) => {
+    const isVideo = spot.type === 'video';
+    const hasSavedFile = Boolean(spot.fichier_chemin);
+    const sizeText = formatSpotFileSize(spot.fichier_taille_octets);
+    const formatText = getSpotDisplayFormat(spot);
+    const snippet = (spot.script || '').replace(/\s+/g, ' ').trim().slice(0, 110);
+
+    return (
+      <article
+        key={`spot-${spot.id}`}
+        className="bg-[var(--carte)] rounded-[16px] p-4 border border-[var(--bord)] hover:border-[var(--bord-fort)] transition flex flex-col justify-between gap-3 min-w-0"
+      >
+        <div className="min-w-0 space-y-2">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center shrink-0">
+              {isVideo ? <Film className="w-4 h-4" /> : <Radio className="w-4 h-4" />}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {showTypeBadge && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-doux)] text-[#8fb3ff] border border-[rgba(26,92,255,0.3)]">
+                    Spot pub
+                  </span>
+                )}
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[rgba(47,211,154,0.14)] text-[var(--ok)] border border-[rgba(47,211,154,0.3)]">
+                  {isVideo ? 'Spot vidéo' : 'Spot radio'}
+                </span>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--fond-2)] text-[var(--texte-doux)] border border-[var(--bord)]">
+                  {formatText}
+                </span>
+              </div>
+              <h4
+                className="text-sm font-bold text-[var(--texte)] truncate mt-1"
+                title={spot.titre}
+              >
+                {spot.titre}
+              </h4>
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--texte-doux)] mt-0.5">
+                <span
+                  className="inline-flex items-center gap-1"
+                  title={formatFrenchDate(spot.created_at)}
+                >
+                  <Clock className="w-3 h-3 text-[var(--texte-tres-discret)]" />
+                  {formatRelativeFrenchDate(spot.created_at)}
+                </span>
+                <span>·</span>
+                <span className="tabular-nums">
+                  {hasSavedFile && sizeText ? sizeText : 'Non enregistré'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {snippet && (
+            <p className="text-xs text-[var(--texte-doux)] italic line-clamp-2 leading-relaxed">
+              « {snippet} »
+            </p>
+          )}
+        </div>
+
+        <div className="pt-2.5 border-t border-[var(--bord)] flex flex-wrap items-center gap-1.5">
+          {hasSavedFile && (
+            <>
+              <button
+                type="button"
+                onClick={() => handlePlaySavedSpot(spot)}
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5" />
+                <span>Lire</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={downloadingSpotId === spot.id}
+                onClick={() => handleDownloadSavedSpot(spot)}
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50"
+              >
+                {downloadingSpotId === spot.id ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Download className="w-3.5 h-3.5" />
+                )}
+                <span>Télécharger</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={sharingSpotId === spot.id}
+                onClick={() => handleShareSavedSpot(spot)}
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[rgba(47,211,154,0.14)] hover:bg-[rgba(47,211,154,0.22)] border border-[rgba(47,211,154,0.35)] text-[var(--ok)] text-xs font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50"
+              >
+                {sharingSpotId === spot.id ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Share2 className="w-3.5 h-3.5" />
+                )}
+                <span>Partager</span>
+              </button>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={() => handleOpenSpotModal(spot)}
+            className={`min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] text-xs font-bold transition active:scale-95 cursor-pointer ${
+              hasSavedFile
+                ? 'bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)]'
+                : 'bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white'
+            }`}
+          >
+            <RotateCw className="w-3.5 h-3.5" />
+            <span>Refaire le montage</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setRenameSpotModal({
+                spot,
+                value: spot.titre,
+                saving: false
+              })
+            }
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-semibold transition active:scale-95 cursor-pointer"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+            <span>Renommer</span>
+          </button>
+
+          {onDuplicateSpot && (
+            <button
+              type="button"
+              onClick={() => onDuplicateSpot(spot)}
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-semibold transition active:scale-95 cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>Dupliquer</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            disabled={deletingSpotId === spot.id}
+            onClick={() => setConfirmDeleteSpot(spot)}
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--danger-fond)] hover:brightness-110 border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs font-semibold transition active:scale-95 cursor-pointer disabled:opacity-40"
+          >
+            {deletingSpotId === spot.id ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
               <Trash2 className="w-3.5 h-3.5" />
@@ -1816,7 +2042,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                 Historique des créations
               </h2>
               <p className="text-xs text-[var(--texte-doux)] mt-0.5">
-                Documents, médias, projets Motion et images
+                Documents, médias, spots pub et images
               </p>
             </div>
           </div>
@@ -1837,7 +2063,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                 Historique
               </h1>
               <p className="text-xs text-[var(--texte-doux)] mt-0.5">
-                Retrouve tous tes documents convertis, vidéos, voix, musiques, Motion et images
+                Retrouve tous tes documents convertis, vidéos, voix, musiques, spots pub et images
               </p>
             </div>
             <button
@@ -1928,7 +2154,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                   Aucune création pour le moment
                 </h3>
                 <p className="text-xs text-[var(--texte-doux)] max-w-sm mx-auto leading-relaxed">
-                  Crée une vidéo, une voix, une musique, un Motion, une image ou convertis un document pour tout retrouver ici.
+                  Crée une image, une vidéo, une voix, une musique, un spot pub ou convertis un document pour tout retrouver ici.
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                   <button
@@ -1959,11 +2185,11 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                     if (item.kind === 'media') {
                       return renderMediaCard(item.media, true);
                     }
-                    if (item.kind === 'motion') {
-                      return renderUnifiedMotionCard(item.project);
-                    }
                     if (item.kind === 'transcription') {
                       return renderTranscriptionCard(item.transcription, true);
+                    }
+                    if (item.kind === 'spot') {
+                      return renderSpotCard(item.spot, true);
                     }
                     return (
                       <ImageHistoryCard
@@ -1999,29 +2225,6 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                 )}
               </div>
             )
-          ) : section === 'motion' ? (
-            <div className="pb-4">
-              <MotionProjectsPanel
-                projects={motionProjects}
-                isLoading={loadingMotionProjects}
-                isLoadingMore={loadingMoreMotionProjects}
-                hasMore={hasMoreMotionProjects}
-                error={motionProjectsError}
-                onRetry={loadMotionProjects}
-                onLoadMore={handleLoadMoreMotion}
-                onReedit={(proj) => {
-                  if (onReeditMotionProject) {
-                    onReeditMotionProject(proj);
-                  } else {
-                    onGoToChat();
-                  }
-                }}
-                onDuplicate={handleDuplicateMotion}
-                onRename={handleRenameMotion}
-                onDelete={handleDeleteMotion}
-                variant="history"
-              />
-            </div>
           ) : section === 'videos' ? (
             renderMediaListSection(
               videoMedias,
@@ -2115,6 +2318,81 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                     onRequestDelete={() => setConfirmDeleteImage(img)}
                   />
                 ))}
+              </div>
+            )
+          ) : section === 'spots' ? (
+            loadingSpots ? (
+              <div className="py-16 flex flex-col items-center justify-center text-[var(--texte-doux)]">
+                <Loader2 className="w-8 h-8 animate-spin text-[var(--accent)] mb-2" />
+                <p className="text-sm font-medium">Chargement des spots…</p>
+              </div>
+            ) : spotsError ? (
+              <div className="py-12 px-4 text-center bg-[var(--carte)] rounded-[16px] border border-[var(--danger-bordure)] my-3 space-y-3">
+                <div className="w-12 h-12 rounded-[14px] bg-[var(--danger-fond)] text-[var(--erreur)] flex items-center justify-center mx-auto">
+                  <AlertCircle className="w-6 h-6" />
+                </div>
+                <h3 className="text-sm font-bold text-[var(--texte)]">{spotsError}</h3>
+                <button
+                  type="button"
+                  onClick={loadSpots}
+                  className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer"
+                >
+                  <RotateCw className="w-3.5 h-3.5" />
+                  <span>Réessayer</span>
+                </button>
+              </div>
+            ) : spots.length === 0 ? (
+              <div className="py-12 px-4 text-center bg-[var(--carte)] rounded-[16px] border border-[var(--bord)] my-3 space-y-3">
+                <div className="w-14 h-14 rounded-[16px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center mx-auto">
+                  <Megaphone className="w-7 h-7" />
+                </div>
+                <h3 className="font-title text-sm font-bold text-[var(--texte)]">
+                  Aucun spot publicitaire pour le moment
+                </h3>
+                <p className="text-xs text-[var(--texte-doux)] max-w-xs mx-auto leading-relaxed">
+                  Crée un spot radio ou vidéo dans Studio → Spot pub pour retrouver et réécouter tes mixages ici.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onTabChange?.('studio')}
+                  className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer"
+                >
+                  <Megaphone className="w-4 h-4" />
+                  <span>Aller au Studio</span>
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3 pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                  <span className="text-xs font-bold text-[var(--texte)]">
+                    Mes spots
+                  </span>
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-[var(--carte)] border border-[var(--bord)] text-[var(--texte-doux)] tabular-nums">
+                    {savedSpotsCount}/30 conservés
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                  {spots.map((sp) => renderSpotCard(sp, false))}
+
+                  {hasMoreSpots && (
+                    <div className="pt-2 pb-2 text-center md:col-span-2 xl:col-span-3">
+                      <button
+                        type="button"
+                        onClick={handleLoadMoreSpots}
+                        disabled={loadingMoreSpots}
+                        className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[var(--carte)] hover:bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte)] text-xs font-bold transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                      >
+                        {loadingMoreSpots ? (
+                          <Loader2 className="w-4 h-4 animate-spin text-[#8fb3ff]" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4 text-[var(--texte-doux)]" />
+                        )}
+                        <span>Voir plus</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             )
           ) : section === 'transcriptions' ? (
@@ -2412,54 +2690,6 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         </div>
       )}
 
-      {/* Confirmation suppression Motion depuis la vue Tout */}
-      {confirmDeleteMotion && (
-        <div
-          className="studio-modal-backdrop"
-          onClick={() => !isDeletingMotionId && setConfirmDeleteMotion(null)}
-        >
-          <div
-            className="studio-modal-shell bg-[var(--carte)] border-[var(--bord-fort)] shadow-2xl max-w-sm"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="p-6 text-center space-y-3">
-              <div className="w-12 h-12 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--erreur)] flex items-center justify-center mx-auto">
-                <Trash2 className="w-6 h-6" />
-              </div>
-
-              <h3 className="font-title text-base font-bold text-[var(--texte)]">
-                Supprimer ce projet Motion ?
-              </h3>
-              <p className="text-xs text-[var(--texte-doux)] leading-relaxed break-words">
-                Le projet «{' '}
-                <strong className="text-[var(--texte)]">{confirmDeleteMotion.nom}</strong> » sera
-                supprimé définitivement de ton historique.
-              </p>
-
-              <div className="pt-2 flex gap-2.5">
-                <button
-                  type="button"
-                  disabled={Boolean(isDeletingMotionId)}
-                  onClick={() => setConfirmDeleteMotion(null)}
-                  className="flex-1 min-h-[44px] py-2.5 rounded-[12px] border border-[var(--bord-fort)] bg-[var(--carte-2)] text-[var(--texte)] hover:bg-[var(--bord)] text-xs font-bold transition cursor-pointer disabled:opacity-50"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="button"
-                  disabled={Boolean(isDeletingMotionId)}
-                  onClick={handleConfirmDeleteMotion}
-                  className="flex-1 min-h-[44px] py-2.5 rounded-[12px] bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
-                >
-                  {isDeletingMotionId && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Supprimer</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Confirmation suppression image */}
       {confirmDeleteImage && (
         <div
@@ -2649,6 +2879,362 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                   className="flex-1 min-h-[44px] py-2.5 rounded-[12px] bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
                 >
                   {deletingTranscriptionId && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Supprimer</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Modale d'ouverture / mixage d'un spot */}
+      {openSpotModal && (
+        <div
+          className="studio-modal-backdrop"
+          onClick={() => setOpenSpotModal(null)}
+        >
+          <div
+            className="studio-modal-shell bg-[var(--carte)] border-[var(--bord-fort)] shadow-2xl max-w-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3.5 border-b border-[var(--bord)] flex items-center justify-between bg-[var(--fond-2)] shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="p-2 rounded-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] shrink-0">
+                  {openSpotModal.spot.type === 'video' ? (
+                    <Film className="w-4 h-4" />
+                  ) : (
+                    <Radio className="w-4 h-4" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-title text-sm font-bold text-[var(--texte)] truncate">
+                    {openSpotModal.spot.titre}
+                  </h3>
+                  <p className="text-[11px] text-[var(--texte-doux)]">
+                    {openSpotModal.spot.type === 'video' ? 'Spot vidéo' : 'Spot radio'} · Reconstitution en direct
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setOpenSpotModal(null)}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition cursor-pointer"
+                aria-label="Fermer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-[var(--fond)]">
+              {openSpotModal.loading ? (
+                <div className="py-12 flex flex-col items-center justify-center gap-3 text-[var(--texte-doux)]">
+                  <Loader2 className="w-7 h-7 animate-spin text-[var(--accent)]" />
+                  <p className="text-xs font-semibold">Chargement des pistes du spot…</p>
+                </div>
+              ) : openSpotModal.error || !openSpotModal.voixUrl || !openSpotModal.musiqueUrlA ? (
+                <div className="p-4 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-center space-y-3">
+                  <p className="text-xs font-semibold text-[var(--danger-texte)]">
+                    {openSpotModal.error || 'Les fichiers de ce spot sont introuvables.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenSpotModal(openSpotModal.spot)}
+                    className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-[12px] bg-[var(--accent)] text-white text-xs font-bold cursor-pointer"
+                  >
+                    <RotateCw className="w-3.5 h-3.5" />
+                    <span>Réessayer</span>
+                  </button>
+                </div>
+              ) : (
+                <SpotMixerPlayer
+                  mode={openSpotModal.spot.type}
+                  titre={openSpotModal.spot.titre}
+                  script={openSpotModal.spot.script}
+                  displayedScript={openSpotModal.spot.script}
+                  dico={openSpotModal.spot.config?.dico || []}
+                  voixUrl={openSpotModal.voixUrl}
+                  musiqueUrlA={openSpotModal.musiqueUrlA}
+                  musiqueUrlB={openSpotModal.musiqueUrlB}
+                  musiqueSource={openSpotModal.spot.musique_son_id ? 'custom' : 'ai'}
+                  musiqueDurationS={openSpotModal.musiqueDurationS}
+                  videoUrl={openSpotModal.videoUrl}
+                  videoClips={openSpotModal.videoClips}
+                  effetsAssets={openSpotModal.effetsAssets}
+                  hasMissingEffect={openSpotModal.hasMissingEffect}
+                  initialConfig={openSpotModal.spot.config}
+                  sourceFormat={openSpotModal.spot.config?.format_source}
+                  brandKit={loadBrandKit(user.id)}
+                  spotRecord={openSpotModal.spot}
+                  userId={user.id}
+                  cibleDureeS={openSpotModal.spot.config?.duree_visee}
+                  onSpotUpdated={(updated) => {
+                    setSpots((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+                    setOpenSpotModal((prev) =>
+                      prev && prev.spot.id === updated.id ? { ...prev, spot: updated } : prev
+                    );
+                    void fetchSavedSpotsCount().then(setSavedSpotsCount);
+                  }}
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Lecteur direct du spot enregistré (URL signée 1 h) */}
+      {spotPlayModal && (
+        <div
+          className="studio-modal-backdrop"
+          onClick={() => setSpotPlayModal(null)}
+        >
+          <div
+            className="studio-modal-shell bg-[var(--carte)] border-[var(--bord-fort)] shadow-2xl max-w-lg"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3.5 border-b border-[var(--bord)] flex items-center justify-between bg-[var(--fond-2)] shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="p-2 rounded-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] shrink-0">
+                  {spotPlayModal.spot.type === 'video' ? (
+                    <Film className="w-4 h-4" />
+                  ) : (
+                    <Radio className="w-4 h-4" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-title text-sm font-bold text-[var(--texte)] truncate">
+                    {spotPlayModal.spot.titre}
+                  </h3>
+                  <p className="text-[11px] text-[var(--texte-doux)]">
+                    {spotPlayModal.spot.type === 'video' ? 'Spot vidéo' : 'Spot radio'} ·{' '}
+                    {getSpotDisplayFormat(spotPlayModal.spot)}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSpotPlayModal(null)}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition cursor-pointer"
+                aria-label="Fermer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 bg-[var(--fond)] space-y-3">
+              {spotPlayModal.loading ? (
+                <div className="py-10 flex flex-col items-center justify-center gap-3 text-[var(--texte-doux)]">
+                  <Loader2 className="w-7 h-7 animate-spin text-[var(--accent)]" />
+                  <p className="text-xs font-semibold">Préparation de la lecture…</p>
+                </div>
+              ) : spotPlayModal.error || !spotPlayModal.signedUrl ? (
+                <div className="p-4 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-center space-y-2">
+                  <p className="text-xs font-semibold text-[var(--danger-texte)]">
+                    {spotPlayModal.error || 'Lecture impossible.'}
+                  </p>
+                </div>
+              ) : spotPlayModal.spot.type === 'video' ? (
+                <video
+                  controls
+                  autoPlay
+                  playsInline
+                  src={spotPlayModal.signedUrl}
+                  className="w-full max-h-[60vh] rounded-[12px] bg-black"
+                />
+              ) : (
+                <audio controls autoPlay src={spotPlayModal.signedUrl} className="w-full" />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modale Renommer un spot */}
+      {renameSpotModal && (
+        <div
+          className="studio-modal-backdrop"
+          onClick={() => !renameSpotModal.saving && setRenameSpotModal(null)}
+        >
+          <div
+            className="studio-modal-shell bg-[var(--carte)] border-[var(--bord-fort)] shadow-2xl max-w-sm"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5 space-y-3.5">
+              <h3 className="font-title text-base font-bold text-[var(--texte)]">
+                Renommer ce spot
+              </h3>
+              <input
+                type="text"
+                maxLength={80}
+                value={renameSpotModal.value}
+                disabled={renameSpotModal.saving}
+                onChange={(e) =>
+                  setRenameSpotModal((prev) =>
+                    prev ? { ...prev, value: e.target.value, error: undefined } : prev
+                  )
+                }
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void handleConfirmRenameSpot();
+                  }
+                }}
+                className="w-full min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--fond)] border border-[var(--bord)] text-base text-[var(--texte)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                autoFocus
+              />
+              {renameSpotModal.error && (
+                <p className="text-xs text-[var(--danger-texte)]">{renameSpotModal.error}</p>
+              )}
+              <div className="flex gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={renameSpotModal.saving}
+                  onClick={() => setRenameSpotModal(null)}
+                  className="flex-1 min-h-[44px] py-2.5 rounded-[12px] border border-[var(--bord-fort)] bg-[var(--carte-2)] text-[var(--texte)] hover:bg-[var(--bord)] text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  disabled={renameSpotModal.saving}
+                  onClick={() => void handleConfirmRenameSpot()}
+                  className="flex-1 min-h-[44px] py-2.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
+                >
+                  {renameSpotModal.saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Enregistrer</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modale Partager par lien (7 jours) */}
+      {shareSpotModal && (
+        <div
+          className="studio-modal-backdrop"
+          onClick={() => setShareSpotModal(null)}
+        >
+          <div
+            className="studio-modal-shell bg-[var(--carte)] border-[var(--bord-fort)] shadow-2xl max-w-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5 space-y-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-title text-base font-bold text-[var(--texte)]">
+                  Partager « {shareSpotModal.spot.titre} »
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShareSpotModal(null)}
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] cursor-pointer"
+                  aria-label="Fermer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-3 rounded-[12px] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] text-xs text-[var(--avertissement-texte)] flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-[var(--alerte)] shrink-0 mt-0.5" />
+                <span>
+                  Toute personne qui a ce lien peut écouter ou voir ce spot pendant 7 jours.
+                </span>
+              </div>
+
+              {shareSpotModal.loading ? (
+                <div className="py-6 flex items-center justify-center gap-2 text-xs text-[var(--texte-doux)]">
+                  <Loader2 className="w-4 h-4 animate-spin text-[var(--accent)]" />
+                  <span>Création du lien temporaire…</span>
+                </div>
+              ) : shareSpotModal.error || !shareSpotModal.signedUrl ? (
+                <p className="text-xs text-[var(--danger-texte)]">
+                  {shareSpotModal.error || 'Impossible de créer le lien de partage.'}
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  <input
+                    type="text"
+                    readOnly
+                    value={shareSpotModal.signedUrl}
+                    onFocus={(e) => e.currentTarget.select()}
+                    className="w-full min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--fond)] border border-[var(--bord)] text-base text-[var(--texte-doux)] select-all"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!shareSpotModal.signedUrl) return;
+                      try {
+                        await navigator.clipboard.writeText(shareSpotModal.signedUrl);
+                        setShareSpotModal((prev) =>
+                          prev ? { ...prev, copied: true } : prev
+                        );
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                    className="w-full min-h-[44px] px-4 py-2.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    {shareSpotModal.copied ? (
+                      <>
+                        <Check className="w-4 h-4" />
+                        <span>Lien copié !</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-4 h-4" />
+                        <span>Copier le lien</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation suppression spot (supprime le fichier enregistré + la ligne spots, pas les médias sources) */}
+      {confirmDeleteSpot && (
+        <div
+          className="studio-modal-backdrop"
+          onClick={() => !deletingSpotId && setConfirmDeleteSpot(null)}
+        >
+          <div
+            className="studio-modal-shell bg-[var(--carte)] border-[var(--bord-fort)] shadow-2xl max-w-sm"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-6 text-center space-y-3">
+              <div className="w-12 h-12 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--erreur)] flex items-center justify-center mx-auto">
+                <Trash2 className="w-6 h-6" />
+              </div>
+
+              <h3 className="font-title text-base font-bold text-[var(--texte)]">
+                Supprimer ce spot ?
+              </h3>
+              <p className="text-xs text-[var(--texte-doux)] leading-relaxed break-words">
+                Le spot «{' '}
+                <strong className="text-[var(--texte)]">{confirmDeleteSpot.titre}</strong> »
+                {confirmDeleteSpot.fichier_chemin
+                  ? ' et son fichier enregistré seront supprimés définitivement.'
+                  : ' sera retiré de tes spots.'}{' '}
+                La voix, la musique et la vidéo d&apos;origine restent disponibles séparément dans ton historique.
+              </p>
+
+              <div className="pt-2 flex gap-2.5">
+                <button
+                  type="button"
+                  disabled={Boolean(deletingSpotId)}
+                  onClick={() => setConfirmDeleteSpot(null)}
+                  className="flex-1 min-h-[44px] py-2.5 rounded-[12px] border border-[var(--bord-fort)] bg-[var(--carte-2)] text-[var(--texte)] hover:bg-[var(--bord)] text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(deletingSpotId)}
+                  onClick={() => executeDeleteSpot(confirmDeleteSpot)}
+                  className="flex-1 min-h-[44px] py-2.5 rounded-[12px] bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
+                >
+                  {deletingSpotId && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>Supprimer</span>
                 </button>
               </div>

@@ -15,7 +15,8 @@ import {
   Palette,
   Upload,
   Loader2,
-  ArrowLeft
+  ArrowLeft,
+  Music
 } from 'lucide-react';
 import type { UserProfile, AppTab, StudioMediaType } from '../types';
 import type { ImageCreationMode, ImageQualityTier } from './studio/studioUtils';
@@ -40,6 +41,9 @@ const FormGeneratorTool = React.lazy(() =>
 const MesModelesTool = React.lazy(() =>
   import('./MesModelesTool').then((m) => ({ default: m.MesModelesTool }))
 );
+const MesSonsTool = React.lazy(() =>
+  import('./MesSonsTool').then((m) => ({ default: m.MesSonsTool }))
+);
 import { BottomNav } from './BottomNav';
 import { VisoraxLogo } from './VisoraxLogo';
 
@@ -52,7 +56,8 @@ export type ToolsScreenToolId =
   | 'lettre'
   | 'invoice'
   | 'form'
-  | 'modeles';
+  | 'modeles'
+  | 'sons';
 
 interface ToolsScreenProps {
   user: UserProfile;
@@ -309,6 +314,17 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({
     return (
       <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden bg-[var(--fond)] text-[var(--texte)] select-none">
         <PdfSplitTool onBack={() => setCurrentTool('hub')} />
+        {renderMobileFooter()}
+      </div>
+    );
+  }
+
+  if (currentTool === 'sons') {
+    return (
+      <div className="flex-1 min-h-0 flex flex-col h-full w-full max-w-full min-w-0 overflow-hidden bg-[var(--fond)] text-[var(--texte)] select-none">
+        <React.Suspense fallback={fallbackSpinner}>
+          <MesSonsTool user={user} onBack={() => setCurrentTool('hub')} />
+        </React.Suspense>
         {renderMobileFooter()}
       </div>
     );
@@ -632,6 +648,34 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({
               </p>
             </div>
             <div className="mt-3 flex items-center gap-1 text-xs font-semibold text-[var(--avertissement-texte)]">
+              <span>Ouvrir</span>
+              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </div>
+          </button>
+
+          {/* 9. Mes sons (musiques & effets sonores privés) */}
+          <button
+            type="button"
+            onClick={() => setCurrentTool('sons')}
+            className="p-4 rounded-[14px] bg-[var(--carte)] border border-indigo-500/35 hover:border-indigo-400/70 text-left transition active:scale-[0.98] cursor-pointer flex flex-col justify-between group min-h-[148px]"
+          >
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <div className="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition">
+                  <Music className="w-5 h-5" />
+                </div>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 uppercase tracking-wide">
+                  Gratuit
+                </span>
+              </div>
+              <h3 className="font-title text-sm font-bold text-[var(--texte)] leading-snug">
+                Mes sons
+              </h3>
+              <p className="text-xs text-[var(--texte-doux)] mt-1 leading-relaxed line-clamp-2">
+                Importe tes propres musiques et effets sonores pour tes spots publicitaires.
+              </p>
+            </div>
+            <div className="mt-3 flex items-center gap-1 text-xs font-semibold text-indigo-300">
               <span>Ouvrir</span>
               <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
             </div>

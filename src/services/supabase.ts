@@ -3101,342 +3101,6 @@ export async function deleteImageRecord(
 }
 
 // ============================================================================
-// PROJETS MOTION (Table Supabase `projets_motion`)
-// ============================================================================
-
-const LOCAL_MOTION_PROJECTS_KEY = 'visorax_demo_projets_motion';
-
-function sanitizeMotionNom(nom: string): string {
-  const cleaned = (typeof nom === 'string' ? nom : String(nom ?? ''))
-    .replace(/\s+/g, ' ')
-    .trim();
-  return (cleaned || 'Projet Motion').slice(0, 80);
-}
-
-function sanitizeMotionDuree(duree: number): number {
-  const num = Number(duree);
-  if (!Number.isFinite(num)) return 5;
-  return Math.min(15, Math.max(3, Math.round(num)));
-}
-
-function sanitizeMotionConfig(
-  config: import('../types').MotionProjectConfig
-): import('../types').MotionProjectConfig {
-  const cleanValeurs: Record<string, string> = {};
-  if (config.valeurs && typeof config.valeurs === 'object') {
-    Object.entries(config.valeurs).forEach(([k, v]) => {
-      if (typeof v === 'string' || typeof v === 'number') {
-        cleanValeurs[k] = String(v);
-      }
-    });
-  }
-
-  const out: import('../types').MotionProjectConfig = {
-    version: 1,
-    ...(config.fondType === 'uni' || config.fondType === 'degrade'
-      ? { fondType: config.fondType }
-      : {}),
-    ...(typeof config.couleurFond1 === 'string'
-      ? { couleurFond1: config.couleurFond1 }
-      : {}),
-    ...(typeof config.couleurFond2 === 'string'
-      ? { couleurFond2: config.couleurFond2 }
-      : {}),
-    ...(typeof config.angleDegrade === 'number' && Number.isFinite(config.angleDegrade)
-      ? { angleDegrade: config.angleDegrade }
-      : {}),
-    ...(typeof config.couleurTexte === 'string'
-      ? { couleurTexte: config.couleurTexte }
-      : {}),
-    ...(typeof config.couleurAccent === 'string'
-      ? { couleurAccent: config.couleurAccent }
-      : {}),
-    ...(typeof config.police === 'string' ? { police: config.police } : {}),
-    valeurs: cleanValeurs,
-    ...(config.logo_requis === true ? { logo_requis: true } : {})
-  };
-
-  // Vérifier la limite de 20 000 caractères
-  const jsonStr = JSON.stringify(out);
-  if (jsonStr.length > 20000) {
-    throw new Error('La configuration du projet dépasse la taille maximale autorisée.');
-  }
-  return out;
-}
-
-export async function fetchMotionProjects(
-  offset: number = 0,
-  pageSize: number = 20
-): Promise<{
-  data: import('../types').MotionProjectRecord[];
-  hasMore: boolean;
-  error?: string;
-}> {
-  if (isSupabaseReady() && supabaseClient) {
-    try {
-      const start = Math.max(0, offset);
-      const end = start + pageSize - 1;
-      const { data, error, count } = await supabaseClient
-        .from('projets_motion')
-        .select('id, modele, nom, format, duree, config, created_at', { count: 'exact' })
-        .order('created_at', { ascending: false })
-        .range(start, end);
-
-      if (error) {
-        return {
-          data: [],
-          hasMore: false,
-          error: 'Impossible de charger tes projets Motion.'
-        };
-      }
-
-      const rows = Array.isArray(data)
-        ? (data as import('../types').MotionProjectRecord[])
-        : [];
-      const hasMore =
-        typeof count === 'number'
-          ? start + rows.length < count
-          : rows.length === pageSize;
-
-      return { data: rows, hasMore };
-    } catch {
-      return {
-        data: [],
-        hasMore: false,
-        error: 'Impossible de charger tes projets Motion.'
-      };
-    }
-  }
-
-  // Fallback local uniquement si Supabase n'est pas configuré
-  try {
-    const raw = localStorage.getItem(LOCAL_MOTION_PROJECTS_KEY);
-    const all: import('../types').MotionProjectRecord[] = raw ? JSON.parse(raw) : [];
-    const sorted = [...all].sort(
-      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    );
-    const slice = sorted.slice(offset, offset + pageSize);
-    return {
-      data: slice,
-      hasMore: offset + slice.length < sorted.length
-    };
-  } catch {
-    return { data: [], hasMore: false };
-  }
-}
-
-export async function insertMotionProject(input: {
-  modele: string;
-  nom: string;
-  format: '9:16' | '1:1' | '16:9';
-  duree: number;
-  config: import('../types').MotionProjectConfig;
-}): Promise<{
-  id?: string;
-  project?: import('../types').MotionProjectRecord;
-  error?: string;
-}> {
-  let cleanConfig: import('../types').MotionProjectConfig;
-  try {
-    cleanConfig = sanitizeMotionConfig(input.config);
-  } catch (err: any) {
-    return { error: err?.message || 'Configuration invalide.' };
-  }
-
-  const cleanNom = sanitizeMotionNom(input.nom);
-  const cleanDuree = sanitizeMotionDuree(input.duree);
-
-  if (isSupabaseReady() && supabaseClient) {
-    try {
-      // NE JAMAIS fournir user_id : rempli automatiquement côté base/RLS
-      const { data, error } = await supabaseClient
-        .from('projets_motion')
-        .insert({
-          modele: input.modele,
-          nom: cleanNom,
-          format: input.format,
-          duree: cleanDuree,
-          config: cleanConfig
-        })
-        .select('id, modele, nom, format, duree, config, created_at')
-        .single();
-
-      if (error || !data?.id) {
-        return { error: error?.message || 'Sauvegarde impossible.' };
-      }
-      return {
-        id: data.id,
-        project: data as import('../types').MotionProjectRecord
-      };
-    } catch (err: any) {
-      return { error: err?.message || 'Sauvegarde impossible.' };
-    }
-  }
-
-  // Fallback local uniquement si Supabase n'est pas configuré
-  const now = new Date().toISOString();
-  const created: import('../types').MotionProjectRecord = {
-    id:
-      typeof crypto !== 'undefined' && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `motion_${Date.now()}`,
-    modele: input.modele,
-    nom: cleanNom,
-    format: input.format,
-    duree: cleanDuree,
-    config: cleanConfig,
-    created_at: now,
-    updated_at: now
-  };
-  try {
-    const raw = localStorage.getItem(LOCAL_MOTION_PROJECTS_KEY);
-    const list: import('../types').MotionProjectRecord[] = raw ? JSON.parse(raw) : [];
-    const next = [created, ...list].slice(0, 100);
-    localStorage.setItem(LOCAL_MOTION_PROJECTS_KEY, JSON.stringify(next));
-  } catch {
-    // ignore
-  }
-  return { id: created.id, project: created };
-}
-
-export async function updateMotionProject(
-  id: string,
-  input: {
-    nom: string;
-    format: '9:16' | '1:1' | '16:9';
-    duree: number;
-    config: import('../types').MotionProjectConfig;
-  }
-): Promise<{
-  project?: import('../types').MotionProjectRecord;
-  error?: string;
-}> {
-  if (!id) return { error: 'Identifiant du projet manquant.' };
-
-  let cleanConfig: import('../types').MotionProjectConfig;
-  try {
-    cleanConfig = sanitizeMotionConfig(input.config);
-  } catch (err: any) {
-    return { error: err?.message || 'Configuration invalide.' };
-  }
-
-  const cleanNom = sanitizeMotionNom(input.nom);
-  const cleanDuree = sanitizeMotionDuree(input.duree);
-
-  if (isSupabaseReady() && supabaseClient) {
-    try {
-      const { data, error } = await supabaseClient
-        .from('projets_motion')
-        .update({
-          nom: cleanNom,
-          format: input.format,
-          duree: cleanDuree,
-          config: cleanConfig
-        })
-        .eq('id', id)
-        .select('id, modele, nom, format, duree, config, created_at')
-        .single();
-
-      if (error || !data) {
-        return { error: error?.message || 'Mise à jour impossible.' };
-      }
-      return { project: data as import('../types').MotionProjectRecord };
-    } catch (err: any) {
-      return { error: err?.message || 'Mise à jour impossible.' };
-    }
-  }
-
-  try {
-    const raw = localStorage.getItem(LOCAL_MOTION_PROJECTS_KEY);
-    const list: import('../types').MotionProjectRecord[] = raw ? JSON.parse(raw) : [];
-    let updatedItem: import('../types').MotionProjectRecord | undefined;
-    const next = list.map((p) => {
-      if (p.id !== id) return p;
-      updatedItem = {
-        ...p,
-        nom: cleanNom,
-        format: input.format,
-        duree: cleanDuree,
-        config: cleanConfig,
-        updated_at: new Date().toISOString()
-      };
-      return updatedItem;
-    });
-    localStorage.setItem(LOCAL_MOTION_PROJECTS_KEY, JSON.stringify(next));
-    return updatedItem ? { project: updatedItem } : { error: 'Projet introuvable.' };
-  } catch {
-    return { error: 'Mise à jour impossible.' };
-  }
-}
-
-export async function renameMotionProject(
-  id: string,
-  nom: string
-): Promise<{ nom?: string; error?: string }> {
-  const cleanNom = nom.replace(/\s+/g, ' ').trim();
-  if (!cleanNom || cleanNom.length > 80) {
-    return { error: 'Le nom doit contenir entre 1 et 80 caractères.' };
-  }
-
-  if (isSupabaseReady() && supabaseClient) {
-    try {
-      const { error } = await supabaseClient
-        .from('projets_motion')
-        .update({ nom: cleanNom })
-        .eq('id', id);
-
-      if (error) {
-        return { error: error.message };
-      }
-      return { nom: cleanNom };
-    } catch (err: any) {
-      return { error: err?.message || 'Renommage impossible.' };
-    }
-  }
-
-  try {
-    const raw = localStorage.getItem(LOCAL_MOTION_PROJECTS_KEY);
-    const list: import('../types').MotionProjectRecord[] = raw ? JSON.parse(raw) : [];
-    const next = list.map((p) => (p.id === id ? { ...p, nom: cleanNom } : p));
-    localStorage.setItem(LOCAL_MOTION_PROJECTS_KEY, JSON.stringify(next));
-    return { nom: cleanNom };
-  } catch {
-    return { error: 'Renommage impossible.' };
-  }
-}
-
-export async function deleteMotionProject(
-  id: string
-): Promise<{ ok: boolean; error?: string }> {
-  if (!id) return { ok: false, error: 'Identifiant manquant.' };
-
-  if (isSupabaseReady() && supabaseClient) {
-    try {
-      const { error } = await supabaseClient
-        .from('projets_motion')
-        .delete()
-        .eq('id', id);
-      if (error) {
-        return { ok: false, error: error.message };
-      }
-      return { ok: true };
-    } catch (err: any) {
-      return { ok: false, error: err?.message || 'Suppression impossible.' };
-    }
-  }
-
-  try {
-    const raw = localStorage.getItem(LOCAL_MOTION_PROJECTS_KEY);
-    const list: import('../types').MotionProjectRecord[] = raw ? JSON.parse(raw) : [];
-    const next = list.filter((p) => p.id !== id);
-    localStorage.setItem(LOCAL_MOTION_PROJECTS_KEY, JSON.stringify(next));
-    return { ok: true };
-  } catch {
-    return { ok: false, error: 'Suppression impossible.' };
-  }
-}
-
-// ============================================================================
 // TRANSCRIPTION AUDIO -> TEXTE (Fonction "transcrire", table "transcriptions", bucket "audios")
 // ============================================================================
 
@@ -3805,6 +3469,724 @@ export async function deleteTranscriptionRecord(
     return { ok: false, error: err?.message || 'Suppression impossible.' };
   }
 }
+
+export async function fetchUserSons(
+  genre?: import('../types').UserSonGenre
+): Promise<{ data: import('../types').UserSonRecord[]; error?: string }> {
+  const client = getSupabase();
+  if (!client) {
+    return { data: [], error: 'Service non connecté. Merci de te connecter.' };
+  }
+  const { listerSons } = await import('../spot/sons.js');
+  return listerSons(client, genre);
+}
+
+export async function getUserSonSignedUrl(
+  chemin: string
+): Promise<{ url: string | null; error?: string }> {
+  const client = getSupabase();
+  if (!client) {
+    return { url: null, error: 'Service non connecté. Merci de te connecter.' };
+  }
+  const { urlSon } = await import('../spot/sons.js');
+  return urlSon(client, chemin);
+}
+
+export async function uploadUserSon(
+  userId: string,
+  fichier: File,
+  opts: {
+    genre: import('../types').UserSonGenre;
+    nom: string;
+    droitsConfirmes: boolean;
+    duree_s: number;
+  }
+): Promise<{ son?: import('../types').UserSonRecord; error?: string }> {
+  const client = getSupabase();
+  if (!client) {
+    return { error: 'Service non connecté. Merci de te connecter.' };
+  }
+  const { importerSon } = await import('../spot/sons.js');
+  return importerSon(client, userId, fichier, opts);
+}
+
+export async function deleteUserSon(
+  son: import('../types').UserSonRecord
+): Promise<{ ok: boolean; error?: string }> {
+  const client = getSupabase();
+  if (!client) {
+    return { ok: false, error: 'Service non connecté. Merci de te connecter.' };
+  }
+  const { supprimerSon } = await import('../spot/sons.js');
+  return supprimerSon(client, son);
+}
+
+// ============================================================================
+// SPOTS PUBLICITAIRES (TABLE `spots` + RÉSOLUTION DES MÉDIAS ASSOCIÉS)
+// ============================================================================
+
+export const SPOT_FINIS_BUCKET = 'spots_finis';
+export const SPOT_FINIS_MAX_BYTES = 40 * 1024 * 1024;
+export const SPOT_FINIS_MAX_FILES = 30;
+const SPOT_COLUMNS =
+  'id,type,titre,script,voix_media_id,musique_media_id,musique_son_id,video_media_id,config,fichier_chemin,fichier_taille_octets,format,created_at';
+
+export function sanitizeSpotConfigForDb(
+  raw: Partial<import('../types').SpotConfig> | undefined,
+  spotType: 'audio' | 'video'
+): import('../types').SpotConfig {
+  const cleanEffets = Array.isArray(raw?.effets)
+    ? raw.effets.slice(0, 8).map((ef) => ({
+        son_id: ef.son_id,
+        debut_s: ef.debut_s === 'apres_voix' ? ('apres_voix' as const) : Number(ef.debut_s) || 0,
+        niveau: Number(ef.niveau ?? 1)
+      }))
+    : [];
+
+  const cleanBuiltinEffets = Array.isArray(raw?.effets_integres)
+    ? raw.effets_integres
+        .slice(0, 8)
+        .map((ef) => ({
+          effet_id: String(ef.effet_id || ''),
+          debut_s: ef.debut_s === 'apres_voix' ? ('apres_voix' as const) : Number(ef.debut_s) || 0,
+          niveau: Number(ef.niveau ?? 1.2)
+        }))
+        .filter((ef) => Boolean(ef.effet_id))
+    : [];
+
+  const cleanSceneClips = Array.isArray(raw?.scene_clips)
+    ? raw.scene_clips
+        .filter((sc) => Boolean(sc?.media_id))
+        .map((sc) => ({
+          media_id: String(sc.media_id),
+          duree_voix_s: Number(sc.duree_voix_s) || 5,
+          duree_clip_s: Number(sc.duree_clip_s) || 5
+        }))
+    : [];
+
+  const cleanDico = Array.isArray(raw?.dico)
+    ? raw.dico
+        .filter((pair) => Array.isArray(pair) && pair[0] && pair[1])
+        .slice(0, 60)
+        .map(([m, p]) => [String(m).slice(0, 60), String(p).slice(0, 80)] as [string, string])
+    : [];
+
+  const built: import('../types').SpotConfig = {
+    musique_niveau: raw?.musique_niveau ?? 0.9,
+    intro_s: raw?.intro_s ?? (spotType === 'audio' ? 2 : 0.6),
+    version: raw?.version === 'B' ? 'B' : 'A',
+    ...(typeof raw?.cible_lufs === 'number' ? { cible_lufs: raw.cible_lufs } : {}),
+    ...(typeof raw?.duree_cible_s === 'number' ? { duree_cible_s: raw.duree_cible_s } : {}),
+    ...(typeof raw?.duree_visee === 'number' ? { duree_visee: raw.duree_visee } : {}),
+    ...(typeof raw?.musique_decalage_s === 'number'
+      ? { musique_decalage_s: raw.musique_decalage_s }
+      : {}),
+    ...(typeof raw?.voix === 'string' && raw.voix.trim()
+      ? { voix: raw.voix.trim().slice(0, 60) }
+      : {}),
+    ...(typeof raw?.style_musical === 'string' && raw.style_musical.trim()
+      ? { style_musical: raw.style_musical.trim().slice(0, 60) }
+      : {}),
+    ...(cleanDico.length > 0 ? { dico: cleanDico } : {}),
+    ...(cleanEffets.length > 0 ? { effets: cleanEffets } : {}),
+    ...(cleanBuiltinEffets.length > 0 ? { effets_integres: cleanBuiltinEffets } : {}),
+    ...(cleanSceneClips.length > 0 ? { scene_clips: cleanSceneClips } : {}),
+    ...(raw?.format_source ? { format_source: raw.format_source } : {}),
+    ...(raw?.finition ? { finition: raw.finition } : {})
+  };
+
+  // Respect strict du plafond de 5000 caractères sur `config` JSON
+  if (JSON.stringify(built).length > 4950 && built.dico) {
+    const trimmed = [...built.dico];
+    while (trimmed.length > 0 && JSON.stringify({ ...built, dico: trimmed }).length > 4950) {
+      trimmed.pop();
+    }
+    if (trimmed.length > 0) built.dico = trimmed;
+    else delete built.dico;
+  }
+
+  return built;
+}
+
+export async function insertSpotRecord(input: {
+  type: 'audio' | 'video';
+  titre: string;
+  script: string;
+  voix_media_id: string;
+  musique_media_id?: string | null;
+  musique_son_id?: string | null;
+  video_media_id?: string | null;
+  format?: import('../types').SpotStoredFormat | null;
+  config: import('../types').SpotConfig;
+}): Promise<{ spot?: import('../types').SpotRecord; error?: string }> {
+  const client = getSupabase();
+  if (!client) {
+    return { error: 'Service non connecté. Merci de te connecter.' };
+  }
+
+  const hasMediaMusic = Boolean(input.musique_media_id);
+  const hasSonMusic = Boolean(input.musique_son_id);
+  if (hasMediaMusic === hasSonMusic) {
+    return {
+      error:
+        'Un spot doit utiliser exactement une source de musique (IA ou importée).'
+    };
+  }
+
+  const cleanTitre = input.titre.replace(/\s+/g, ' ').trim().slice(0, 80) || 'Mon spot';
+  const cleanScript = input.script.trim().slice(0, 5000);
+
+  if (input.type === 'video' && !input.video_media_id) {
+    return { error: 'Identifiant vidéo manquant pour le spot vidéo.' };
+  }
+
+  try {
+    const cleanConfig = sanitizeSpotConfigForDb(input.config, input.type);
+    const resolvedFormat: import('../types').SpotStoredFormat =
+      input.format ||
+      (input.type === 'audio'
+        ? 'audio'
+        : cleanConfig.finition?.format || cleanConfig.format_source || '9:16');
+
+    const payload: Record<string, any> = {
+      type: input.type,
+      titre: cleanTitre,
+      script: cleanScript,
+      voix_media_id: input.voix_media_id,
+      ...(hasMediaMusic
+        ? { musique_media_id: input.musique_media_id }
+        : { musique_son_id: input.musique_son_id }),
+      format: resolvedFormat,
+      config: cleanConfig
+    };
+
+    if (input.type === 'video' && input.video_media_id) {
+      payload.video_media_id = input.video_media_id;
+    }
+
+    const { data, error } = await client
+      .from('spots')
+      .insert(payload)
+      .select(SPOT_COLUMNS)
+      .single();
+
+    if (error || !data) {
+      return { error: "Impossible d'enregistrer le spot." };
+    }
+
+    return { spot: data as import('../types').SpotRecord };
+  } catch {
+    return { error: "Impossible d'enregistrer le spot." };
+  }
+}
+
+export async function fetchSpotsHistory(
+  offset = 0,
+  limit = 30
+): Promise<{
+  data: import('../types').SpotRecord[];
+  hasMore: boolean;
+  error?: string;
+}> {
+  const client = getSupabase();
+  if (!client) {
+    return { data: [], hasMore: false };
+  }
+
+  try {
+    const start = Math.max(0, offset);
+    const end = start + Math.max(1, limit) - 1;
+
+    const { data, error } = await client
+      .from('spots')
+      .select(SPOT_COLUMNS)
+      .order('created_at', { ascending: false })
+      .range(start, end);
+
+    if (error) {
+      return { data: [], hasMore: false, error: 'Impossible de charger tes spots.' };
+    }
+
+    const rows = Array.isArray(data)
+      ? (data as import('../types').SpotRecord[])
+      : [];
+
+    return {
+      data: rows,
+      hasMore: rows.length === limit
+    };
+  } catch {
+    return {
+      data: [],
+      hasMore: false,
+      error: 'Impossible de charger tes spots.'
+    };
+  }
+}
+
+export async function fetchSavedSpotsCount(): Promise<number> {
+  const client = getSupabase();
+  if (!client) return 0;
+
+  try {
+    const { count, error } = await client
+      .from('spots')
+      .select('id', { count: 'exact', head: true })
+      .not('fichier_chemin', 'is', null);
+
+    if (error || typeof count !== 'number') return 0;
+    return count;
+  } catch {
+    return 0;
+  }
+}
+
+export async function updateSpotRecord(
+  spotId: string,
+  spotType: 'audio' | 'video',
+  patch: {
+    titre?: string;
+    script?: string;
+    config?: import('../types').SpotConfig;
+    fichier_chemin?: string | null;
+    fichier_taille_octets?: number | null;
+    format?: import('../types').SpotStoredFormat;
+  }
+): Promise<{ spot?: import('../types').SpotRecord; error?: string }> {
+  const client = getSupabase();
+  if (!client || !spotId) {
+    return { error: 'Client indisponible.' };
+  }
+
+  try {
+    // Seuls ces champs sont modifiables côté serveur (jamais type ni *_media_id)
+    const updatePayload: Record<string, any> = {};
+    if (typeof patch.titre === 'string') {
+      const clean = patch.titre.replace(/\s+/g, ' ').trim().slice(0, 80);
+      if (!clean) return { error: 'Le titre ne peut pas être vide.' };
+      updatePayload.titre = clean;
+    }
+    if (typeof patch.script === 'string') {
+      updatePayload.script = patch.script.trim().slice(0, 5000);
+    }
+    if (patch.config) {
+      updatePayload.config = sanitizeSpotConfigForDb(patch.config, spotType);
+    }
+    if (patch.fichier_chemin !== undefined) {
+      updatePayload.fichier_chemin = patch.fichier_chemin;
+    }
+    if (patch.fichier_taille_octets !== undefined) {
+      updatePayload.fichier_taille_octets = patch.fichier_taille_octets;
+    }
+    if (patch.format !== undefined) {
+      updatePayload.format = patch.format;
+    }
+
+    const { data, error } = await client
+      .from('spots')
+      .update(updatePayload)
+      .eq('id', spotId)
+      .select(SPOT_COLUMNS)
+      .single();
+
+    if (error || !data) {
+      return { error: 'Impossible de mettre à jour ce spot.' };
+    }
+
+    return { spot: data as import('../types').SpotRecord };
+  } catch {
+    return { error: 'Impossible de mettre à jour ce spot.' };
+  }
+}
+
+export async function saveSpotFinishedFile(input: {
+  spotId: string;
+  spotType: 'audio' | 'video';
+  userId: string;
+  fileBlob: Blob;
+  ext: 'mp3' | 'wav' | 'mp4';
+  format: import('../types').SpotStoredFormat;
+  titre?: string;
+  config?: import('../types').SpotConfig;
+  previousPath?: string | null;
+}): Promise<{
+  spot?: import('../types').SpotRecord;
+  quotaExceeded?: boolean;
+  error?: string;
+}> {
+  const client = getSupabase();
+  if (!client || !input.spotId || !input.userId) {
+    return { error: 'Session utilisateur requise pour enregistrer ce spot.' };
+  }
+
+  if (input.fileBlob.size <= 0) {
+    return { error: 'Le fichier généré est vide.' };
+  }
+
+  if (input.fileBlob.size > SPOT_FINIS_MAX_BYTES) {
+    return {
+      error:
+        'Le fichier dépasse 40 Mo. Choisis la qualité légère ou le format MP3 avant d’enregistrer.'
+    };
+  }
+
+  const contentType =
+    input.ext === 'mp4'
+      ? 'video/mp4'
+      : input.ext === 'wav'
+      ? 'audio/wav'
+      : 'audio/mpeg';
+
+  try {
+    // Vérification préventive du quota de 30 spots enregistrés
+    if (!input.previousPath) {
+      const savedCount = await fetchSavedSpotsCount();
+      if (savedCount >= SPOT_FINIS_MAX_FILES) {
+        return {
+          quotaExceeded: true,
+          error: 'Tu gardes déjà 30 spots. Supprime-en un pour en ajouter un autre.'
+        };
+      }
+    }
+
+    const uuid =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const storagePath = `${input.userId}/${uuid}.${input.ext}`;
+
+    const { error: uploadError } = await client.storage
+      .from(SPOT_FINIS_BUCKET)
+      .upload(storagePath, input.fileBlob, {
+        contentType,
+        upsert: false
+      });
+
+    if (uploadError) {
+      const rawMsg = String(uploadError.message || '').toLowerCase();
+      const statusCode = (uploadError as any).statusCode || (uploadError as any).status;
+      const savedCount = await fetchSavedSpotsCount();
+      if (
+        savedCount >= SPOT_FINIS_MAX_FILES ||
+        rawMsg.includes('quota') ||
+        rawMsg.includes('30') ||
+        rawMsg.includes('limit') ||
+        rawMsg.includes('maximum') ||
+        statusCode === 403 ||
+        statusCode === '403'
+      ) {
+        return {
+          quotaExceeded: true,
+          error: 'Tu gardes déjà 30 spots. Supprime-en un pour en ajouter un autre.'
+        };
+      }
+      return { error: "Impossible d'enregistrer le fichier dans ton historique." };
+    }
+
+    const updateRes = await updateSpotRecord(input.spotId, input.spotType, {
+      ...(input.titre ? { titre: input.titre } : {}),
+      ...(input.config ? { config: input.config } : {}),
+      fichier_chemin: storagePath,
+      fichier_taille_octets: input.fileBlob.size,
+      format: input.format
+    });
+
+    if (updateRes.error || !updateRes.spot) {
+      await client.storage.from(SPOT_FINIS_BUCKET).remove([storagePath]).catch(() => {});
+      return { error: updateRes.error || "Impossible d'enregistrer le spot dans l'historique." };
+    }
+
+    if (input.previousPath && input.previousPath !== storagePath) {
+      await client.storage.from(SPOT_FINIS_BUCKET).remove([input.previousPath]).catch(() => {});
+    }
+
+    return { spot: updateRes.spot };
+  } catch {
+    return { error: "Impossible d'enregistrer le spot dans ton historique." };
+  }
+}
+
+export async function createSpotFinishedSignedUrl(
+  fichierChemin: string,
+  expiresInSeconds: number
+): Promise<{ signedUrl?: string; error?: string }> {
+  const client = getSupabase();
+  if (!client || !fichierChemin) {
+    return { error: 'Fichier introuvable.' };
+  }
+
+  try {
+    const { data, error } = await client.storage
+      .from(SPOT_FINIS_BUCKET)
+      .createSignedUrl(fichierChemin, expiresInSeconds);
+
+    if (error || !data?.signedUrl) {
+      return { error: 'Impossible de préparer la lecture de ce spot.' };
+    }
+
+    return { signedUrl: data.signedUrl };
+  } catch {
+    return { error: 'Impossible de préparer la lecture de ce spot.' };
+  }
+}
+
+export async function deleteSpotRecord(
+  id: string,
+  fichierChemin?: string | null
+): Promise<{ ok: boolean; error?: string }> {
+  const client = getSupabase();
+  if (!client || !id) {
+    return { ok: false, error: 'Client indisponible.' };
+  }
+
+  try {
+    if (fichierChemin) {
+      try {
+        await client.storage.from(SPOT_FINIS_BUCKET).remove([fichierChemin]);
+      } catch {
+        // Si le fichier n'existe plus, on supprime quand même la ligne
+      }
+    }
+
+    const { error } = await client.from('spots').delete().eq('id', id);
+    if (error) {
+      return { ok: false, error: 'Suppression impossible.' };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Suppression impossible.' };
+  }
+}
+
+export async function fetchSpotMediaSignedAssets(
+  spot: import('../types').SpotRecord
+): Promise<{
+  voixUrl?: string;
+  musiqueUrlA?: string;
+  musiqueUrlB?: string;
+  musiqueDurationS?: number;
+  videoUrl?: string;
+  videoClips?: import('../types').SpotVideoClip[];
+  effetsAssets?: import('../types').SpotEffectAsset[];
+  hasMissingEffect?: boolean;
+  error?: string;
+}> {
+  const client = getSupabase();
+  if (!client) {
+    return { error: 'Service non connecté. Merci de te connecter.' };
+  }
+
+  try {
+    const { urlSon } = await import('../spot/sons.js');
+    const { EFFETS } = await import('../spot/effets.js');
+    const mediaIds = [spot.voix_media_id];
+    if (spot.musique_media_id) {
+      mediaIds.push(spot.musique_media_id);
+    }
+    if (spot.type === 'video' && spot.video_media_id) {
+      mediaIds.push(spot.video_media_id);
+    }
+    const sceneClipConfigs =
+      spot.type === 'video' && Array.isArray(spot.config?.scene_clips)
+        ? spot.config.scene_clips
+        : [];
+    sceneClipConfigs.forEach((sc) => {
+      if (sc?.media_id && !mediaIds.includes(sc.media_id)) {
+        mediaIds.push(sc.media_id);
+      }
+    });
+
+    const { data, error } = await client
+      .from('medias')
+      .select('id,type,statut,fichier,options')
+      .in('id', mediaIds);
+
+    if (error) {
+      return { error: error.message || 'Impossible de retrouver les fichiers du spot.' };
+    }
+
+    const rows = Array.isArray(data) ? data : [];
+    const byId = new Map<string, any>(rows.map((r: any) => [r.id, r]));
+
+    const resolveSigned = async (mediaId: string): Promise<{ u1?: string; u2?: string }> => {
+      const row = byId.get(mediaId);
+      const fichier1 = row?.fichier || row?.options?.fichier;
+      const fichier2 = row?.options?.fichier_2;
+
+      let u1: string | undefined;
+      let u2: string | undefined;
+
+      if (fichier1) {
+        const res1 = await createMediaSignedUrl(String(fichier1));
+        u1 = res1.signedUrl;
+      }
+      if (fichier2) {
+        const res2 = await createMediaSignedUrl(String(fichier2));
+        u2 = res2.signedUrl;
+      }
+
+      if (!u1) {
+        const statusRes = await fetchMediaStatus(mediaId).catch(() => null);
+        if (statusRes?.url) u1 = statusRes.url;
+        if (!u2 && statusRes?.url_2) u2 = statusRes.url_2;
+      }
+
+      return { u1, u2 };
+    };
+
+    const sonIdsToFetch: string[] = [];
+    if (spot.musique_son_id) {
+      sonIdsToFetch.push(spot.musique_son_id);
+    }
+    const configEffects = Array.isArray(spot.config?.effets) ? spot.config.effets : [];
+    configEffects.forEach((ef) => {
+      if (ef?.son_id && !sonIdsToFetch.includes(ef.son_id)) {
+        sonIdsToFetch.push(ef.son_id);
+      }
+    });
+
+    const sonsMap = new Map<string, any>();
+    if (sonIdsToFetch.length > 0) {
+      const { data: sonsRows } = await client
+        .from('sons_utilisateur')
+        .select('id,nom,chemin,duree_s,genre')
+        .in('id', sonIdsToFetch);
+      if (Array.isArray(sonsRows)) {
+        sonsRows.forEach((row: any) => sonsMap.set(row.id, row));
+      }
+    }
+
+    const resolveCustomMusic = async (): Promise<{ u1?: string; dureeS?: number }> => {
+      if (!spot.musique_son_id) return {};
+      const sonRow = sonsMap.get(spot.musique_son_id);
+      if (!sonRow?.chemin) return {};
+      const signed = await urlSon(client, sonRow.chemin);
+      return {
+        u1: signed.url || undefined,
+        dureeS: typeof sonRow.duree_s === 'number' ? sonRow.duree_s : undefined
+      };
+    };
+
+    const [voixRes, musiqueAiRes, customMusicRes, videoRes, ...sceneVideoResList] =
+      await Promise.all([
+        resolveSigned(spot.voix_media_id),
+        spot.musique_media_id
+          ? resolveSigned(spot.musique_media_id)
+          : Promise.resolve({ u1: undefined, u2: undefined }),
+        spot.musique_son_id
+          ? resolveCustomMusic()
+          : Promise.resolve({ u1: undefined, dureeS: undefined }),
+        spot.type === 'video' && spot.video_media_id
+          ? resolveSigned(spot.video_media_id)
+          : Promise.resolve({ u1: undefined }),
+        ...sceneClipConfigs.map((sc) => resolveSigned(sc.media_id))
+      ]);
+
+    if (!voixRes.u1) {
+      return { error: 'Les médias de ce spot ont expiré, refais-le depuis le début' };
+    }
+
+    const finalMusiqueA = spot.musique_son_id ? customMusicRes.u1 : musiqueAiRes.u1;
+    const finalMusiqueB = spot.musique_son_id ? undefined : musiqueAiRes.u2;
+
+    if (!finalMusiqueA) {
+      return {
+        error: 'Les médias de ce spot ont expiré, refais-le depuis le début'
+      };
+    }
+
+    let resolvedVideoClips: import('../types').SpotVideoClip[] | undefined;
+    if (spot.type === 'video' && sceneClipConfigs.length > 0) {
+      const clips: import('../types').SpotVideoClip[] = [];
+      for (let i = 0; i < sceneClipConfigs.length; i++) {
+        const signedUrl = sceneVideoResList[i]?.u1;
+        if (!signedUrl) {
+          return { error: 'Les médias de ce spot ont expiré, refais-le depuis le début' };
+        }
+        clips.push({
+          url: signedUrl,
+          duree_voix_s: Number(sceneClipConfigs[i].duree_voix_s) || 5,
+          duree_clip_s: Number(sceneClipConfigs[i].duree_clip_s) || 5,
+          label: `Scène ${i + 1}`
+        });
+      }
+      resolvedVideoClips = clips;
+    }
+
+    if (spot.type === 'video' && !videoRes.u1 && (!resolvedVideoClips || resolvedVideoClips.length === 0)) {
+      return { error: 'Les médias de ce spot ont expiré, refais-le depuis le début' };
+    }
+
+    let hasMissingEffect = false;
+    const effetsAssets: import('../types').SpotEffectAsset[] = [];
+
+    const builtinEffects = Array.isArray(spot.config?.effets_integres)
+      ? spot.config.effets_integres
+      : [];
+    builtinEffects.forEach((ef, idx) => {
+      const meta = EFFETS.find((x) => x.id === ef.effet_id);
+      if (!meta) return;
+      effetsAssets.push({
+        id: `builtin-${ef.effet_id}-${idx}`,
+        son_id: `builtin:${ef.effet_id}`,
+        effet_id: ef.effet_id,
+        nom: meta.nom,
+        url: '',
+        debut_s: ef.debut_s,
+        apres_voix: ef.debut_s === 'apres_voix',
+        niveau: typeof ef.niveau === 'number' ? ef.niveau : 1.2
+      });
+    });
+
+    if (configEffects.length > 0) {
+      const signedEffects = await Promise.all(
+        configEffects.map(async (ef, idx) => {
+          const sonRow = ef?.son_id ? sonsMap.get(ef.son_id) : null;
+          if (!sonRow?.chemin) {
+            return null;
+          }
+          const signed = await urlSon(client, sonRow.chemin);
+          if (!signed.url) {
+            return null;
+          }
+          return {
+            id: `${ef.son_id}-${idx}`,
+            son_id: ef.son_id,
+            nom: String(sonRow.nom || 'Effet sonore'),
+            url: signed.url,
+            debut_s: ef.debut_s,
+            apres_voix: ef.debut_s === 'apres_voix',
+            niveau: typeof ef.niveau === 'number' ? ef.niveau : 1
+          } as import('../types').SpotEffectAsset;
+        })
+      );
+
+      for (const item of signedEffects) {
+        if (item) {
+          effetsAssets.push(item);
+        } else {
+          hasMissingEffect = true;
+        }
+      }
+    }
+
+    return {
+      voixUrl: voixRes.u1,
+      musiqueUrlA: finalMusiqueA,
+      musiqueUrlB: finalMusiqueB,
+      musiqueDurationS: customMusicRes.dureeS,
+      videoUrl: videoRes.u1 || resolvedVideoClips?.[0]?.url,
+      videoClips: resolvedVideoClips,
+      effetsAssets: effetsAssets.slice(0, 8),
+      hasMissingEffect
+    };
+  } catch (err: any) {
+    return {
+      error: err?.message || 'Impossible de préparer les fichiers du spot.'
+    };
+  }
+}
+
 
 
 

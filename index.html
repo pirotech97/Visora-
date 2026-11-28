@@ -2,15 +2,31 @@
 <html lang="fr" class="h-full bg-[#06101f] overflow-hidden">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      (function () {
+        try {
+          var NOUVEAU = "https://visorax.vercel.app";
+          var h = location.hostname;
+          var ancien = /\.run\.app$/.test(h) || /(^|\.)aistudio\.google\.com$/.test(h) || /\.googleusercontent\.com$/.test(h);
+          var dansApercu = window.self !== window.top;
+          var dev = location.search.indexOf("dev=1") !== -1 || sessionStorage.getItem("dev") === "1";
+          if (location.search.indexOf("dev=1") !== -1) sessionStorage.setItem("dev", "1");
+          if (ancien && !dansApercu && !dev && location.origin !== NOUVEAU) {
+            location.replace(NOUVEAU + location.pathname + location.search + location.hash);
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <noscript><meta http-equiv="refresh" content="0;url=https://visorax.vercel.app"></noscript>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
     <title>Visorax Studio</title>
-    <meta name="description" content="Visorax Studio : images, vidéos, voix, musique, motion design, transcription et outils documents depuis ton téléphone ou navigateur." />
+    <meta name="description" content="Visorax Studio : images, vidéos, voix, musique, spot pub, transcription et outils documents depuis ton téléphone ou navigateur." />
     <meta name="robots" content="index, follow" />
     <meta property="og:title" content="Visorax Studio" />
-    <meta property="og:description" content="Visorax Studio : images, vidéos, voix, musique, motion design, transcription et outils documents." />
+    <meta property="og:description" content="Visorax Studio : images, vidéos, voix, musique, spot pub, transcription et outils documents." />
     <meta property="og:image" content="/og-image.png" />
     <meta property="og:type" content="website" />
     <meta name="theme-color" content="#06101f" />
@@ -21,7 +37,7 @@
     <meta name="apple-mobile-web-app-title" content="Visorax" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600&family=Poppins:wght@400;600;700;800&family=Montserrat:wght@400;600;700;800;900&family=Bebas+Neue&family=Playfair+Display:wght@400;700;800&family=Pacifico&family=Roboto+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600&family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet" />
     <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
