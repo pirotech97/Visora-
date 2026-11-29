@@ -1,30 +1,59 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { LandingPage } from './components/LandingPage';
-import { AuthScreen } from './components/AuthScreen';
-import { ResetPasswordScreen } from './components/ResetPasswordScreen';
-import { MediaStudio, type StudioTabSwitchRequest } from './components/MediaStudio';
-import { TranscriptionScreen } from './components/TranscriptionScreen';
+import type { StudioTabSwitchRequest } from './components/MediaStudio';
+const LandingPage = React.lazy(() =>
+  import('./components/LandingPage').then((m) => ({ default: m.LandingPage }))
+);
+const AuthScreen = React.lazy(() =>
+  import('./components/AuthScreen').then((m) => ({ default: m.AuthScreen }))
+);
+const ResetPasswordScreen = React.lazy(() =>
+  import('./components/ResetPasswordScreen').then((m) => ({ default: m.ResetPasswordScreen }))
+);
+const MediaStudio = React.lazy(() =>
+  import('./components/MediaStudio').then((m) => ({ default: m.MediaStudio }))
+);
+const TranscriptionScreen = React.lazy(() =>
+  import('./components/TranscriptionScreen').then((m) => ({ default: m.TranscriptionScreen }))
+);
 const ToolsScreen = React.lazy(() =>
   import('./components/ToolsScreen').then((m) => ({ default: m.ToolsScreen }))
 );
 const HistoryScreen = React.lazy(() =>
   import('./components/HistoryScreen').then((m) => ({ default: m.HistoryScreen }))
 );
-import { ProfileScreen } from './components/ProfileScreen';
-import { SettingsScreen } from './components/SettingsScreen';
-import { AdminScreen } from './components/AdminScreen';
+const ProfileScreen = React.lazy(() =>
+  import('./components/ProfileScreen').then((m) => ({ default: m.ProfileScreen }))
+);
+const SettingsScreen = React.lazy(() =>
+  import('./components/SettingsScreen').then((m) => ({ default: m.SettingsScreen }))
+);
+const AdminScreen = React.lazy(() =>
+  import('./components/AdminScreen').then((m) => ({ default: m.AdminScreen }))
+);
 import { AppHeader } from './components/AppHeader';
 import { BottomNav, type BottomNavTab } from './components/BottomNav';
 import { SidebarDrawer } from './components/SidebarDrawer';
 import { DesktopSidebar } from './components/DesktopSidebar';
 import { OfflineBanner } from './components/OfflineBanner';
 import { PWAUpdateBanner } from './components/PWAUpdateBanner';
-import { AnnoncePopupHost } from './components/AnnoncePopupHost';
-import { PopupInstallation } from './components/PopupInstallation';
-import { RechargeModal } from './components/RechargeModal';
-import { PaymentReturnModal } from './components/PaymentReturnModal';
-import { CreditsModal } from './components/CreditsModal';
-import { VisoraHelpModal } from './components/VisoraHelpModal';
+const AnnoncePopupHost = React.lazy(() =>
+  import('./components/AnnoncePopupHost').then((m) => ({ default: m.AnnoncePopupHost }))
+);
+const PopupInstallation = React.lazy(() =>
+  import('./components/PopupInstallation').then((m) => ({ default: m.PopupInstallation }))
+);
+const RechargeModal = React.lazy(() =>
+  import('./components/RechargeModal').then((m) => ({ default: m.RechargeModal }))
+);
+const PaymentReturnModal = React.lazy(() =>
+  import('./components/PaymentReturnModal').then((m) => ({ default: m.PaymentReturnModal }))
+);
+const CreditsModal = React.lazy(() =>
+  import('./components/CreditsModal').then((m) => ({ default: m.CreditsModal }))
+);
+const VisoraHelpModal = React.lazy(() =>
+  import('./components/VisoraHelpModal').then((m) => ({ default: m.VisoraHelpModal }))
+);
 import { EVENT_OPEN_RECHARGE, verifierPaiement } from './services/paiementService';
 import { useKeyboardOpen } from './hooks/useKeyboardOpen';
 import { AlertTriangle, X, Loader2, CheckCircle2, Sparkles, History, ExternalLink } from 'lucide-react';
@@ -173,13 +202,53 @@ export default function App() {
   return <VisoraxApp />;
 }
 
+function isPasswordRecoveryUrl(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (window.location.pathname.startsWith('/reinitialiser-mot-de-passe')) {
+    return true;
+  }
+  try {
+    const searchParams = new URLSearchParams(window.location.search);
+    const rawHash = window.location.hash.startsWith('#')
+      ? window.location.hash.slice(1)
+      : window.location.hash;
+    const hashParams = new URLSearchParams(rawHash);
+    return searchParams.get('type') === 'recovery' || hashParams.get('type') === 'recovery';
+  } catch {
+    return false;
+  }
+}
+
+function hasDirectAuthOrPaymentUrl(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const searchParams = new URLSearchParams(window.location.search);
+    const rawHash = window.location.hash.startsWith('#')
+      ? window.location.hash.slice(1)
+      : window.location.hash;
+    const hashParams = new URLSearchParams(rawHash);
+    return Boolean(
+      searchParams.get('paiement') ||
+        sessionStorage.getItem('visorax_pending_paiement_id') ||
+        searchParams.get('code') ||
+        searchParams.get('error') ||
+        searchParams.get('error_code') ||
+        hashParams.get('access_token') ||
+        hashParams.get('error') ||
+        hashParams.get('error_code')
+    );
+  } catch {
+    return false;
+  }
+}
+
 function VisoraxApp() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [unauthView, setUnauthView] = useState<'landing' | 'signin' | 'signup'>('landing');
-  const [isResetPassword, setIsResetPassword] = useState(() => {
-    return typeof window !== 'undefined' && window.location.pathname.startsWith('/reinitialiser-mot-de-passe');
-  });
+  const [unauthView, setUnauthView] = useState<'landing' | 'signin' | 'signup'>(() =>
+    hasDirectAuthOrPaymentUrl() ? 'signin' : 'landing'
+  );
+  const [isResetPassword, setIsResetPassword] = useState(() => isPasswordRecoveryUrl());
   const [resetSuccessMsg, setResetSuccessMsg] = useState<string | null>(null);
   const [authInitialMode, setAuthInitialMode] = useState<'signin' | 'signup' | 'forgot-password'>('signin');
   const [isCloudReady, setIsCloudReady] = useState(false);
@@ -458,7 +527,7 @@ function VisoraxApp() {
         const ready = initSupabase(config.supabaseUrl, config.supabaseAnonKey);
         setIsCloudReady(ready);
 
-        const isOnResetPage = typeof window !== 'undefined' && window.location.pathname.startsWith('/reinitialiser-mot-de-passe');
+        const isOnResetPage = isPasswordRecoveryUrl();
         if (!isOnResetPage) {
           const callbackResult = await handleAuthUrlCallback();
           const sessionUser = await restoreSessionUser();
@@ -489,7 +558,7 @@ function VisoraxApp() {
         }
 
         authSub = subscribeToAuthState((event, updatedUser) => {
-          if (typeof window !== 'undefined' && window.location.pathname.startsWith('/reinitialiser-mot-de-passe')) {
+          if (isPasswordRecoveryUrl()) {
             return;
           }
           if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
@@ -686,33 +755,39 @@ function VisoraxApp() {
 
       {/* Annonces administratives en popup */}
       {user && !isResetPassword && !loading && (
-        <AnnoncePopupHost
-          user={user}
-          isAppReady={!loading && !isResetPassword}
-          onNavigate={handleNavigate}
-        />
-      )}
-
-      {/* Popup d'installation PWA */}
-      {user && !isResetPassword && !loading && (
-        <PopupInstallation isAuthenticated={true} />
+        <React.Suspense fallback={null}>
+          <AnnoncePopupHost
+            user={user}
+            isAppReady={!loading && !isResetPassword}
+            onNavigate={handleNavigate}
+          />
+          <PopupInstallation isAuthenticated={true} />
+        </React.Suspense>
       )}
 
       {isResetPassword ? (
         <div className="flex-1 min-h-0 w-full h-full overflow-y-auto overscroll-contain bg-[var(--fond)]">
-          <ResetPasswordScreen
-            onGoToSignIn={(successMsg, initialMode) => {
-              setIsResetPassword(false);
-              if (typeof window !== 'undefined') {
-                window.history.replaceState(null, '', '/');
-              }
-              setUnauthView('signin');
-              setAuthInitialMode(initialMode || 'signin');
-              if (successMsg) {
-                setResetSuccessMsg(successMsg);
-              }
-            }}
-          />
+          <React.Suspense
+            fallback={
+              <div className="h-full flex items-center justify-center p-8 bg-[var(--fond)]">
+                <Loader2 className="w-8 h-8 animate-spin text-[var(--accent)]" />
+              </div>
+            }
+          >
+            <ResetPasswordScreen
+              onGoToSignIn={(successMsg, initialMode) => {
+                setIsResetPassword(false);
+                if (typeof window !== 'undefined') {
+                  window.history.replaceState(null, '', '/');
+                }
+                setUnauthView('signin');
+                setAuthInitialMode(initialMode || 'signin');
+                if (successMsg) {
+                  setResetSuccessMsg(successMsg);
+                }
+              }}
+            />
+          </React.Suspense>
         </div>
       ) : user ? (
         <div className="flex-1 min-h-0 w-full h-full flex bg-[var(--fond)] overflow-hidden">
@@ -820,123 +895,125 @@ function VisoraxApp() {
                     </button>
                   </div>
                 </div>
-              ) : activeTab === 'studio' && (
-                <MediaStudio
-                  embedded={true}
-                  isOpen={true}
-                  onClose={() => setActiveTab('tools')}
-                  user={user}
-                  credits={credits}
-                  onCreditsChange={(c) => setCredits(c)}
-                  onOpenRecharge={() => setIsRechargeOpen(true)}
-                  initialTab={studioTabRequest?.tab || 'image'}
-                  tabSwitchRequest={studioTabRequest}
-                  onConsumeTabSwitchRequest={() => setStudioTabRequest(null)}
-                  externalMobileDrawerOpen={studioMobileDrawerOpen}
-                  onExternalMobileDrawerOpenChange={setStudioMobileDrawerOpen}
-                  onImageGenerated={handleImageCreated}
-                  onImageDeleted={(id) => setImages((prev) => prev.filter((img) => img.id !== id))}
-                  spotDuplicateRequest={spotDuplicateRequest}
-                  onConsumeSpotDuplicateRequest={() => setSpotDuplicateRequest(null)}
-                  onSpotCreated={() => setHistoryRefreshKey((prev) => prev + 1)}
-                />
-              )}
+              ) : (
+                <React.Suspense
+                  fallback={
+                    <div className="flex-1 flex items-center justify-center p-8 bg-[var(--fond)]">
+                      <Loader2 className="w-8 h-8 animate-spin text-[var(--accent)]" />
+                    </div>
+                  }
+                >
+                  {activeTab === 'studio' && (
+                    <MediaStudio
+                      embedded={true}
+                      isOpen={true}
+                      onClose={() => setActiveTab('tools')}
+                      user={user}
+                      credits={credits}
+                      onCreditsChange={(c) => setCredits(c)}
+                      onOpenRecharge={() => setIsRechargeOpen(true)}
+                      initialTab={studioTabRequest?.tab || 'image'}
+                      tabSwitchRequest={studioTabRequest}
+                      onConsumeTabSwitchRequest={() => setStudioTabRequest(null)}
+                      externalMobileDrawerOpen={studioMobileDrawerOpen}
+                      onExternalMobileDrawerOpenChange={setStudioMobileDrawerOpen}
+                      onImageGenerated={handleImageCreated}
+                      onImageDeleted={(id) => setImages((prev) => prev.filter((img) => img.id !== id))}
+                      spotDuplicateRequest={spotDuplicateRequest}
+                      onConsumeSpotDuplicateRequest={() => setSpotDuplicateRequest(null)}
+                      onSpotCreated={() => setHistoryRefreshKey((prev) => prev + 1)}
+                    />
+                  )}
 
-              {activeTab === 'transcription' && (
-                <TranscriptionScreen
-                  user={user}
-                  credits={credits}
-                  onCreditsChange={(c) => setCredits(c)}
-                  onRefreshCredits={refreshCredits}
-                  onOpenRecharge={() => setIsRechargeOpen(true)}
-                  focusTranscriptionId={focusTranscriptionId}
-                  onConsumeFocusTranscription={() => setFocusTranscriptionId(null)}
-                />
-              )}
+                  {activeTab === 'transcription' && (
+                    <TranscriptionScreen
+                      user={user}
+                      credits={credits}
+                      onCreditsChange={(c) => setCredits(c)}
+                      onRefreshCredits={refreshCredits}
+                      onOpenRecharge={() => setIsRechargeOpen(true)}
+                      focusTranscriptionId={focusTranscriptionId}
+                      onConsumeFocusTranscription={() => setFocusTranscriptionId(null)}
+                    />
+                  )}
 
-              <React.Suspense
-                fallback={
-                  <div className="flex-1 flex items-center justify-center p-8 bg-[var(--fond)]">
-                    <Loader2 className="w-8 h-8 animate-spin text-[var(--accent)]" />
-                  </div>
-                }
-              >
-                {activeTab === 'tools' && (
-                  <ToolsScreen
-                    embedded={true}
-                    user={user}
-                    credits={credits}
-                    creditsError={creditsError}
-                    isCloudReady={isCloudReady}
-                    onGoToChat={handleGoToExtraireDocument}
-                    onGoToHistory={() => setActiveTab('history')}
-                    onOpenMenu={() => setIsMenuOpen(true)}
-                    onTabChange={handleSelectMainTab}
-                    onOpenRecharge={() => setIsRechargeOpen(true)}
-                    onCreditsChange={(c) => setCredits(c)}
-                    onRefreshCredits={refreshCredits}
-                    onSignOut={handleSignOut}
-                    onDocumentConverted={handleDocumentConverted}
-                    onOpenHelpModal={() => setIsHelpOpen(true)}
-                    onOpenStudioType={handleOpenStudioType}
-                    pendingHelpFile={pendingHelpFile}
-                    onConsumePendingHelpFile={() => setPendingHelpFile(null)}
-                    toolsRequest={toolsRequest}
-                    onConsumeToolsRequest={() => setToolsRequest(null)}
-                  />
-                )}
+                  {activeTab === 'tools' && (
+                    <ToolsScreen
+                      embedded={true}
+                      user={user}
+                      credits={credits}
+                      creditsError={creditsError}
+                      isCloudReady={isCloudReady}
+                      onGoToChat={handleGoToExtraireDocument}
+                      onGoToHistory={() => setActiveTab('history')}
+                      onOpenMenu={() => setIsMenuOpen(true)}
+                      onTabChange={handleSelectMainTab}
+                      onOpenRecharge={() => setIsRechargeOpen(true)}
+                      onCreditsChange={(c) => setCredits(c)}
+                      onRefreshCredits={refreshCredits}
+                      onSignOut={handleSignOut}
+                      onDocumentConverted={handleDocumentConverted}
+                      onOpenHelpModal={() => setIsHelpOpen(true)}
+                      onOpenStudioType={handleOpenStudioType}
+                      pendingHelpFile={pendingHelpFile}
+                      onConsumePendingHelpFile={() => setPendingHelpFile(null)}
+                      toolsRequest={toolsRequest}
+                      onConsumeToolsRequest={() => setToolsRequest(null)}
+                    />
+                  )}
 
-                {!unavailableFeatureNotice && activeTab === 'history' && (
-                  <HistoryScreen
-                    embedded={true}
-                    user={user}
-                    refreshTrigger={historyRefreshKey}
-                    onGoToChat={handleGoToExtraireDocument}
-                    activeTab="history"
-                    onTabChange={handleSelectMainTab}
-                    onOpenMenu={() => setIsMenuOpen(true)}
-                    onGoToStudioImage={() => handleOpenStudioType('image')}
-                    onOpenTranscription={handleOpenTranscriptionFromHistory}
-                    onDuplicateSpot={handleDuplicateSpot}
-                    images={images}
-                    loadingImages={loadingImages}
-                    imagesError={imagesError}
-                    onReloadImages={loadUserImages}
-                    onUpdateFreshUrl={handleUpdateFreshUrl}
-                    onDeleteImage={(id) => setImages((prev) => prev.filter((img) => img.id !== id))}
-                  />
-                )}
-              </React.Suspense>
+                  {activeTab === 'history' && (
+                    <HistoryScreen
+                      embedded={true}
+                      user={user}
+                      refreshTrigger={historyRefreshKey}
+                      onGoToChat={handleGoToExtraireDocument}
+                      activeTab="history"
+                      onTabChange={handleSelectMainTab}
+                      onOpenMenu={() => setIsMenuOpen(true)}
+                      onGoToStudioImage={() => handleOpenStudioType('image')}
+                      onOpenTranscription={handleOpenTranscriptionFromHistory}
+                      onDuplicateSpot={handleDuplicateSpot}
+                      images={images}
+                      loadingImages={loadingImages}
+                      imagesError={imagesError}
+                      onReloadImages={loadUserImages}
+                      onUpdateFreshUrl={handleUpdateFreshUrl}
+                      onDeleteImage={(id) => setImages((prev) => prev.filter((img) => img.id !== id))}
+                    />
+                  )}
 
-              {activeTab === 'profile' && (
-                <ProfileScreen
-                  embedded={true}
-                  user={user}
-                  onUpdateUser={setUser}
-                  onGoBack={() => setActiveTab('studio')}
-                  onOpenMenu={() => setIsMenuOpen(true)}
-                  credits={credits}
-                />
-              )}
+                  {activeTab === 'profile' && (
+                    <ProfileScreen
+                      embedded={true}
+                      user={user}
+                      onUpdateUser={setUser}
+                      onGoBack={() => setActiveTab('studio')}
+                      onOpenMenu={() => setIsMenuOpen(true)}
+                      credits={credits}
+                    />
+                  )}
 
-              {activeTab === 'settings' && (
-                <SettingsScreen
-                  embedded={true}
-                  user={user}
-                  onGoBack={() => setActiveTab('studio')}
-                  onOpenMenu={() => setIsMenuOpen(true)}
-                  onSignOut={handleSignOut}
-                  isCloudReady={isCloudReady}
-                />
-              )}
+                  {activeTab === 'settings' && (
+                    <SettingsScreen
+                      embedded={true}
+                      user={user}
+                      onGoBack={() => setActiveTab('studio')}
+                      onOpenMenu={() => setIsMenuOpen(true)}
+                      onSignOut={handleSignOut}
+                      isCloudReady={isCloudReady}
+                    />
+                  )}
 
-              {activeTab === 'admin' && (
-                <AdminScreen
-                  embedded={true}
-                  currentUser={user}
-                  onGoHome={handleAdminAccessDenied}
-                  onOpenMenu={() => setIsMenuOpen(true)}
-                />
+                  {activeTab === 'admin' && (
+                    <AdminScreen
+                      embedded={true}
+                      currentUser={user}
+                      onGoHome={handleAdminAccessDenied}
+                      onOpenMenu={() => setIsMenuOpen(true)}
+                    />
+                  )}
+                </React.Suspense>
               )}
             </div>
 
@@ -965,34 +1042,50 @@ function VisoraxApp() {
           </div>
         </div>
       ) : unauthView === 'landing' ? (
-        <div className="flex-1 min-h-0 w-full h-full overflow-y-auto overscroll-contain bg-[#0B1220]">
-          <LandingPage
-            onOpenSignIn={() => {
-              setAuthInitialMode('signin');
-              setResetSuccessMsg(null);
-              setUnauthView('signin');
-            }}
-            onOpenSignUp={() => {
-              setAuthInitialMode('signup');
-              setResetSuccessMsg(null);
-              setUnauthView('signup');
-            }}
-          />
+        <div className="flex-1 min-h-0 w-full h-full overflow-y-auto overscroll-contain bg-[#f7f9fc] dark:bg-[#06101f]">
+          <React.Suspense
+            fallback={
+              <div className="h-full flex items-center justify-center p-8 bg-[#f7f9fc] dark:bg-[#06101f]">
+                <Loader2 className="w-8 h-8 animate-spin text-[#1a5cff]" />
+              </div>
+            }
+          >
+            <LandingPage
+              onOpenSignIn={() => {
+                setAuthInitialMode('signin');
+                setResetSuccessMsg(null);
+                setUnauthView('signin');
+              }}
+              onOpenSignUp={() => {
+                setAuthInitialMode('signup');
+                setResetSuccessMsg(null);
+                setUnauthView('signup');
+              }}
+            />
+          </React.Suspense>
         </div>
       ) : (
         <div className="flex-1 min-h-0 w-full h-full overflow-y-auto overscroll-contain bg-[var(--fond)]">
-          <AuthScreen
-            onAuthSuccess={handleAuthSuccess}
-            isCloudReady={isCloudReady}
-            initialErrorMsg={sessionExpiredMsg}
-            initialSuccessMsg={resetSuccessMsg}
-            initialIsSignUp={unauthView === 'signup' || authInitialMode === 'signup'}
-            initialMode={authInitialMode}
-            onGoBackToLanding={() => {
-              setResetSuccessMsg(null);
-              setUnauthView('landing');
-            }}
-          />
+          <React.Suspense
+            fallback={
+              <div className="h-full flex items-center justify-center p-8 bg-[var(--fond)]">
+                <Loader2 className="w-8 h-8 animate-spin text-[var(--accent)]" />
+              </div>
+            }
+          >
+            <AuthScreen
+              onAuthSuccess={handleAuthSuccess}
+              isCloudReady={isCloudReady}
+              initialErrorMsg={sessionExpiredMsg}
+              initialSuccessMsg={resetSuccessMsg}
+              initialIsSignUp={unauthView === 'signup' || authInitialMode === 'signup'}
+              initialMode={authInitialMode}
+              onGoBackToLanding={() => {
+                setResetSuccessMsg(null);
+                setUnauthView('landing');
+              }}
+            />
+          </React.Suspense>
         </div>
       )}
 
@@ -1063,58 +1156,60 @@ function VisoraxApp() {
       )}
 
       {/* Modales partagées pour tout l'espace connecté */}
-      {user && (
-        <>
-          <CreditsModal
-            user={user}
-            credits={credits}
-            isOpen={isCreditsModalOpen}
-            onClose={() => setIsCreditsModalOpen(false)}
-            onRefreshCredits={refreshCredits}
-            onOpenRecharge={() => setIsRechargeOpen(true)}
-          />
+      <React.Suspense fallback={null}>
+        {user && (
+          <>
+            <CreditsModal
+              user={user}
+              credits={credits}
+              isOpen={isCreditsModalOpen}
+              onClose={() => setIsCreditsModalOpen(false)}
+              onRefreshCredits={refreshCredits}
+              onOpenRecharge={() => setIsRechargeOpen(true)}
+            />
 
-          <VisoraHelpModal
-            isOpen={isHelpOpen}
-            onClose={() => setIsHelpOpen(false)}
-            onAddFileSelect={(file) => {
-              setPendingHelpFile({ token: Date.now() + Math.random(), file });
-              handleGoToExtraireDocument();
+            <VisoraHelpModal
+              isOpen={isHelpOpen}
+              onClose={() => setIsHelpOpen(false)}
+              onAddFileSelect={(file) => {
+                setPendingHelpFile({ token: Date.now() + Math.random(), file });
+                handleGoToExtraireDocument();
+              }}
+              onRecharge={() => setIsRechargeOpen(true)}
+              onGoToHistory={() => setActiveTab('history')}
+            />
+          </>
+        )}
+
+        {/* Modale d'achat de crédits SasPay Mobile Money */}
+        {user && isRechargeOpen && (
+          <RechargeModal
+            isOpen={isRechargeOpen}
+            onClose={() => setIsRechargeOpen(false)}
+            userId={user.id}
+            currentCredits={credits}
+            onCreditsUpdated={(newBalance) => {
+              setCredits(newBalance);
             }}
-            onRecharge={() => setIsRechargeOpen(true)}
-            onGoToHistory={() => setActiveTab('history')}
           />
-        </>
-      )}
+        )}
 
-      {/* Modale d'achat de crédits SasPay Mobile Money */}
-      {user && isRechargeOpen && (
-        <RechargeModal
-          isOpen={isRechargeOpen}
-          onClose={() => setIsRechargeOpen(false)}
-          userId={user.id}
-          currentCredits={credits}
-          onCreditsUpdated={(newBalance) => {
-            setCredits(newBalance);
-          }}
-        />
-      )}
-
-      {/* Modale de vérification du retour de paiement (?paiement=<uuid>) */}
-      {user && pendingPaymentId && (
-        <PaymentReturnModal
-          commandeId={pendingPaymentId}
-          onClose={() => setPendingPaymentId(null)}
-          onPaymentSuccess={(newBalance) => {
-            setCredits(newBalance);
-            setPendingPaymentId(null);
-          }}
-          onRetryRecharge={() => {
-            setPendingPaymentId(null);
-            setIsRechargeOpen(true);
-          }}
-        />
-      )}
+        {/* Modale de vérification du retour de paiement (?paiement=<uuid>) */}
+        {user && pendingPaymentId && (
+          <PaymentReturnModal
+            commandeId={pendingPaymentId}
+            onClose={() => setPendingPaymentId(null)}
+            onPaymentSuccess={(newBalance) => {
+              setCredits(newBalance);
+              setPendingPaymentId(null);
+            }}
+            onRetryRecharge={() => {
+              setPendingPaymentId(null);
+              setIsRechargeOpen(true);
+            }}
+          />
+        )}
+      </React.Suspense>
     </div>
   );
 }

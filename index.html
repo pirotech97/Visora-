@@ -22,15 +22,15 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <title>Visorax Studio</title>
-    <meta name="description" content="Visorax Studio : images, vidéos, voix, musique, spot pub, transcription et outils documents depuis ton téléphone ou navigateur." />
+    <title>Visorax Studio — Crée images, vidéos, voix et spots publicitaires</title>
+    <meta name="description" content="Crée des images, vidéos, voix off, musiques, spots pub et documents avec l'IA sur ton téléphone. Paiement par mobile money." />
     <meta name="robots" content="index, follow" />
-    <meta property="og:title" content="Visorax Studio" />
-    <meta property="og:description" content="Visorax Studio : images, vidéos, voix, musique, spot pub, transcription et outils documents." />
+    <meta property="og:title" content="Visorax Studio — Crée images, vidéos, voix et spots publicitaires" />
+    <meta property="og:description" content="Crée des images, vidéos, voix off, musiques, spots pub et documents avec l'IA sur ton téléphone. Paiement par mobile money." />
     <meta property="og:image" content="/og-image.png" />
     <meta property="og:type" content="website" />
     <meta name="theme-color" content="#06101f" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="dark light" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -70,9 +70,7 @@
           window.WebSocket.CLOSING = OriginalWebSocket.CLOSING;
           window.WebSocket.CLOSED = OriginalWebSocket.CLOSED;
         }
-
         const isWsErr = (msg) => typeof msg === 'string' && (msg.includes('WebSocket') || msg.includes('ws://') || msg.includes('wss://'));
-
         const origOnError = window.onerror;
         window.onerror = function(msg, url, line, col, err) {
           if (isWsErr(msg) || (err && isWsErr(err.message))) {
@@ -81,14 +79,12 @@
           if (origOnError) return origOnError.apply(this, arguments);
           return false;
         };
-
         window.addEventListener('error', function(event) {
           if (isWsErr(event.message) || (event.error && isWsErr(event.error.message))) {
             event.preventDefault();
             event.stopImmediatePropagation();
           }
         }, true);
-
         window.addEventListener('unhandledrejection', function(event) {
           if (event.reason && isWsErr(String(event.reason))) {
             event.preventDefault();
@@ -96,7 +92,6 @@
           }
         }, true);
       })();
-
       (function() {
         try {
           const stored = localStorage.getItem('visora_theme');
