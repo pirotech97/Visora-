@@ -127,8 +127,53 @@ export interface ExtractResult {
   isInsufficientCredits?: boolean;
 }
 
-export type AppTab = 'studio' | 'transcription' | 'tools' | 'history' | 'profile' | 'settings' | 'admin';
+export type AppTab =
+  | 'home'
+  | 'studio'
+  | 'transcription'
+  | 'tools'
+  | 'history'
+  | 'profile'
+  | 'settings'
+  | 'admin';
 export type StudioMediaType = 'image' | 'video' | 'audio' | 'musique' | 'spot';
+
+export interface ConsumptionBreakdown30d {
+  total: number;
+  spotsMedias: number;
+  images: number;
+  documentsTranscription: number;
+  has30dTransactions: boolean;
+  hasAnyTransactions: boolean;
+}
+
+export interface RecentCreationItem {
+  kind: 'spot' | 'media' | 'image';
+  id: string;
+  title: string;
+  typeLabel: string;
+  mediaType: 'video' | 'audio' | 'musique' | 'spot_audio' | 'spot_video' | 'image';
+  statut: string;
+  cout?: number | null;
+  created_at: string;
+  spotRecord?: SpotRecord;
+}
+
+export interface DashboardNotificationItem {
+  id: string;
+  kind: 'low_credit' | 'media_done' | 'media_failed' | 'refund';
+  title: string;
+  subtitle: string;
+  created_at: string;
+  targetTab?: AppTab;
+}
+
+export interface CreditsAccountInfo {
+  solde: number;
+  solde_essai: number;
+  expire_le: string | null;
+  essai_expire_le: string | null;
+}
 
 export interface SignUpData {
   nom: string;
@@ -684,6 +729,16 @@ export interface MediaRecord {
 // ADMINISTRATION
 // ============================================================================
 
+export interface AdminPaiementsStats {
+  paye_total_fcfa?: number | null;
+  paye_30j_fcfa?: number | null;
+  paye_aujourdhui_fcfa?: number | null;
+  nb_paiements_total?: number | null;
+  nb_paiements_30j?: number | null;
+  bonus_offerts_total?: number | null;
+  en_attente?: number | null;
+}
+
 export interface AdminDashboardStats {
   utilisateurs?: number;
   nouveaux_7j?: number;
@@ -701,6 +756,7 @@ export interface AdminDashboardStats {
   credits_depenses_30j?: number;
   credits_en_circulation?: number;
   credits_circulation?: number;
+  paiements?: AdminPaiementsStats | null;
 }
 
 export interface AdminUserSummary {
@@ -715,6 +771,10 @@ export interface AdminUserSummary {
   banned_until?: string | null;
   solde: number;
   est_admin: boolean;
+  total_paye_fcfa?: number | null;
+  expire_le?: string | null;
+  solde_essai?: number | null;
+  essai_expire_le?: string | null;
 }
 
 export interface AdminCreditTransaction {
@@ -735,10 +795,26 @@ export interface AdminUserCreation {
   prompt?: string;
 }
 
+export interface AdminUserCommande {
+  id: string;
+  credits?: number | null;
+  credits_bonus?: number | null;
+  montant_fcfa?: number | null;
+  statut?: 'en_attente' | 'payee' | 'expiree' | 'echouee' | string | null;
+  created_at?: string | null;
+  paid_at?: string | null;
+}
+
+export interface AdminUserPaiementsDetail {
+  total_paye_fcfa?: number | null;
+  commandes?: AdminUserCommande[] | null;
+}
+
 export interface AdminUserDetail {
   utilisateur: AdminUserSummary;
   transactions: AdminCreditTransaction[];
   creations: AdminUserCreation[];
+  paiements?: AdminUserPaiementsDetail | null;
 }
 
 export interface AdminJournalEntry {
@@ -1078,4 +1154,18 @@ export interface SceneState {
   versions: SceneVersion[];
   active: number;
 }
+
+export interface DevisFacturesAccessInfo {
+  autorise: boolean;
+  montant_requis_fcfa: number;
+  credits_min: number;
+  jusqu_au: string | null;
+}
+
+export interface DevisFacturesAccessState {
+  status: 'idle' | 'loading' | 'ready' | 'error';
+  data: DevisFacturesAccessInfo | null;
+  error: string | null;
+}
+
 

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   X,
+  Home,
   Clapperboard,
   Mic,
   Clock,
@@ -12,9 +13,11 @@ import {
   HelpCircle,
   ChevronRight,
   ShieldCheck,
-  Zap
+  Zap,
+  Receipt,
+  Lock
 } from 'lucide-react';
-import type { AppTab, UserProfile } from '../types';
+import type { AppTab, DevisFacturesAccessState, UserProfile } from '../types';
 import { getSupabase } from '../services/supabase';
 import { VisoraxLogo } from './VisoraxLogo';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -29,6 +32,8 @@ interface SidebarDrawerProps {
   onSignOut: () => void;
   onOpenHelp?: () => void;
   onOpenRecharge?: () => void;
+  devisAccessState?: DevisFacturesAccessState;
+  onOpenDevisTool?: () => void;
 }
 
 export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
@@ -40,7 +45,9 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
   credits,
   onSignOut,
   onOpenHelp,
-  onOpenRecharge
+  onOpenRecharge,
+  devisAccessState,
+  onOpenDevisTool
 }) => {
   const [showAdminLink, setShowAdminLink] = useState(false);
 
@@ -171,6 +178,18 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
         <nav className="flex-1 overflow-y-auto p-3 space-y-1">
           <button
             type="button"
+            onClick={() => handleNavClick('home')}
+            className={navButtonClass(activeTab === 'home')}
+          >
+            <div className="flex items-center gap-3">
+              <Home className="w-4 h-4 shrink-0" />
+              <span>Accueil</span>
+            </div>
+            <ChevronRight className="w-4 h-4 opacity-40" />
+          </button>
+
+          <button
+            type="button"
             onClick={() => handleNavClick('studio')}
             className={navButtonClass(activeTab === 'studio')}
           >
@@ -204,6 +223,39 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
             </div>
             <ChevronRight className="w-4 h-4 opacity-40" />
           </button>
+
+          {onOpenDevisTool && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenDevisTool();
+              }}
+              title={
+                devisAccessState?.status === 'ready' && devisAccessState.data?.autorise === false
+                  ? 'Pack de 1 000 F requis'
+                  : 'Devis et facture'
+              }
+              className={navButtonClass(false)}
+            >
+              <div className="flex items-center gap-3">
+                <Receipt className="w-4 h-4 text-[var(--ok)] shrink-0" />
+                <span>Devis et facture</span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {devisAccessState?.status === 'ready' && devisAccessState.data?.autorise === false && (
+                  <span
+                    title="Pack de 1 000 F requis"
+                    aria-label="Pack de 1 000 F requis"
+                    className="inline-flex items-center justify-center text-[var(--alerte)]"
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                  </span>
+                )}
+                <ChevronRight className="w-4 h-4 opacity-40" />
+              </div>
+            </button>
+          )}
 
           <button
             type="button"

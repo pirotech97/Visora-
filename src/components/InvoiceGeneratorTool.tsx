@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { DOCUMENT_TOOL_COSTS } from '../services/documentCosts';
 import {
   ArrowLeft,
   ArrowRight,
@@ -23,16 +24,24 @@ import {
   Type,
   Check,
   Image as ImageIcon,
-  X
+  X,
+  Lock,
+  RefreshCw,
+  AlertTriangle
 } from 'lucide-react';
 import type {
   UserProfile,
   InvoiceInputData,
   InvoiceOutputDocument,
   InvoiceLineInput,
-  InvoiceEntity
+  InvoiceEntity,
+  DevisFacturesAccessState
 } from '../types';
 import { genererDocumentAdministrative } from '../services/supabase';
+import {
+  formatDevisAccessDate,
+  isDevisAccessExpiringSoon
+} from '../services/devisAccess';
 import {
   formatMoney,
   downloadInvoicePdf,
@@ -54,12 +63,17 @@ interface InvoiceGeneratorToolProps {
   credits: number | null;
   onBack: () => void;
   onOpenRecharge: () => void;
+  onOpenPack1000F?: () => void;
+  devisAccessState?: DevisFacturesAccessState;
+  onRefreshDevisAccess?: () => void;
   onCreditsChange: (newCredits: number) => void;
+  requestedDocType?: { token: number; docType: 'devis' | 'facture' } | null;
+  onConsumeRequestedDocType?: () => void;
 }
 
 const STORAGE_DRAFT_KEY = 'visora_draft_invoice';
 const LOCAL_STORAGE_EMETTEUR_KEY = 'visora_emetteur_sauvegarde';
-const INVOICE_COST = 1;
+export const INVOICE_COST = DOCUMENT_TOOL_COSTS.invoice;
 
 function getTodayISO(): string {
   const d = new Date();
@@ -92,10 +106,44 @@ export const InvoiceGeneratorTool: React.FC<InvoiceGeneratorToolProps> = ({
   credits,
   onBack,
   onOpenRecharge,
-  onCreditsChange
+  onOpenPack1000F,
+  devisAccessState,
+  onRefreshDevisAccess,
+  onCreditsChange,
+  requestedDocType,
+  onConsumeRequestedDocType
 }) => {
   const [step, setStep] = useState<number>(1);
   const [saveEmetteurForNextTime, setSaveEmetteurForNextTime] = useState<boolean>(true);
+  const [serverRejectedLocked, setServerRejectedLocked] = useState<boolean>(false);
+
+  // Toujours interroger le serveur à l'ouverture de l'écran Devis et facture
+  useEffect(() => {
+    onRefreshDevisAccess?.();
+  }, []);
+
+  // Réinitialiser le verrouillage serveur local si un contrôle frais confirme autorise = true
+  useEffect(() => {
+    if (devisAccessState?.status === 'ready' && devisAccessState.data?.autorise === true) {
+      setServerRejectedLocked(false);
+    }
+  }, [devisAccessState?.status, devisAccessState?.data?.autorise]);
+
+  const accessStatus = devisAccessState?.status ?? 'idle';
+  const accessInfo = devisAccessState?.data ?? null;
+  const isAccessLocked =
+    serverRejectedLocked || (accessStatus === 'ready' && accessInfo?.autorise === false);
+  const isAccessUnlocked =
+    !serverRejectedLocked && accessStatus === 'ready' && accessInfo?.autorise === true;
+  const isAccessError = !serverRejectedLocked && accessStatus === 'error';
+  const isAccessLoading =
+    !serverRejectedLocked && (accessStatus === 'loading' || accessStatus === 'idle') && !accessInfo;
+  const formattedJusquAu = formatDevisAccessDate(accessInfo?.jusqu_au);
+  const showExpiryWarning = isAccessUnlocked && isDevisAccessExpiringSoon(accessInfo);
+  const handleOpenPack1000F = () => {
+    if (onOpenPack1000F) onOpenPack1000F();
+    else onOpenRecharge();
+  };
 
   // Initialisation de l'émetteur
   const getInitialEmetteur = (): InvoiceEntity => {
@@ -253,6 +301,27 @@ export const InvoiceGeneratorTool: React.FC<InvoiceGeneratorToolProps> = ({
     }));
   };
 
+  const consumedRequestedDocTypeRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (
+      requestedDocType &&
+      requestedDocType.token !== consumedRequestedDocTypeRef.current
+    ) {
+      consumedRequestedDocTypeRef.current = requestedDocType.token;
+      setInputData((prev) => ({
+        ...prev,
+        type: requestedDocType.docType,
+        numero:
+          prev.numero.startsWith('DEV-') || prev.numero.startsWith('FAC-')
+            ? generateDefaultNumber(requestedDocType.docType)
+            : prev.numero
+      }));
+      setGeneratedDoc(null);
+      setStep(1);
+      onConsumeRequestedDocType?.();
+    }
+  }, [requestedDocType?.token, requestedDocType?.docType, onConsumeRequestedDocType]);
+
   const handleReset = () => {
     sessionStorage.removeItem(STORAGE_DRAFT_KEY);
     setInputData({
@@ -321,11 +390,13 @@ export const InvoiceGeneratorTool: React.FC<InvoiceGeneratorToolProps> = ({
 
   // Appel serveur
   const handleGenerate = async () => {
+    if (isAccessLocked) return;
+
     setErrorMsg(null);
     setShowRechargeButton(false);
 
-    if ((credits ?? 0) < INVOICE_COST) {
-      setErrorMsg('Crédits insuffisants. Recharger pour continuer.');
+    if (credits !== null && credits < INVOICE_COST) {
+      setErrorMsg('Il te faut 1 crédit pour ce document');
       setShowRechargeButton(true);
       return;
     }
@@ -397,9 +468,22 @@ export const InvoiceGeneratorTool: React.FC<InvoiceGeneratorToolProps> = ({
     setIsGenerating(false);
 
     if (res.error) {
-      setErrorMsg(res.error);
       if (res.isInsufficientCredits) {
+        setErrorMsg('Il te faut 1 crédit pour ce document');
         setShowRechargeButton(true);
+      } else if (
+        res.isPurchaseRequired ||
+        res.httpStatus === 402 ||
+        res.httpStatus === 403 ||
+        res.httpStatus === 500
+      ) {
+        // Ne pas afficher d'erreur technique : afficher le bandeau verrouillé et relancer la vérif serveur
+        setErrorMsg(null);
+        setShowRechargeButton(false);
+        setServerRejectedLocked(true);
+        onRefreshDevisAccess?.();
+      } else {
+        setErrorMsg(res.error);
       }
       return;
     }
@@ -884,6 +968,80 @@ export const InvoiceGeneratorTool: React.FC<InvoiceGeneratorToolProps> = ({
 
       {/* Contenu déroulant */}
       <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 max-w-xl mx-auto w-full select-text">
+        {/* Bandeau d'accès Devis et factures */}
+        {isAccessLocked && (
+          <div className="mb-4 p-4 rounded-[16px] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] space-y-3">
+            <div className="flex items-start gap-2.5">
+              <div className="w-8 h-8 rounded-[10px] bg-[rgba(255,176,32,0.18)] text-[var(--alerte)] flex items-center justify-center shrink-0">
+                <Lock className="w-4 h-4" />
+              </div>
+              <p className="text-xs sm:text-sm font-semibold text-[var(--texte)] leading-relaxed">
+                Devis et factures : réservé aux clients ayant acheté un pack de 1 000 F ou plus (à partir de 49 crédits). Chaque document coûte 1 crédit.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleOpenPack1000F}
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-title font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span>Acheter un pack de 1 000 F</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {isAccessError && (
+          <div className="mb-4 p-3.5 rounded-[14px] bg-[var(--carte)] border border-[var(--bord-fort)] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0 text-xs text-[var(--texte-doux)]">
+              <AlertCircle className="w-4 h-4 text-[var(--alerte)] shrink-0" />
+              <span className="font-semibold">Vérification impossible</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onRefreshDevisAccess?.()}
+              className="min-h-[38px] px-3 rounded-[10px] bg-[var(--accent-doux)] hover:brightness-110 border border-[rgba(26,92,255,0.35)] text-[#8fb3ff] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Réessayer</span>
+            </button>
+          </div>
+        )}
+
+        {isAccessLoading && (
+          <div className="mb-3 px-3 py-2 rounded-[12px] bg-[var(--carte)] border border-[var(--bord)] text-[11px] text-[var(--texte-doux)] flex items-center gap-2">
+            <RefreshCw className="w-3.5 h-3.5 animate-spin text-[var(--accent)] shrink-0" />
+            <span>Vérification de ton accès…</span>
+          </div>
+        )}
+
+        {isAccessUnlocked && (
+          <div className="mb-4 space-y-2">
+            <p className="text-xs font-medium text-[var(--ok)] flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {formattedJusquAu
+                  ? `Devis et factures débloqués jusqu'au ${formattedJusquAu}`
+                  : 'Devis et factures débloqués'}
+              </span>
+            </p>
+            {showExpiryWarning && (
+              <div className="p-3 rounded-[14px] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[var(--avertissement-texte)]">
+                  <AlertTriangle className="w-4 h-4 text-[var(--alerte)] shrink-0" />
+                  <span>Rachète un pack de 1 000 F pour prolonger de 30 jours</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleOpenPack1000F}
+                  className="min-h-[38px] px-3 rounded-[10px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold cursor-pointer shrink-0"
+                >
+                  Acheter un pack de 1 000 F
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* ÉTAPE 1 : Émetteur */}
         {step === 1 && (
           <div className="space-y-4">
@@ -1500,7 +1658,7 @@ export const InvoiceGeneratorTool: React.FC<InvoiceGeneratorToolProps> = ({
                 <span className="text-xs text-[var(--texte-doux)]">Coût de la création</span>
                 <div className="text-sm font-bold text-[var(--texte)] flex items-center gap-1.5">
                   <Coins className="w-4 h-4 text-[var(--alerte)]" />
-                  <span>{INVOICE_COST} crédit</span>
+                  <span>{INVOICE_COST} crédit par document</span>
                 </div>
               </div>
 
@@ -1521,43 +1679,43 @@ export const InvoiceGeneratorTool: React.FC<InvoiceGeneratorToolProps> = ({
             )}
 
             {/* Actions de Génération */}
-            <div className="pt-2">
-              {(credits ?? 0) < INVOICE_COST || showRechargeButton ? (
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    disabled
-                    className="w-full py-3.5 px-4 bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte-tres-discret)] font-bold rounded-[12px] cursor-not-allowed text-xs sm:text-sm min-h-[48px]"
-                  >
-                    Générer mon {inputData.type} (1 crédit) — Solde insuffisant
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onOpenRecharge}
-                    className="w-full py-3 px-4 bg-[var(--alerte)] hover:opacity-95 text-[#06101f] font-bold rounded-[12px] transition flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm min-h-[48px] focus:ring-2 focus:ring-[var(--alerte)]"
-                  >
-                    <Coins className="w-4 h-4" />
-                    <span>Recharger mes crédits</span>
-                  </button>
-                </div>
-              ) : (
+            <div className="pt-2 space-y-2">
+              <button
+                type="button"
+                onClick={handleGenerate}
+                disabled={isGenerating || isAccessLocked}
+                className="w-full py-3.5 px-4 bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-bold rounded-[12px] transition flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm min-h-[48px] focus:ring-2 focus:ring-[var(--accent)] disabled:opacity-55 disabled:cursor-not-allowed"
+              >
+                {isGenerating ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span>Rédaction en cours…</span>
+                  </>
+                ) : isAccessLocked ? (
+                  <>
+                    <Lock className="w-4 h-4" />
+                    <span>Achat d&apos;un pack ≥ 1 000 F requis</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4" />
+                    <span>
+                      {inputData.type === 'facture'
+                        ? 'Générer la facture · 1 crédit par document'
+                        : 'Générer le devis · 1 crédit par document'}
+                    </span>
+                  </>
+                )}
+              </button>
+
+              {showRechargeButton && (
                 <button
                   type="button"
-                  onClick={handleGenerate}
-                  disabled={isGenerating}
-                  className="w-full py-3.5 px-4 bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-bold rounded-[12px] transition flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm min-h-[48px] focus:ring-2 focus:ring-[var(--accent)]"
+                  onClick={onOpenRecharge}
+                  className="w-full py-3 px-4 bg-[var(--alerte)] hover:opacity-95 text-[#06101f] font-bold rounded-[12px] transition flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm min-h-[48px] focus:ring-2 focus:ring-[var(--alerte)]"
                 >
-                  {isGenerating ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Rédaction en cours…</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-4 h-4" />
-                      <span>Générer mon {inputData.type} (1 crédit)</span>
-                    </>
-                  )}
+                  <Coins className="w-4 h-4" />
+                  <span>Recharger</span>
                 </button>
               )}
             </div>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { DOCUMENT_TOOL_COSTS } from '../services/documentCosts';
 import {
   ArrowLeft,
   ArrowRight,
@@ -39,7 +40,7 @@ interface FormGeneratorToolProps {
 }
 
 const STORAGE_DRAFT_KEY = 'visora_draft_form';
-const FORM_COST = 2;
+export const FORM_COST = DOCUMENT_TOOL_COSTS.form;
 
 const FIELD_TYPE_LABELS: Record<FormFieldType, string> = {
   texte: 'Texte court',

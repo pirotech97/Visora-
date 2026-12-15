@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
+  Home,
   Clapperboard,
   Mic,
   Clock,
@@ -10,9 +11,11 @@ import {
   Coins,
   ShieldCheck,
   Zap,
-  HelpCircle
+  HelpCircle,
+  Receipt,
+  Lock
 } from 'lucide-react';
-import type { AppTab, UserProfile } from '../types';
+import type { AppTab, DevisFacturesAccessState, UserProfile } from '../types';
 import { getSupabase } from '../services/supabase';
 import { VisoraxLogo } from './VisoraxLogo';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -25,6 +28,8 @@ interface DesktopSidebarProps {
   onSignOut: () => void;
   onOpenRecharge: () => void;
   onOpenHelp?: () => void;
+  devisAccessState?: DevisFacturesAccessState;
+  onOpenDevisTool?: () => void;
 }
 
 export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
@@ -34,7 +39,9 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   credits,
   onSignOut,
   onOpenRecharge,
-  onOpenHelp
+  onOpenHelp,
+  devisAccessState,
+  onOpenDevisTool
 }) => {
   const [isAdmin, setIsAdmin] = useState(false);
 
@@ -65,6 +72,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   const displayName = [user.prenoms, user.nom].filter(Boolean).join(' ') || user.email.split('@')[0];
 
   const navItems: Array<{ tab: AppTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+    { tab: 'home', label: 'Accueil', icon: Home },
     { tab: 'studio', label: 'Studio', icon: Clapperboard },
     { tab: 'transcription', label: 'Transcription', icon: Mic },
     { tab: 'tools', label: 'Outils', icon: Layers },
@@ -83,7 +91,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
       <div className="h-[52px] px-4 border-b border-[var(--bord)] flex items-center justify-between shrink-0">
         <button
           type="button"
-          onClick={() => onSelectTab('studio')}
+          onClick={() => onSelectTab('home')}
           className="flex items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-[12px] p-1 -m-1 cursor-pointer transition hover:opacity-90"
         >
           <VisoraxLogo variant="ligne" size={30} />
@@ -136,6 +144,33 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
             </button>
           );
         })}
+
+        {onOpenDevisTool && (
+          <button
+            type="button"
+            onClick={onOpenDevisTool}
+            title={
+              devisAccessState?.status === 'ready' && devisAccessState.data?.autorise === false
+                ? 'Pack de 1 000 F requis'
+                : 'Devis et facture'
+            }
+            className="w-full min-h-[44px] flex items-center justify-between gap-2 px-3 py-2.5 rounded-[12px] text-xs font-semibold text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte)] border border-transparent transition cursor-pointer whitespace-nowrap"
+          >
+            <span className="flex items-center gap-3 min-w-0">
+              <Receipt className="w-4 h-4 shrink-0 text-[var(--ok)]" />
+              <span className="truncate">Devis et facture</span>
+            </span>
+            {devisAccessState?.status === 'ready' && devisAccessState.data?.autorise === false && (
+              <span
+                title="Pack de 1 000 F requis"
+                aria-label="Pack de 1 000 F requis"
+                className="inline-flex items-center justify-center shrink-0 text-[var(--alerte)]"
+              >
+                <Lock className="w-3.5 h-3.5" />
+              </span>
+            )}
+          </button>
+        )}
 
         <div className="pt-2 mt-2 border-t border-[var(--bord)] space-y-1">
           {onOpenHelp && (

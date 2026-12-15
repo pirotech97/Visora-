@@ -2,7 +2,15 @@ import { getSupabase } from './supabase';
 import type { Modele } from '../lib/rendu';
 import { deleteModeleAllImages } from './modeleImagesDb';
 
-export const COUT_ANALYSE_AFFICHE = 3;
+import { DOCUMENT_TOOL_COSTS } from './documentCosts';
+import {
+  classifyModeleUsageError,
+  parseAnnulerModeleResponse,
+  parseUtiliserModeleResponse,
+  type ModeleUsageErrorKind
+} from './modelesUsage';
+
+export const COUT_ANALYSE_AFFICHE = DOCUMENT_TOOL_COSTS.analyse_modele;
 export const MAX_MODELES_PAR_UTILISATEUR = 20;
 
 export interface AnalyserModeleResult {
@@ -250,5 +258,115 @@ export async function analyserModele(
       success: false,
       error: "L'analyse a échoué, tes crédits ont été remboursés. Réessaie avec une image plus nette."
     };
+  }
+}
+
+export interface UtiliserModeleDocumentResult {
+  ok: boolean;
+  gratuit?: boolean;
+  generation_id?: string | null;
+  credits_restants?: number | null;
+  cout?: number;
+  errorKind?: ModeleUsageErrorKind;
+  userMessage?: string;
+}
+
+/**
+ * Débite (si devis/facture) ou autorise gratuitement (autres types) la production d'un document à partir d'un modèle.
+ */
+export async function utiliserModeleDocument(
+  modeleId: string
+): Promise<UtiliserModeleDocumentResult> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return {
+      ok: false,
+      errorKind: 'network',
+      userMessage: 'Vérification impossible'
+    };
+  }
+
+  const client = getSupabase();
+  if (!client) {
+    return {
+      ok: false,
+      errorKind: 'network',
+      userMessage: 'Vérification impossible'
+    };
+  }
+
+  try {
+    const { data, error } = await client.rpc('utiliser_modele_document', {
+      p_modele: modeleId
+    });
+
+    if (error) {
+      const classified = classifyModeleUsageError(error);
+      return {
+        ok: false,
+        errorKind: classified.kind,
+        userMessage: classified.userMessage
+      };
+    }
+
+    if (data && typeof data === 'object' && !Array.isArray(data) && (data as any).error) {
+      const classified = classifyModeleUsageError(data);
+      return {
+        ok: false,
+        errorKind: classified.kind,
+        userMessage: classified.userMessage
+      };
+    }
+
+    const parsed = parseUtiliserModeleResponse(data);
+    if (!parsed) {
+      return {
+        ok: false,
+        errorKind: 'network',
+        userMessage: 'Vérification impossible'
+      };
+    }
+
+    return {
+      ok: true,
+      gratuit: parsed.gratuit,
+      generation_id: parsed.generation_id,
+      credits_restants: parsed.credits_restants,
+      cout: parsed.cout
+    };
+  } catch (err) {
+    const classified = classifyModeleUsageError(err);
+    return {
+      ok: false,
+      errorKind: classified.kind,
+      userMessage: classified.userMessage
+    };
+  }
+}
+
+/**
+ * Rembourse automatiquement un débit suite à un échec de production client après appel utiliser_modele_document.
+ */
+export async function annulerUtilisationModele(
+  generationId: string
+): Promise<{ ok: boolean; credits_restants: number | null }> {
+  const client = getSupabase();
+  if (!client || !generationId) {
+    return { ok: false, credits_restants: null };
+  }
+
+  try {
+    const { data, error } = await client.rpc('annuler_utilisation_modele', {
+      p_generation: generationId
+    });
+    if (error) {
+      return { ok: false, credits_restants: null };
+    }
+    const parsed = parseAnnulerModeleResponse(data);
+    return {
+      ok: true,
+      credits_restants: parsed.credits_restants
+    };
+  } catch {
+    return { ok: false, credits_restants: null };
   }
 }

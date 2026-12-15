@@ -22,20 +22,23 @@ import {
   isOrderWithin24Hours,
   type CommandeCredit
 } from '../services/paiementService';
+import { fetchPackPricesFcfa, fetchPackBonuses } from '../services/supabase';
+import { isPackUnlockingDevisFactures } from '../services/devisAccess';
 
 interface RechargeModalProps {
   isOpen: boolean;
   onClose: () => void;
   userId: string;
   currentCredits: number | null;
+  initialPackCredits?: number | null;
   onCreditsUpdated?: (newBalance: number) => void;
 }
 
-const PACKS_RAPIDES = [
-  { credits: 50, montant: 1000 },
-  { credits: 100, montant: 2000, populaire: true },
-  { credits: 250, montant: 5000 },
-  { credits: 500, montant: 10000 }
+const PACKS_RAPIDES: Array<{ credits: number; populaire?: boolean }> = [
+  { credits: 55 },
+  { credits: 100, populaire: true },
+  { credits: 250 },
+  { credits: 500 }
 ];
 
 export const RechargeModal: React.FC<RechargeModalProps> = ({
@@ -43,9 +46,12 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
   onClose,
   userId,
   currentCredits,
+  initialPackCredits = null,
   onCreditsUpdated
 }) => {
-  const [selectedPackCredits, setSelectedPackCredits] = useState<number | null>(100);
+  const [selectedPackCredits, setSelectedPackCredits] = useState<number | null>(
+    typeof initialPackCredits === 'number' && initialPackCredits > 0 ? initialPackCredits : 100
+  );
   const [isCustom, setIsCustom] = useState(false);
   const [customCreditsInput, setCustomCreditsInput] = useState('10');
   const [loadingPayment, setLoadingPayment] = useState(false);
@@ -82,6 +88,10 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
     isPollingRef.current = false;
   };
 
+  const [packPrices, setPackPrices] = useState<Record<number, number | null>>({});
+  const [packBonuses, setPackBonuses] = useState<Record<number, number | null>>({});
+  const [loadingPricing, setLoadingPricing] = useState(false);
+
   // Calcul du nombre de crédits effectif
   const customNumber = parseInt(customCreditsInput, 10);
   const effectiveCredits = isCustom
@@ -90,20 +100,31 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
       : customNumber
     : selectedPackCredits ?? 100;
 
-  // Montant indicatif (crédits × 20 FCFA)
-  const indicativeAmount = effectiveCredits * 20;
+  const activePrice =
+    effectiveCredits >= 5 && effectiveCredits <= 500
+      ? packPrices[effectiveCredits] ?? null
+      : null;
+  const activeBonus =
+    effectiveCredits >= 5 && effectiveCredits <= 500
+      ? packBonuses[effectiveCredits] ?? 0
+      : 0;
 
   // Validation du champ personnalisé
   let validationError: string | null = null;
   if (isCustom) {
     if (isNaN(customNumber) || customCreditsInput.trim() === '' || customNumber < 10) {
-      validationError = 'Minimum 10 crédits (200 FCFA).';
+      validationError = 'Minimum 10 crédits.';
     } else if (customNumber > 500) {
       validationError = 'Maximum 500 crédits';
     }
   }
 
-  const isFormValid = !validationError && effectiveCredits >= 10 && effectiveCredits <= 500;
+  const isFormValid =
+    !validationError &&
+    effectiveCredits >= 10 &&
+    effectiveCredits <= 500 &&
+    typeof activePrice === 'number' &&
+    activePrice > 0;
 
   // Chargement de l'historique quand la modale s'ouvre
   useEffect(() => {
@@ -119,9 +140,38 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
       setVerifyError(null);
       return;
     }
+
+    if (typeof initialPackCredits === 'number' && initialPackCredits > 0) {
+      const isQuickPack = PACKS_RAPIDES.some((p) => p.credits === initialPackCredits);
+      if (isQuickPack) {
+        setSelectedPackCredits(initialPackCredits);
+        setIsCustom(false);
+      } else {
+        setIsCustom(true);
+        setSelectedPackCredits(null);
+        setCustomCreditsInput(String(initialPackCredits));
+      }
+    } else {
+      setSelectedPackCredits(100);
+      setIsCustom(false);
+    }
+
     setErrorMessage(null);
     setVerifyNotice(null);
     setLoadingHistory(true);
+    setLoadingPricing(true);
+
+    const rapidCredits = PACKS_RAPIDES.map((p) => p.credits);
+    Promise.all([
+      fetchPackPricesFcfa(rapidCredits),
+      fetchPackBonuses(rapidCredits)
+    ])
+      .then(([prices, bonuses]) => {
+        setPackPrices((prev) => ({ ...prev, ...prices }));
+        setPackBonuses((prev) => ({ ...prev, ...bonuses }));
+      })
+      .finally(() => setLoadingPricing(false));
+
     fetchCommandesCredits(userId)
       .then((data) => {
         setCommandes(data);
@@ -131,7 +181,25 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
       })
       .catch((err) => console.warn('Erreur chargement commandes:', err))
       .finally(() => setLoadingHistory(false));
-  }, [isOpen, userId]);
+  }, [isOpen, userId, initialPackCredits]);
+
+  // Charger le prix et bonus exacts côté serveur pour un montant personnalisé
+  useEffect(() => {
+    if (!isOpen || !isCustom) return;
+    if (isNaN(customNumber) || customNumber < 10 || customNumber > 500) return;
+
+    const timer = window.setTimeout(() => {
+      Promise.all([
+        fetchPackPricesFcfa([customNumber]),
+        fetchPackBonuses([customNumber])
+      ]).then(([pMap, bMap]) => {
+        setPackPrices((prev) => ({ ...prev, ...pMap }));
+        setPackBonuses((prev) => ({ ...prev, ...bMap }));
+      });
+    }, 220);
+
+    return () => window.clearTimeout(timer);
+  }, [isOpen, isCustom, customNumber]);
 
   // Écoute de la touche Échap
   useEffect(() => {
@@ -439,7 +507,7 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
             Recharge tes crédits
           </h2>
           <p className="mt-1 text-xs sm:text-sm text-[var(--texte-doux)] font-medium max-w-md mx-auto">
-            1 crédit = 20 FCFA. Paiement par Mobile Money, sécurisé par SasPay.
+            Paiement par Mobile Money, sécurisé par SasPay. Chaque achat prolonge la validité de tes crédits de 30 jours.
           </p>
 
           {currentCredits !== null && (
@@ -460,31 +528,48 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {PACKS_RAPIDES.map((pack) => {
                 const isSelected = !isCustom && selectedPackCredits === pack.credits;
+                const price = packPrices[pack.credits];
+                const bonus = packBonuses[pack.credits];
+                const hasBonus = typeof bonus === 'number' && bonus > 0;
+                const unlocksDevis = isPackUnlockingDevisFactures(pack.credits, price);
                 return (
                   <button
                     key={pack.credits}
                     type="button"
                     onClick={() => handleSelectPack(pack.credits)}
-                    className={`relative min-h-[76px] sm:min-h-[82px] p-3 rounded-[14px] flex flex-col items-center justify-center text-center transition cursor-pointer ${
+                    className={`relative min-h-[92px] p-3 rounded-[14px] flex flex-col items-center justify-center text-center transition cursor-pointer ${
                       isSelected
                         ? 'border-2 border-[var(--accent)] bg-[var(--accent-doux)] text-[var(--texte)] ring-1 ring-[var(--accent)]'
                         : 'border border-[var(--bord)] bg-[var(--fond-2)] hover:border-[var(--bord-fort)] hover:bg-[var(--carte-2)] text-[var(--texte)]'
                     }`}
                   >
-                    {pack.populaire && (
+                    {hasBonus ? (
+                      <span className="absolute -top-2.5 px-2 py-0.5 rounded-full bg-[var(--ok)] text-[#06101f] font-extrabold text-[10px] tracking-wide">
+                        +{bonus} offerts
+                      </span>
+                    ) : pack.populaire ? (
                       <span className="absolute -top-2.5 px-2 py-0.5 rounded-full bg-[var(--alerte)] text-[#06101f] font-extrabold text-[10px] tracking-wide">
                         Populaire
                       </span>
-                    )}
+                    ) : null}
                     <span className="text-base sm:text-lg font-bold font-title leading-tight">
                       {pack.credits}
                     </span>
                     <span className="text-[11px] text-[var(--texte-doux)] font-medium">
                       crédits
                     </span>
-                    <span className="mt-1 text-xs font-bold text-[#8fb3ff] font-title">
-                      {formatFcfa(pack.montant)} F
+                    <span className="mt-1 text-xs font-bold text-[#8fb3ff] font-title tabular-nums">
+                      {loadingPricing && price === undefined
+                        ? '…'
+                        : typeof price === 'number'
+                        ? `${formatFcfa(price)} F`
+                        : 'Prix indisponible'}
                     </span>
+                    {unlocksDevis && (
+                      <span className="mt-1 text-[10px] leading-tight font-semibold text-[var(--ok)]">
+                        Débloque devis et factures
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -529,13 +614,23 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
 
               <div className="text-right shrink-0">
                 <div className="text-xs text-[var(--texte-doux)] font-medium">
-                  Prix indicatif
+                  Prix total
                 </div>
-                <div className="text-sm sm:text-base font-bold font-title text-[var(--texte)]">
-                  {formatFcfa(indicativeAmount)} FCFA
+                <div className="text-sm sm:text-base font-bold font-title text-[var(--texte)] tabular-nums">
+                  {typeof activePrice === 'number'
+                    ? `${formatFcfa(activePrice)} FCFA`
+                    : validationError
+                    ? '—'
+                    : 'Prix indisponible'}
                 </div>
               </div>
             </div>
+
+            {typeof activeBonus === 'number' && activeBonus > 0 && !validationError && (
+              <p className="mt-2 text-xs font-bold text-[var(--ok)]">
+                +{activeBonus} offerts · Tu reçois {effectiveCredits + activeBonus} crédits
+              </p>
+            )}
 
             {/* Validation en direct */}
             {isCustom && validationError && (
@@ -556,6 +651,16 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
 
           {/* Bouton d'action principal */}
           <div>
+            {typeof activeBonus === 'number' && activeBonus > 0 && (
+              <p className="mb-1.5 text-center text-xs font-bold text-[var(--ok)] tabular-nums">
+                +{activeBonus} offerts · Tu reçois {effectiveCredits + activeBonus} crédits
+              </p>
+            )}
+            {isPackUnlockingDevisFactures(effectiveCredits, activePrice) && !validationError && (
+              <p className="mb-2 text-center text-[11px] font-semibold text-[var(--ok)]">
+                Débloque devis et factures pendant 30 jours
+              </p>
+            )}
             <button
               type="button"
               onClick={handlePayer}
@@ -571,7 +676,9 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
                 <>
                   <ShieldCheck className="w-5 h-5 text-white/90" />
                   <span>
-                    Payer {formatFcfa(indicativeAmount)} FCFA
+                    {typeof activePrice === 'number'
+                      ? `Payer ${formatFcfa(activePrice)} FCFA`
+                      : 'Prix indisponible'}
                   </span>
                 </>
               )}
@@ -579,7 +686,7 @@ export const RechargeModal: React.FC<RechargeModalProps> = ({
 
             {/* Mention sous le bouton */}
             <p className="mt-2 text-center text-[11px] sm:text-xs text-[var(--texte-doux)] leading-relaxed max-w-md mx-auto">
-              Tu seras redirigé vers la page sécurisée de SasPay pour choisir ton opérateur Mobile Money (Orange, MTN, Moov, Wave…).
+              Chaque achat prolonge la validité de tes crédits de 30 jours. Paiement Mobile Money sécurisé par SasPay.
             </p>
           </div>
 

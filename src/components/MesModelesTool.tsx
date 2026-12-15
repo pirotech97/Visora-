@@ -24,7 +24,10 @@ import {
   Share2,
   Palette,
   ExternalLink,
-  ShieldAlert
+  ShieldAlert,
+  Lock,
+  RefreshCw,
+  ArrowRight
 } from 'lucide-react';
 import {
   elementFeuille,
@@ -36,7 +39,7 @@ import {
   canvasVersPdf,
   genererWord
 } from '../lib/exportDocument';
-import type { UserProfile } from '../types';
+import type { UserProfile, DevisFacturesAccessState } from '../types';
 import type { Modele, Valeurs, Lignes, Images, Champ, Groupe } from '../lib/rendu';
 import {
   rendre,
@@ -49,9 +52,13 @@ import {
   renameUserModele,
   deleteUserModele,
   analyserModele,
+  utiliserModeleDocument,
+  annulerUtilisationModele,
   COUT_ANALYSE_AFFICHE,
   MAX_MODELES_PAR_UTILISATEUR
 } from '../services/modelesService';
+import { isDevisOrFactureModeleType } from '../services/modelesUsage';
+import { getDevisVisualAccessSummary } from '../services/documentCatalog';
 import {
   saveModeleImage,
   getModeleImage,
@@ -70,7 +77,11 @@ interface MesModelesToolProps {
   credits: number | null;
   onBack: () => void;
   onOpenRecharge: () => void;
+  onOpenPack1000F?: () => void;
+  devisAccessState?: DevisFacturesAccessState;
+  onRefreshDevisAccess?: () => void;
   onCreditsChange: (credits: number) => void;
+  onRefreshCredits?: () => void;
   initialFilter?: 'all' | 'affiche';
   initialAction?: 'list' | 'add_affiche';
 }
@@ -103,7 +114,11 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
   credits,
   onBack,
   onOpenRecharge,
+  onOpenPack1000F,
+  devisAccessState,
+  onRefreshDevisAccess,
   onCreditsChange,
+  onRefreshCredits,
   initialFilter = 'all',
   initialAction = 'list'
 }) => {
@@ -151,11 +166,18 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
   // Onglet sur mobile pour la vue form/aperçu ('form' ou 'preview')
   const [mobileTab, setMobileTab] = useState<'form' | 'preview'>('form');
 
-  // État export document / pdf / docx / png / partage
-  const [exportingType, setExportingType] = useState<'pdf' | 'word' | 'png' | 'share' | null>(null);
+  // État export document / pdf / docx / png / partage / impression
+  const [exportingType, setExportingType] = useState<'pdf' | 'word' | 'png' | 'share' | 'print' | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [refundNotice, setRefundNotice] = useState<string | null>(null);
+  const [insufficientCreditsAction, setInsufficientCreditsAction] = useState(false);
+  const [serverPurchaseRequired, setServerPurchaseRequired] = useState(false);
+  const [purchaseBannerTriggered, setPurchaseBannerTriggered] = useState(false);
   const [canShareFiles, setCanShareFiles] = useState(false);
   const isExporting = exportingType !== null;
+  const generationInFlightRef = useRef(false);
+  const retryActionRef = useRef<(() => void) | null>(null);
+  const purchaseBannerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (typeof navigator !== 'undefined' && typeof navigator.canShare === 'function') {
@@ -183,7 +205,23 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
   const a4Width = isPaysage ? 1123 : 794;
   const a4Height = isPaysage ? 794 : 1123;
 
-  // Chargement de la liste des modèles
+  // Statut d'accès Devis / Factures (Prompt 25 / Prompt 27)
+  const visualDevisAccess = getDevisVisualAccessSummary(devisAccessState);
+  const isPaidCurrentModele = isDevisOrFactureModeleType(currentModele?.type);
+  const isCurrentAccessLocked =
+    isPaidCurrentModele && (serverPurchaseRequired || visualDevisAccess.isLocked);
+  const handleOpenPack1000F = () => {
+    if (onOpenPack1000F) onOpenPack1000F();
+    else onOpenRecharge();
+  };
+
+  useEffect(() => {
+    if (devisAccessState?.status === 'ready' && devisAccessState.data?.autorise === true) {
+      setServerPurchaseRequired(false);
+    }
+  }, [devisAccessState?.status, devisAccessState?.data?.autorise]);
+
+  // Chargement de la liste des modèles et contrôle d'accès Devis/Factures
   const loadModeles = async () => {
     setLoadingList(true);
     setListError(null);
@@ -198,6 +236,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
 
   useEffect(() => {
     loadModeles();
+    onRefreshDevisAccess?.();
   }, [user.id]);
 
   // Si l'action initiale change, mettre à jour la vue
@@ -482,6 +521,16 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
   const handleOpenModele = (m: Modele) => {
     setCurrentModele(m);
     initModelDraft(m);
+    setValidationErrors([]);
+    setExportError(null);
+    setRefundNotice(null);
+    setInsufficientCreditsAction(false);
+    setServerPurchaseRequired(false);
+    setPurchaseBannerTriggered(false);
+    retryActionRef.current = null;
+    if (isDevisOrFactureModeleType(m.type)) {
+      onRefreshDevisAccess?.();
+    }
     setView('form');
     setMobileTab('form');
   };
@@ -555,145 +604,180 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
     return true;
   };
 
-  const handleDownloadPdf = async () => {
+  const scrollPurchaseBannerIntoView = () => {
+    if (typeof window !== 'undefined') {
+      window.requestAnimationFrame(() => {
+        purchaseBannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    }
+  };
+
+  const runProtectedGeneration = async (
+    kind: 'pdf' | 'word' | 'png' | 'share' | 'print',
+    produceFn: (modele: Modele, iframe: HTMLIFrameElement, feuille: HTMLElement | null) => Promise<void> | void,
+    options?: { requiresFeuille?: boolean; ignoreAbortError?: boolean }
+  ) => {
+    if (generationInFlightRef.current) return;
+    if (!currentModele || !currentModele.id) return;
     if (!validateBeforeExport()) return;
+
+    const requiresFeuille = options?.requiresFeuille !== false;
     const iframe = liveIframeRef.current;
-    if (!iframe) {
+    const feuille = iframe ? elementFeuille(iframe) : null;
+    if (!iframe || (requiresFeuille && !feuille)) {
       setExportError("Ouvre d'abord l'aperçu");
       return;
     }
-    const feuille = elementFeuille(iframe);
-    if (!feuille) {
-      setExportError("Ouvre d'abord l'aperçu");
-      return;
-    }
-    if (!currentModele) return;
 
     setExportError(null);
-    setExportingType('pdf');
+    setRefundNotice(null);
+    setInsufficientCreditsAction(false);
+    retryActionRef.current = null;
+
+    if (isCurrentAccessLocked) {
+      setPurchaseBannerTriggered(true);
+      scrollPurchaseBannerIntoView();
+      return;
+    }
+
+    generationInFlightRef.current = true;
+    setExportingType(kind);
+
     try {
-      const html2canvas = (await import('html2canvas')).default;
-      const { jsPDF } = await import('jspdf');
-      const paysage = estPaysage(currentModele.css || '');
-      const canvas = await genererCanvas(feuille, html2canvas);
-      const blob = canvasVersPdf(canvas, jsPDF, paysage);
-      telecharger(blob, nomFichier(currentModele.nom, 'pdf'));
-    } catch (err) {
-      console.error('Erreur export PDF:', err);
-      setExportError("Le fichier n'a pas pu être créé. Réessaie, ou utilise Imprimer.");
+      const usage = await utiliserModeleDocument(currentModele.id);
+      if (!usage.ok) {
+        if (usage.errorKind === 'achat_requis') {
+          setServerPurchaseRequired(true);
+          setPurchaseBannerTriggered(true);
+          onRefreshDevisAccess?.();
+          scrollPurchaseBannerIntoView();
+          return;
+        }
+        if (usage.errorKind === 'credits_insuffisants') {
+          setExportError(usage.userMessage || 'Il te faut 1 crédit pour ce document');
+          setInsufficientCreditsAction(true);
+          return;
+        }
+        if (usage.errorKind === 'limite_horaire') {
+          setExportError(
+            usage.userMessage ||
+              'Tu as atteint la limite de documents par heure. Réessaie un peu plus tard.'
+          );
+          return;
+        }
+        if (usage.errorKind === 'modele_introuvable') {
+          const missingId = currentModele.id;
+          setModeles((prev) => prev.filter((item) => item.id !== missingId));
+          setListError(usage.userMessage || "Ce modèle n'existe plus");
+          setCurrentModele(null);
+          setView('list');
+          return;
+        }
+        setExportError(usage.userMessage || 'Vérification impossible');
+        retryActionRef.current = () => {
+          void runProtectedGeneration(kind, produceFn, options);
+        };
+        return;
+      }
+
+      if (!usage.gratuit && typeof usage.credits_restants === 'number') {
+        onCreditsChange(usage.credits_restants);
+      }
+
+      try {
+        await produceFn(currentModele, iframe, feuille);
+      } catch (err: any) {
+        if (options?.ignoreAbortError && err?.name === 'AbortError') {
+          return;
+        }
+        console.error(`Erreur production (${kind}):`, err);
+        if (!usage.gratuit && usage.generation_id) {
+          const refund = await annulerUtilisationModele(usage.generation_id);
+          if (refund.ok && typeof refund.credits_restants === 'number') {
+            onCreditsChange(refund.credits_restants);
+          } else {
+            onRefreshCredits?.();
+          }
+          setRefundNotice('Un problème est survenu, ton crédit a été rendu');
+        } else {
+          setExportError("Le fichier n'a pas pu être créé. Réessaie, ou utilise Imprimer.");
+        }
+      }
     } finally {
+      generationInFlightRef.current = false;
       setExportingType(null);
     }
+  };
+
+  const handleDownloadPdf = async () => {
+    await runProtectedGeneration('pdf', async (modele, _iframe, feuille) => {
+      if (!feuille) throw new Error('FEUILLE_MISSING');
+      const html2canvas = (await import('html2canvas')).default;
+      const { jsPDF } = await import('jspdf');
+      const paysage = estPaysage(modele.css || '');
+      const canvas = await genererCanvas(feuille, html2canvas);
+      const blob = canvasVersPdf(canvas, jsPDF, paysage);
+      telecharger(blob, nomFichier(modele.nom, 'pdf'));
+    });
   };
 
   const handleDownloadWord = async () => {
-    if (!validateBeforeExport()) return;
-    const iframe = liveIframeRef.current;
-    if (!iframe) {
-      setExportError("Ouvre d'abord l'aperçu");
-      return;
-    }
-    const feuille = elementFeuille(iframe);
-    if (!feuille) {
-      setExportError("Ouvre d'abord l'aperçu");
-      return;
-    }
-    if (!currentModele) return;
-
-    setExportError(null);
-    setExportingType('word');
-    try {
+    await runProtectedGeneration('word', async (modele, _iframe, feuille) => {
+      if (!feuille) throw new Error('FEUILLE_MISSING');
       const docx = await import('docx');
-      const paysage = estPaysage(currentModele.css || '');
+      const paysage = estPaysage(modele.css || '');
       const blob = await genererWord(feuille, docx, {
-        titre: currentModele.nom,
+        titre: modele.nom,
         paysage
       });
-      telecharger(blob, nomFichier(currentModele.nom, 'docx'));
-    } catch (err) {
-      console.error('Erreur export Word:', err);
-      setExportError("Le fichier n'a pas pu être créé. Réessaie, ou utilise Imprimer.");
-    } finally {
-      setExportingType(null);
-    }
+      telecharger(blob, nomFichier(modele.nom, 'docx'));
+    });
   };
 
   const handleDownloadPng = async () => {
-    if (!validateBeforeExport()) return;
-    const iframe = liveIframeRef.current;
-    if (!iframe) {
-      setExportError("Ouvre d'abord l'aperçu");
-      return;
-    }
-    const feuille = elementFeuille(iframe);
-    if (!feuille) {
-      setExportError("Ouvre d'abord l'aperçu");
-      return;
-    }
-    if (!currentModele) return;
-
-    setExportError(null);
-    setExportingType('png');
-    try {
+    await runProtectedGeneration('png', async (modele, _iframe, feuille) => {
+      if (!feuille) throw new Error('FEUILLE_MISSING');
       const html2canvas = (await import('html2canvas')).default;
       const canvas = await genererCanvas(feuille, html2canvas);
       const blob = await canvasVersPng(canvas);
-      telecharger(blob, nomFichier(currentModele.nom, 'png'));
-    } catch (err) {
-      console.error('Erreur export PNG:', err);
-      setExportError("Le fichier n'a pas pu être créé. Réessaie, ou utilise Imprimer.");
-    } finally {
-      setExportingType(null);
-    }
+      telecharger(blob, nomFichier(modele.nom, 'png'));
+    });
   };
 
   const handleShare = async () => {
-    if (!validateBeforeExport()) return;
-    const iframe = liveIframeRef.current;
-    if (!iframe) {
-      setExportError("Ouvre d'abord l'aperçu");
-      return;
-    }
-    const feuille = elementFeuille(iframe);
-    if (!feuille) {
-      setExportError("Ouvre d'abord l'aperçu");
-      return;
-    }
-    if (!currentModele) return;
+    await runProtectedGeneration(
+      'share',
+      async (modele, _iframe, feuille) => {
+        if (!feuille) throw new Error('FEUILLE_MISSING');
+        const html2canvas = (await import('html2canvas')).default;
+        const canvas = await genererCanvas(feuille, html2canvas);
+        const blob = await canvasVersPng(canvas);
+        const nom = nomFichier(modele.nom, 'png');
+        const file = new File([blob], nom, { type: 'image/png' });
 
-    setExportError(null);
-    setExportingType('share');
-    try {
-      const html2canvas = (await import('html2canvas')).default;
-      const canvas = await genererCanvas(feuille, html2canvas);
-      const blob = await canvasVersPng(canvas);
-      const nom = nomFichier(currentModele.nom, 'png');
-      const file = new File([blob], nom, { type: 'image/png' });
-
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: currentModele.nom
-        });
-      }
-    } catch (err: any) {
-      if (err?.name !== 'AbortError') {
-        console.error('Erreur partage:', err);
-        setExportError("Le fichier n'a pas pu être créé. Réessaie, ou utilise Imprimer.");
-      }
-    } finally {
-      setExportingType(null);
-    }
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: modele.nom
+          });
+        }
+      },
+      { ignoreAbortError: true }
+    );
   };
 
-  const handlePrint = () => {
-    if (!validateBeforeExport()) return;
-    const iframe = liveIframeRef.current;
-    try {
-      iframe?.contentWindow?.print();
-    } catch {
-      window.print();
-    }
+  const handlePrint = async () => {
+    await runProtectedGeneration(
+      'print',
+      (_modele, iframe) => {
+        const win = iframe.contentWindow;
+        if (!win || typeof win.print !== 'function') {
+          throw new Error('PRINT_UNAVAILABLE');
+        }
+        win.print();
+      },
+      { requiresFeuille: false }
+    );
   };
 
   // --------------------------------------------------------------------------
@@ -1021,7 +1105,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                         {m.nom}
                       </h3>
 
-                      <div className="flex items-center gap-2 mt-2 text-[11px] text-[var(--texte-doux)]">
+                      <div className="flex flex-wrap items-center gap-2 mt-2 text-[11px] text-[var(--texte-doux)]">
                         <span>{m.champs?.length || 0} champ{m.champs?.length > 1 ? 's' : ''}</span>
                         {m.groupes?.length > 0 && (
                           <>
@@ -1038,6 +1122,25 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                           </>
                         )}
                       </div>
+
+                      {isDevisOrFactureModeleType(m.type) && (
+                        <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                              visualDevisAccess.isLocked
+                                ? 'bg-[var(--avertissement-fond)] text-[var(--avertissement-texte)] border-[var(--avertissement-bordure)]'
+                                : 'bg-[var(--accent-doux)] text-[#93c5fd] border-[var(--accent)]/30'
+                            }`}
+                          >
+                            {visualDevisAccess.isLocked ? (
+                              <Lock className="w-3 h-3 text-[var(--alerte)] shrink-0" />
+                            ) : (
+                              <Coins className="w-3 h-3 text-[var(--alerte)] shrink-0" />
+                            )}
+                            <span>1 crédit / document</span>
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="pt-3 border-t border-[var(--bord)] flex items-center gap-2">
@@ -1218,7 +1321,11 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                   L'analyse coûte {COUT_ANALYSE_AFFICHE} crédits, une seule fois.
                 </p>
                 <p className="mt-0.5 text-[var(--texte-doux)]">
-                  Ensuite, toutes tes affiches avec ce modèle sont gratuites.
+                  {isDevisOrFactureModeleType(selectedType)
+                    ? "Ensuite, chaque devis ou facture généré avec ce modèle coûte 1 crédit (après achat d'un pack de 1 000 F ou plus)."
+                    : selectedType === 'affiche'
+                    ? 'Ensuite, toutes tes affiches avec ce modèle sont gratuites.'
+                    : 'Ensuite, tous tes documents avec ce modèle sont gratuits.'}
                 </p>
               </div>
             </div>
@@ -1449,9 +1556,26 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                   <span className="hidden md:inline-flex text-[11px] text-[var(--texte-doux)] shrink-0">
                     • {isPaysage ? 'A4 Paysage' : 'A4 Portrait'}
                   </span>
-                  <span className="hidden sm:inline-flex text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--ok)]/15 text-[var(--ok)] border border-[var(--ok)]/30 shrink-0">
-                    Gratuit
-                  </span>
+                  {isPaidCurrentModele ? (
+                    <span
+                      className={`hidden sm:inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
+                        isCurrentAccessLocked
+                          ? 'bg-[var(--avertissement-fond)] text-[var(--avertissement-texte)] border-[var(--avertissement-bordure)]'
+                          : 'bg-[var(--accent-doux)] text-[#93c5fd] border-[var(--accent)]/30'
+                      }`}
+                    >
+                      {isCurrentAccessLocked ? (
+                        <Lock className="w-3 h-3 text-[var(--alerte)] shrink-0" />
+                      ) : (
+                        <Coins className="w-3 h-3 text-[var(--alerte)] shrink-0" />
+                      )}
+                      <span>1 crédit / document</span>
+                    </span>
+                  ) : (
+                    <span className="hidden sm:inline-flex text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--ok)]/15 text-[var(--ok)] border border-[var(--ok)]/30 shrink-0">
+                      Gratuit
+                    </span>
+                  )}
                 </div>
 
                 {/* Sélecteur Modifier / Aperçu : UNIQUE occurrence, visible sur mobile et tablette (< 1024px), masqué sur grand écran desktop (lg) */}
@@ -1484,16 +1608,24 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
 
               {/* Côté droit : Boutons d'exportation + texte d'aide Word */}
               <div className="w-full sm:w-auto shrink-0 flex flex-col items-stretch sm:items-end gap-1.5 min-w-0">
-                {/* Grille 3 colonnes sur < 640px, flex en ligne à droite sur >= 640px */}
-                <div className="grid grid-cols-3 gap-2 w-full sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:gap-2 sm:w-auto min-w-0">
-                  {/* BOUTON 1 : PDF (Principal : brand solide, texte blanc) */}
+                {/* Mobile : bouton principal pleine largeur au-dessus, boutons secondaires en grille 2 colonnes ; Desktop >= 640px : flex en ligne */}
+                <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:gap-2 sm:w-auto min-w-0">
+                  {/* BOUTON 1 : Principal (« Générer le document (1 crédit) » ou « Générer le document ») */}
                   <button
                     type="button"
                     disabled={isExporting}
                     onClick={handleDownloadPdf}
-                    aria-label="Télécharger en PDF"
-                    title="Télécharger en PDF"
-                    className="min-h-[44px] px-2 min-[360px]:px-3 sm:px-3.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white border border-transparent text-xs sm:text-sm font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 min-w-0"
+                    aria-label={
+                      isPaidCurrentModele
+                        ? 'Générer le document (1 crédit)'
+                        : 'Générer le document'
+                    }
+                    title={
+                      isPaidCurrentModele
+                        ? 'Générer le document (1 crédit)'
+                        : 'Générer le document'
+                    }
+                    className="col-span-2 sm:col-span-1 min-h-[44px] px-3.5 sm:px-4 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white border border-transparent text-xs sm:text-sm font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 min-w-0"
                   >
                     {exportingType === 'pdf' ? (
                       <>
@@ -1503,8 +1635,11 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                     ) : (
                       <>
                         <Download className="w-[18px] h-[18px] shrink-0" />
-                        <span className="truncate sm:hidden">PDF</span>
-                        <span className="truncate hidden sm:inline">Télécharger en PDF</span>
+                        <span className="truncate">
+                          {isPaidCurrentModele
+                            ? 'Générer le document (1 crédit)'
+                            : 'Générer le document'}
+                        </span>
                       </>
                     )}
                   </button>
@@ -1528,7 +1663,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                         <>
                           <FileText className="w-[18px] h-[18px] shrink-0" />
                           <span className="truncate sm:hidden">Word</span>
-                          <span className="truncate hidden sm:inline">Télécharger en Word</span>
+                          <span className="truncate hidden sm:inline">Word (.docx)</span>
                         </>
                       )}
                     </button>
@@ -1589,8 +1724,17 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                       title="Imprimer"
                       className="min-h-[44px] px-2 min-[360px]:px-3 sm:px-3.5 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] text-[var(--texte)] border border-[var(--bord-fort)] text-xs sm:text-sm font-semibold transition active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 min-w-0"
                     >
-                      <Printer className="w-[18px] h-[18px] shrink-0" />
-                      <span className="truncate">Imprimer</span>
+                      {exportingType === 'print' ? (
+                        <>
+                          <Loader2 className="w-[18px] h-[18px] animate-spin shrink-0" />
+                          <span className="truncate">Vérification…</span>
+                        </>
+                      ) : (
+                        <>
+                          <Printer className="w-[18px] h-[18px] shrink-0" />
+                          <span className="truncate">Imprimer</span>
+                        </>
+                      )}
                     </button>
                   )}
 
@@ -1619,20 +1763,90 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
               </div>
             </div>
 
-            {/* Message d'erreur de création de fichier */}
-            {exportError && (
-              <div className="w-full mt-2 p-2.5 rounded-[12px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-xs font-semibold text-[var(--danger-texte)] flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <AlertCircle className="w-4 h-4 text-[var(--erreur)] shrink-0" />
-                  <span className="truncate">{exportError}</span>
+            {/* Bandeau Prompt 25 / Prompt 27 si devis/facture et pack 1 000 F requis */}
+            {isPaidCurrentModele && (isCurrentAccessLocked || purchaseBannerTriggered) && (
+              <div
+                ref={purchaseBannerRef}
+                className="w-full mt-2.5 p-3.5 rounded-[14px] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-[10px] bg-[rgba(255,176,32,0.18)] text-[var(--alerte)] flex items-center justify-center shrink-0">
+                    <Lock className="w-4 h-4" />
+                  </div>
+                  <p className="text-xs sm:text-sm font-semibold text-[var(--texte)] leading-relaxed">
+                    Devis et factures : réservé aux clients ayant acheté un pack de 1 000 F ou plus (à partir de 49 crédits). Chaque document coûte 1 crédit.
+                  </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setExportError(null)}
-                  className="p-1 hover:bg-black/20 rounded-lg text-[var(--danger-texte)] cursor-pointer shrink-0"
+                  onClick={handleOpenPack1000F}
+                  className="w-full sm:w-auto shrink-0 min-h-[44px] px-4 py-2 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white font-title font-bold text-xs sm:text-sm transition inline-flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <span>Acheter un pack de 1 000 F</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
+                </button>
+              </div>
+            )}
+
+            {/* Avis de remboursement automatique après échec de production */}
+            {refundNotice && (
+              <div className="w-full mt-2 p-3 rounded-[12px] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] text-xs font-semibold text-[var(--avertissement-texte)] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <AlertCircle className="w-4 h-4 text-[var(--alerte)] shrink-0" />
+                  <span>{refundNotice}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRefundNotice(null)}
+                  className="p-1 hover:bg-black/20 rounded-lg cursor-pointer shrink-0"
+                  aria-label="Fermer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
+              </div>
+            )}
+
+            {/* Message d'erreur de vérification ou de création de fichier */}
+            {exportError && (
+              <div className="w-full mt-2 p-2.5 sm:p-3 rounded-[12px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-xs font-semibold text-[var(--danger-texte)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <AlertCircle className="w-4 h-4 text-[var(--erreur)] shrink-0" />
+                  <span>{exportError}</span>
+                </div>
+                <div className="flex items-center justify-end gap-2 shrink-0">
+                  {insufficientCreditsAction && (
+                    <button
+                      type="button"
+                      onClick={onOpenRecharge}
+                      className="min-h-[38px] px-3 rounded-[10px] bg-[var(--alerte)] hover:opacity-95 text-[#06101f] font-bold text-xs cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      <Coins className="w-3.5 h-3.5 shrink-0" />
+                      <span>Recharger</span>
+                    </button>
+                  )}
+                  {retryActionRef.current && (
+                    <button
+                      type="button"
+                      onClick={() => retryActionRef.current?.()}
+                      className="min-h-[38px] px-3 rounded-[10px] bg-[var(--carte)] hover:bg-[var(--carte-2)] border border-[var(--bord-fort)] text-[var(--texte)] font-bold text-xs cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                      <span>Réessayer</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExportError(null);
+                      setInsufficientCreditsAction(false);
+                      retryActionRef.current = null;
+                    }}
+                    className="p-1 hover:bg-black/20 rounded-lg text-[var(--danger-texte)] cursor-pointer shrink-0"
+                    aria-label="Fermer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             )}
 
@@ -1924,11 +2138,14 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
               </div>
             </div>
 
-            {/* Colonne Aperçu en Direct (visible sur desktop, ou sur mobile si mobileTab === 'preview') */}
+            {/* Colonne Aperçu en Direct (visible sur desktop, ou sur mobile si mobileTab === 'preview' ; reste monté et mesurable hors-écran sur mobile onglet Modifier) */}
             <div
               ref={previewContainerRef}
+              aria-hidden={mobileTab === 'form' ? true : undefined}
               className={`flex-1 min-h-0 lg:w-1/2 bg-[var(--fond-2)] overflow-x-hidden overflow-y-auto p-4 flex flex-col items-center justify-start w-full max-w-full min-w-0 box-border ${
-                mobileTab === 'form' ? 'hidden lg:flex' : 'flex'
+                mobileTab === 'form'
+                  ? 'max-lg:fixed max-lg:left-[-10000px] max-lg:top-0 max-lg:opacity-0 max-lg:pointer-events-none lg:flex'
+                  : 'flex'
               }`}
             >
               {/* Conteneur avec dimensions réelles et transform: scale() */}

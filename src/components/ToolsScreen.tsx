@@ -16,9 +16,15 @@ import {
   Upload,
   Loader2,
   ArrowLeft,
-  Music
+  Music,
+  Lock
 } from 'lucide-react';
-import type { UserProfile, AppTab, StudioMediaType } from '../types';
+import type {
+  UserProfile,
+  AppTab,
+  StudioMediaType,
+  DevisFacturesAccessState
+} from '../types';
 import type { ImageCreationMode, ImageQualityTier } from './studio/studioUtils';
 import { PdfMergeTool } from './PdfMergeTool';
 import { PdfSplitTool } from './PdfSplitTool';
@@ -87,9 +93,16 @@ interface ToolsScreenProps {
   ) => void;
   pendingHelpFile?: { token: number; file: File } | null;
   onConsumePendingHelpFile?: () => void;
-  toolsRequest?: { token: number; tool: ToolsScreenToolId } | null;
+  toolsRequest?: {
+    token: number;
+    tool: ToolsScreenToolId;
+    invoiceDocType?: 'devis' | 'facture';
+  } | null;
   onConsumeToolsRequest?: () => void;
   initialTool?: ToolsScreenToolId;
+  devisAccessState?: DevisFacturesAccessState;
+  onRefreshDevisAccess?: () => void;
+  onOpenPack1000F?: () => void;
 }
 
 export const ToolsScreen: React.FC<ToolsScreenProps> = ({
@@ -113,17 +126,30 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({
   onConsumePendingHelpFile,
   toolsRequest,
   onConsumeToolsRequest,
-  initialTool = 'hub'
+  initialTool = 'hub',
+  devisAccessState,
+  onRefreshDevisAccess,
+  onOpenPack1000F
 }) => {
   const [currentTool, setCurrentTool] = useState<ToolsScreenToolId>(initialTool);
   const [modelesFilter, setModelesFilter] = useState<'all' | 'affiche'>('all');
   const [modelesAction, setModelesAction] = useState<'list' | 'add_affiche'>('list');
+  const [invoiceDocTypeRequest, setInvoiceDocTypeRequest] = useState<{
+    token: number;
+    docType: 'devis' | 'facture';
+  } | null>(null);
 
   const consumedToolsRequestRef = React.useRef<number | null>(null);
   React.useEffect(() => {
     if (toolsRequest && toolsRequest.token !== consumedToolsRequestRef.current) {
       consumedToolsRequestRef.current = toolsRequest.token;
       setCurrentTool(toolsRequest.tool);
+      if (toolsRequest.tool === 'invoice' && toolsRequest.invoiceDocType) {
+        setInvoiceDocTypeRequest({
+          token: toolsRequest.token,
+          docType: toolsRequest.invoiceDocType
+        });
+      }
       onConsumeToolsRequest?.();
     }
   }, [toolsRequest?.token]);
@@ -225,7 +251,11 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({
               setCurrentTool('hub');
             }}
             onOpenRecharge={onOpenRecharge}
+            onOpenPack1000F={onOpenPack1000F}
+            devisAccessState={devisAccessState}
+            onRefreshDevisAccess={onRefreshDevisAccess}
             onCreditsChange={onCreditsChange}
+            onRefreshCredits={onRefreshCredits}
           />
         </React.Suspense>
         {renderMobileFooter()}
@@ -259,7 +289,12 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({
             credits={credits}
             onBack={() => setCurrentTool('hub')}
             onOpenRecharge={onOpenRecharge}
+            onOpenPack1000F={onOpenPack1000F}
+            devisAccessState={devisAccessState}
+            onRefreshDevisAccess={onRefreshDevisAccess}
             onCreditsChange={onCreditsChange}
+            requestedDocType={invoiceDocTypeRequest}
+            onConsumeRequestedDocType={() => setInvoiceDocTypeRequest(null)}
           />
         </React.Suspense>
         {renderMobileFooter()}
@@ -596,33 +631,51 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({
           </button>
 
           {/* 7. Devis et facture (1 crédit) */}
-          <button
-            type="button"
-            onClick={() => setCurrentTool('invoice')}
-            className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)] hover:border-[var(--ok)]/60 text-left transition active:scale-[0.98] cursor-pointer flex flex-col justify-between group min-h-[148px]"
-          >
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <div className="w-10 h-10 rounded-xl bg-[var(--ok)]/15 text-[var(--ok)] border border-[var(--ok)]/30 flex items-center justify-center group-hover:bg-[var(--ok)] group-hover:text-[#04241a] transition">
-                  <Receipt className="w-5 h-5" />
+          {(() => {
+            const isDevisLocked =
+              devisAccessState?.status === 'ready' && devisAccessState.data?.autorise === false;
+            return (
+              <button
+                type="button"
+                onClick={() => setCurrentTool('invoice')}
+                title={isDevisLocked ? 'Pack de 1 000 F requis' : 'Devis et facture'}
+                className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)] hover:border-[var(--ok)]/60 text-left transition active:scale-[0.98] cursor-pointer flex flex-col justify-between group min-h-[148px]"
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="w-10 h-10 rounded-xl bg-[var(--ok)]/15 text-[var(--ok)] border border-[var(--ok)]/30 flex items-center justify-center group-hover:bg-[var(--ok)] group-hover:text-[#04241a] transition">
+                      <Receipt className="w-5 h-5" />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {isDevisLocked && (
+                        <span
+                          title="Pack de 1 000 F requis"
+                          aria-label="Pack de 1 000 F requis"
+                          className="w-6 h-6 rounded-full bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] text-[var(--alerte)] flex items-center justify-center"
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                        </span>
+                      )}
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--ok)]/15 text-[var(--ok)] border border-[var(--ok)]/30 flex items-center gap-1">
+                        <Coins className="w-3 h-3 text-[var(--alerte)]" />
+                        <span>1 crédit</span>
+                      </span>
+                    </div>
+                  </div>
+                  <h3 className="font-title text-sm font-bold text-[var(--texte)] leading-snug flex items-center gap-1.5">
+                    <span>Devis et facture</span>
+                  </h3>
+                  <p className="text-xs text-[var(--texte-doux)] mt-1 leading-relaxed line-clamp-2">
+                    Génère des devis et factures soignés pour tes clients.
+                  </p>
                 </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--ok)]/15 text-[var(--ok)] border border-[var(--ok)]/30 flex items-center gap-1">
-                  <Coins className="w-3 h-3 text-[var(--alerte)]" />
-                  <span>1 crédit</span>
-                </span>
-              </div>
-              <h3 className="font-title text-sm font-bold text-[var(--texte)] leading-snug">
-                Devis et facture
-              </h3>
-              <p className="text-xs text-[var(--texte-doux)] mt-1 leading-relaxed line-clamp-2">
-                Génère des devis et factures soignés pour tes clients.
-              </p>
-            </div>
-            <div className="mt-3 flex items-center gap-1 text-xs font-semibold text-[var(--ok)]">
-              <span>Ouvrir</span>
-              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-            </div>
-          </button>
+                <div className="mt-3 flex items-center gap-1 text-xs font-semibold text-[var(--ok)]">
+                  <span>Ouvrir</span>
+                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                </div>
+              </button>
+            );
+          })()}
 
           {/* 8. Générer un formulaire (2 crédits) */}
           <button

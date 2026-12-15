@@ -20,6 +20,31 @@ export class ErrorBoundary extends React.Component<
 
   componentDidCatch(error: Error): void {
     console.error('Application error:', error);
+    if (typeof window === 'undefined') return;
+
+    const msg = String(error?.message || '');
+    const isStaleChunkOrHookMismatch =
+      msg.includes("reading 'useState'") ||
+      msg.includes("reading 'useEffect'") ||
+      msg.includes("reading 'useRef'") ||
+      msg.includes("reading 'useContext'") ||
+      msg.includes('Invalid hook call') ||
+      msg.includes('Failed to fetch dynamically imported module') ||
+      msg.includes('Importing a module script failed');
+
+    if (isStaleChunkOrHookMismatch) {
+      try {
+        const key = 'visorax_chunk_reload_at';
+        const last = Number(sessionStorage.getItem(key) || '0');
+        const now = Date.now();
+        if (!Number.isFinite(last) || now - last > 15_000) {
+          sessionStorage.setItem(key, String(now));
+          window.location.reload();
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
   }
 
   handleReload = (): void => {

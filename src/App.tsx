@@ -3,6 +3,9 @@ import type { StudioTabSwitchRequest } from './components/MediaStudio';
 const LandingPage = React.lazy(() =>
   import('./components/LandingPage').then((m) => ({ default: m.LandingPage }))
 );
+const HomeDashboard = React.lazy(() =>
+  import('./components/HomeDashboard').then((m) => ({ default: m.HomeDashboard }))
+);
 const AuthScreen = React.lazy(() =>
   import('./components/AuthScreen').then((m) => ({ default: m.AuthScreen }))
 );
@@ -32,10 +35,12 @@ const AdminScreen = React.lazy(() =>
 );
 import { AppHeader } from './components/AppHeader';
 import { BottomNav, type BottomNavTab } from './components/BottomNav';
+import { CreateActionSheet, type CreateSheetLevel } from './components/CreateActionSheet';
 import { SidebarDrawer } from './components/SidebarDrawer';
 import { DesktopSidebar } from './components/DesktopSidebar';
 import { OfflineBanner } from './components/OfflineBanner';
 import { PWAUpdateBanner } from './components/PWAUpdateBanner';
+import type { DocumentCatalogAction } from './services/documentCatalog';
 const AnnoncePopupHost = React.lazy(() =>
   import('./components/AnnoncePopupHost').then((m) => ({ default: m.AnnoncePopupHost }))
 );
@@ -66,8 +71,10 @@ import {
   subscribeToAuthState,
   fetchUserCredits,
   fetchUserImages,
-  fetchSingleImageRecord
+  fetchSingleImageRecord,
+  fetchDevisFacturesAccess
 } from './services/supabase';
+import { PACK_DEBLOCAGE_DEVIS_CREDITS } from './services/devisAccess';
 import type {
   UserProfile,
   AppTab,
@@ -75,7 +82,8 @@ import type {
   ImageHistoryRecord,
   GeneratedImagePayload,
   SpotRecord,
-  SpotDuplicateRequest
+  SpotDuplicateRequest,
+  DevisFacturesAccessState
 } from './types';
 import type { ToolsScreenToolId } from './components/ToolsScreen';
 
@@ -116,6 +124,7 @@ function getAncienDomaineRedirectUrl(): string | null {
 }
 
 const TAB_TITLES: Record<AppTab, string> = {
+  home: 'Accueil',
   studio: 'Studio',
   transcription: 'Transcription',
   tools: 'Outils',
@@ -126,7 +135,7 @@ const TAB_TITLES: Record<AppTab, string> = {
 };
 
 function getBottomNavTab(tab: AppTab): BottomNavTab {
-  if (tab === 'transcription' || tab === 'tools' || tab === 'history') {
+  if (tab === 'home' || tab === 'history' || tab === 'profile') {
     return tab;
   }
   return 'studio';
@@ -253,17 +262,25 @@ function VisoraxApp() {
   const [authInitialMode, setAuthInitialMode] = useState<'signin' | 'signup' | 'forgot-password'>('signin');
   const [isCloudReady, setIsCloudReady] = useState(false);
   const [activeTab, setActiveTab] = useState<AppTab>(() => {
-    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
-      return 'admin';
+    if (typeof window !== 'undefined') {
+      const p = window.location.pathname.toLowerCase();
+      if (p.startsWith('/admin')) return 'admin';
+      if (p.startsWith('/studio') || p.startsWith('/image')) return 'studio';
     }
-    return 'studio';
+    return 'home';
   });
+  const [homeRefreshToken, setHomeRefreshToken] = useState(0);
   const [accessDeniedNotice, setAccessDeniedNotice] = useState<string | null>(null);
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [credits, setCredits] = useState<number | null>(null);
   const [creditsError, setCreditsError] = useState(false);
+  const [devisAccessState, setDevisAccessState] = useState<DevisFacturesAccessState>({
+    status: 'idle',
+    data: null,
+    error: null
+  });
   const [sessionExpiredMsg, setSessionExpiredMsg] = useState<string | null>(null);
   const [authCallbackNotice, setAuthCallbackNotice] = useState<{
     type: 'success' | 'error';
@@ -294,11 +311,15 @@ function VisoraxApp() {
 
   // Coordination Studio & Outils
   const [studioMobileDrawerOpen, setStudioMobileDrawerOpen] = useState(false);
+  const [createSheetOpen, setCreateSheetOpen] = useState(false);
+  const [createSheetLevel, setCreateSheetLevel] = useState<CreateSheetLevel>('create');
+  const [createSheetDirectDocs, setCreateSheetDirectDocs] = useState(false);
   const [studioTabRequest, setStudioTabRequest] = useState<StudioTabSwitchRequest | null>(null);
   const [spotDuplicateRequest, setSpotDuplicateRequest] = useState<SpotDuplicateRequest | null>(null);
   const [toolsRequest, setToolsRequest] = useState<{
     token: number;
     tool: ToolsScreenToolId;
+    invoiceDocType?: 'devis' | 'facture';
   } | null>(null);
   const [pendingHelpFile, setPendingHelpFile] = useState<{
     token: number;
@@ -320,6 +341,7 @@ function VisoraxApp() {
 
   // Gestion de la recharge et du retour de paiement SasPay
   const [isRechargeOpen, setIsRechargeOpen] = useState(false);
+  const [rechargePreselectCredits, setRechargePreselectCredits] = useState<number | null>(null);
   const [safetyNetToast, setSafetyNetToast] = useState<string | null>(null);
   const [pendingPaymentId, setPendingPaymentId] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
@@ -340,6 +362,29 @@ function VisoraxApp() {
     }
   });
 
+  const openRechargeWithPack = useCallback((packCredits?: number | null) => {
+    setRechargePreselectCredits(typeof packCredits === 'number' ? packCredits : null);
+    setIsRechargeOpen(true);
+  }, []);
+
+  const refreshDevisAccess = useCallback(async () => {
+    setDevisAccessState((prev) => ({
+      status: 'loading',
+      data: prev.data,
+      error: null
+    }));
+    const res = await fetchDevisFacturesAccess();
+    if (res.info) {
+      setDevisAccessState({ status: 'ready', data: res.info, error: null });
+    } else {
+      setDevisAccessState({
+        status: 'error',
+        data: null,
+        error: res.error || 'Vérification impossible'
+      });
+    }
+  }, []);
+
   const refreshCredits = useCallback(async () => {
     if (!user) return;
     try {
@@ -354,6 +399,23 @@ function VisoraxApp() {
       setCreditsError(true);
     }
   }, [user]);
+
+  // Rafraîchir le solde à chaque retour sur l'appli (après expiration horaire éventuelle)
+  useEffect(() => {
+    if (!user) return;
+    const onReturn = () => {
+      if (document.visibilityState === 'visible') {
+        refreshCredits();
+        refreshDevisAccess();
+      }
+    };
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('focus', onReturn);
+    return () => {
+      document.removeEventListener('visibilitychange', onReturn);
+      window.removeEventListener('focus', onReturn);
+    };
+  }, [user, refreshCredits, refreshDevisAccess]);
 
   // Si retour de paiement sans être connecté, inviter à se connecter pour reprendre la vérification
   useEffect(() => {
@@ -389,12 +451,14 @@ function VisoraxApp() {
           } else {
             fetchUserCredits(user.id).then((c) => setCredits(c));
           }
+          setHomeRefreshToken((t) => t + 1);
+          refreshDevisAccess();
         }
       })
       .catch(() => {
         // Silencieux si rien en attente ou erreur
       });
-  }, [user]);
+  }, [user, refreshDevisAccess]);
 
   useEffect(() => {
     if (safetyNetToast) {
@@ -455,7 +519,7 @@ function VisoraxApp() {
         if (path.startsWith('/admin')) {
           setActiveTab('admin');
         } else if (activeTab === 'admin') {
-          setActiveTab('studio');
+          setActiveTab('home');
         }
       }
     };
@@ -474,7 +538,7 @@ function VisoraxApp() {
 
   const handleAdminAccessDenied = (message?: string) => {
     setAccessDeniedNotice(message || 'Accès refusé');
-    setActiveTab('studio');
+    setActiveTab('home');
     if (typeof window !== 'undefined' && window.location.pathname === '/admin') {
       window.history.replaceState(null, '', '/');
     }
@@ -551,6 +615,7 @@ function VisoraxApp() {
           if (sessionUser) {
             setUser(sessionUser);
             loadUserImages();
+            refreshDevisAccess();
             const c = await fetchUserCredits(sessionUser.id);
             setCredits(c);
             if (c === null) setCreditsError(true);
@@ -566,6 +631,7 @@ function VisoraxApp() {
               setUser(updatedUser);
               setSessionExpiredMsg(null);
               loadUserImages();
+              refreshDevisAccess();
               fetchUserCredits(updatedUser.id).then((c) => {
                 setCredits(c);
                 setCreditsError(c === null);
@@ -574,6 +640,7 @@ function VisoraxApp() {
           } else if (event === 'SIGNED_OUT') {
             setUser(null);
             setImages([]);
+            setDevisAccessState({ status: 'idle', data: null, error: null });
             if (!isVoluntarySignOut.current) {
               setSessionExpiredMsg('Ta session a expiré, reconnecte-toi.');
               setUnauthView('signin');
@@ -581,7 +648,7 @@ function VisoraxApp() {
               setUnauthView('landing');
             }
             isVoluntarySignOut.current = false;
-            setActiveTab('studio');
+            setActiveTab('home');
           }
         });
       } catch (err) {
@@ -608,9 +675,10 @@ function VisoraxApp() {
   const handleAuthSuccess = (authenticatedUser: UserProfile) => {
     setSessionExpiredMsg(null);
     setUser(authenticatedUser);
-    setActiveTab('studio');
+    setActiveTab('home');
     setUnauthView('landing');
     loadUserImages();
+    refreshDevisAccess();
     fetchUserCredits(authenticatedUser.id).then((c) => {
       setCredits(c);
       setCreditsError(c === null);
@@ -622,7 +690,8 @@ function VisoraxApp() {
     setSessionExpiredMsg(null);
     setUser(null);
     setImages([]);
-    setActiveTab('studio');
+    setDevisAccessState({ status: 'idle', data: null, error: null });
+    setActiveTab('home');
     setIsMenuOpen(false);
     setUnauthView('landing');
   };
@@ -638,6 +707,44 @@ function VisoraxApp() {
 
   const handleGoToExtraireDocument = () => {
     setToolsRequest({ token: Date.now() + Math.random(), tool: 'extraire' });
+    setActiveTab('tools');
+    setIsMenuOpen(false);
+  };
+
+  const openCreateSheet = useCallback((initialLevel: CreateSheetLevel = 'create') => {
+    setCreateSheetLevel(initialLevel);
+    setCreateSheetDirectDocs(initialLevel === 'documents');
+    setCreateSheetOpen(true);
+  }, []);
+
+  const handleOpenDevisTool = () => {
+    setToolsRequest({ token: Date.now() + Math.random(), tool: 'invoice' });
+    setActiveTab('tools');
+    setIsMenuOpen(false);
+  };
+
+  const handleOpenInvoiceToolType = (docType: 'devis' | 'facture') => {
+    setToolsRequest({
+      token: Date.now() + Math.random(),
+      tool: 'invoice',
+      invoiceDocType: docType
+    });
+    setActiveTab('tools');
+    setIsMenuOpen(false);
+  };
+
+  const handleSelectDocumentAction = (action: DocumentCatalogAction) => {
+    if (action.kind === 'tab') {
+      setUnavailableFeatureNotice(false);
+      setActiveTab(action.tab);
+      setIsMenuOpen(false);
+      return;
+    }
+    if (action.kind === 'invoice') {
+      handleOpenInvoiceToolType(action.docType);
+      return;
+    }
+    setToolsRequest({ token: Date.now() + Math.random(), tool: action.tool });
     setActiveTab('tools');
     setIsMenuOpen(false);
   };
@@ -721,9 +828,12 @@ function VisoraxApp() {
       try {
         window.history.replaceState(null, '', '/');
       } catch {}
-    } else if (clean === '/' || clean === '/studio') {
+    } else if (clean === '/studio') {
       setUnavailableFeatureNotice(false);
       setActiveTab('studio');
+    } else if (clean === '/') {
+      setUnavailableFeatureNotice(false);
+      setActiveTab('home');
     } else {
       window.history.pushState(null, '', path);
       window.dispatchEvent(new PopStateEvent('popstate'));
@@ -798,57 +908,63 @@ function VisoraxApp() {
             user={user}
             credits={credits}
             onSignOut={handleSignOut}
-            onOpenRecharge={() => setIsRechargeOpen(true)}
+            onOpenRecharge={() => openRechargeWithPack(null)}
             onOpenHelp={() => setIsHelpOpen(true)}
+            devisAccessState={devisAccessState}
+            onOpenDevisTool={handleOpenDevisTool}
           />
 
           {/* Grille principale 3 rangées : En-tête (auto) / Zone centrale (minmax(0,1fr)) / Barre bas mobile (auto) */}
           <div className="visorax-app-shell flex-1 min-w-0 h-full grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] bg-[var(--fond)] overflow-hidden relative">
-            {/* Rangée 1 : En-tête commun + bannières compactes */}
+            {/* Rangée 1 : En-tête commun (masqué sur Accueil qui possède son propre en-tête appli mobile) */}
             <div className="shrink-0 flex flex-col">
-              <AppHeader
-                title={TAB_TITLES[activeTab] || 'Studio'}
-                credits={credits}
-                creditsError={creditsError}
-                onRefreshCredits={refreshCredits}
-                onOpenMenu={() => setIsMenuOpen(true)}
-                onOpenCredits={() => setIsCreditsModalOpen(true)}
-                onOpenRecharge={() => setIsRechargeOpen(true)}
-                onLogoClick={() => setActiveTab('studio')}
-                rightAction={
-                  activeTab === 'studio' ? (
-                    <button
-                      type="button"
-                      onClick={() => setStudioMobileDrawerOpen(true)}
-                      className="min-[900px]:hidden min-h-[38px] px-2.5 rounded-[12px] bg-[var(--carte)] hover:bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte-doux)] hover:text-[var(--texte)] text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
-                      aria-label="Projets Studio"
-                      title="Projets et créations Studio"
-                    >
-                      <History className="w-3.5 h-3.5 shrink-0" />
-                      <span className="hidden min-[440px]:inline">Projets</span>
-                    </button>
-                  ) : undefined
-                }
-              />
+              {activeTab !== 'home' && (
+                <>
+                  <AppHeader
+                    title={TAB_TITLES[activeTab] || 'Accueil'}
+                    credits={credits}
+                    creditsError={creditsError}
+                    onRefreshCredits={refreshCredits}
+                    onOpenMenu={() => setIsMenuOpen(true)}
+                    onOpenCredits={() => setIsCreditsModalOpen(true)}
+                    onOpenRecharge={() => setIsRechargeOpen(true)}
+                    onLogoClick={() => setActiveTab('home')}
+                    rightAction={
+                      activeTab === 'studio' ? (
+                        <button
+                          type="button"
+                          onClick={() => setStudioMobileDrawerOpen(true)}
+                          className="min-[900px]:hidden min-h-[38px] px-2.5 rounded-[12px] bg-[var(--carte)] hover:bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte-doux)] hover:text-[var(--texte)] text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                          aria-label="Projets Studio"
+                          title="Projets et créations Studio"
+                        >
+                          <History className="w-3.5 h-3.5 shrink-0" />
+                          <span className="hidden min-[440px]:inline">Projets</span>
+                        </button>
+                      ) : undefined
+                    }
+                  />
 
-              {showWelcomeBanner && (
-                <div className="bg-[var(--accent-doux)] border-b border-[rgba(26,92,255,0.28)] px-3 py-1.5 flex items-center justify-between gap-2 text-xs text-[var(--texte)]">
-                  <div className="flex items-center gap-1.5 min-w-0 truncate">
-                    <Sparkles className="w-3.5 h-3.5 text-[#8fb3ff] shrink-0" />
-                    <span className="truncate">
-                      Bienvenue sur Visorax Studio ! Crée tes images, vidéos, voix, musiques, spots pub et extrais tes documents dans Outils.
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleCloseWelcomeBanner}
-                    className="w-7 h-7 min-w-[28px] rounded-[8px] flex items-center justify-center text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[rgba(255,255,255,0.08)] transition cursor-pointer shrink-0"
-                    aria-label="Fermer la bannière de bienvenue"
-                    title="Fermer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                  {showWelcomeBanner && (
+                    <div className="bg-[var(--accent-doux)] border-b border-[rgba(26,92,255,0.28)] px-3 py-1.5 flex items-center justify-between gap-2 text-xs text-[var(--texte)]">
+                      <div className="flex items-center gap-1.5 min-w-0 truncate">
+                        <Sparkles className="w-3.5 h-3.5 text-[#8fb3ff] shrink-0" />
+                        <span className="truncate">
+                          Bienvenue sur Visorax Studio ! Crée tes images, vidéos, voix, musiques, spots pub et extrais tes documents dans Outils.
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCloseWelcomeBanner}
+                        className="w-7 h-7 min-w-[28px] rounded-[8px] flex items-center justify-center text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[rgba(255,255,255,0.08)] transition cursor-pointer shrink-0"
+                        aria-label="Fermer la bannière de bienvenue"
+                        title="Fermer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
 
               {accessDeniedNotice && (
@@ -884,14 +1000,14 @@ function VisoraxApp() {
                       type="button"
                       onClick={() => {
                         setUnavailableFeatureNotice(false);
-                        setActiveTab('studio');
+                        setActiveTab('home');
                         try {
                           window.history.replaceState(null, '', '/');
                         } catch {}
                       }}
                       className="min-h-[44px] w-full sm:w-auto px-5 py-2.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-sm font-bold inline-flex items-center justify-center transition cursor-pointer"
                     >
-                      Retour au Studio
+                      Retour à l&apos;accueil
                     </button>
                   </div>
                 </div>
@@ -903,11 +1019,46 @@ function VisoraxApp() {
                     </div>
                   }
                 >
+                  {activeTab === 'home' && (
+                    <HomeDashboard
+                      user={user}
+                      credits={credits}
+                      creditsError={creditsError}
+                      onCreditsSynced={(newCredits, hasErr) => {
+                        if (newCredits !== null) setCredits(newCredits);
+                        setCreditsError(Boolean(hasErr));
+                      }}
+                      onPurchaseCompleted={() => {
+                        refreshDevisAccess();
+                      }}
+                      devisAccessState={devisAccessState}
+                      onRefreshDevisAccess={refreshDevisAccess}
+                      onOpenMenu={() => setIsMenuOpen(true)}
+                      onSelectTab={handleSelectMainTab}
+                      onOpenStudioType={(t) => handleOpenStudioType(t)}
+                      onOpenDocumentsSheet={() => openCreateSheet('documents')}
+                      onOpenInvoiceType={handleOpenInvoiceToolType}
+                      onOpenToolsItem={(tool) => {
+                        setToolsRequest({ token: Date.now() + Math.random(), tool });
+                        setActiveTab('tools');
+                      }}
+                      onOpenRechargeModal={() => openRechargeWithPack(null)}
+                      onOpenCreditsModal={() => setIsCreditsModalOpen(true)}
+                      onOpenRecentCreation={() => setActiveTab('history')}
+                      onSessionExpired={() => {
+                        setSessionExpiredMsg('Ta session a expiré, reconnecte-toi.');
+                        setUser(null);
+                        setUnauthView('signin');
+                      }}
+                      externalRefreshToken={homeRefreshToken}
+                    />
+                  )}
+
                   {activeTab === 'studio' && (
                     <MediaStudio
                       embedded={true}
                       isOpen={true}
-                      onClose={() => setActiveTab('tools')}
+                      onClose={() => setActiveTab('home')}
                       user={user}
                       credits={credits}
                       onCreditsChange={(c) => setCredits(c)}
@@ -921,7 +1072,10 @@ function VisoraxApp() {
                       onImageDeleted={(id) => setImages((prev) => prev.filter((img) => img.id !== id))}
                       spotDuplicateRequest={spotDuplicateRequest}
                       onConsumeSpotDuplicateRequest={() => setSpotDuplicateRequest(null)}
-                      onSpotCreated={() => setHistoryRefreshKey((prev) => prev + 1)}
+                      onSpotCreated={() => {
+                        setHistoryRefreshKey((prev) => prev + 1);
+                        setHomeRefreshToken((t) => t + 1);
+                      }}
                     />
                   )}
 
@@ -948,7 +1102,10 @@ function VisoraxApp() {
                       onGoToHistory={() => setActiveTab('history')}
                       onOpenMenu={() => setIsMenuOpen(true)}
                       onTabChange={handleSelectMainTab}
-                      onOpenRecharge={() => setIsRechargeOpen(true)}
+                      onOpenRecharge={() => openRechargeWithPack(null)}
+                      onOpenPack1000F={() => openRechargeWithPack(PACK_DEBLOCAGE_DEVIS_CREDITS)}
+                      devisAccessState={devisAccessState}
+                      onRefreshDevisAccess={refreshDevisAccess}
                       onCreditsChange={(c) => setCredits(c)}
                       onRefreshCredits={refreshCredits}
                       onSignOut={handleSignOut}
@@ -988,7 +1145,7 @@ function VisoraxApp() {
                       embedded={true}
                       user={user}
                       onUpdateUser={setUser}
-                      onGoBack={() => setActiveTab('studio')}
+                      onGoBack={() => setActiveTab('home')}
                       onOpenMenu={() => setIsMenuOpen(true)}
                       credits={credits}
                     />
@@ -998,7 +1155,7 @@ function VisoraxApp() {
                     <SettingsScreen
                       embedded={true}
                       user={user}
-                      onGoBack={() => setActiveTab('studio')}
+                      onGoBack={() => setActiveTab('home')}
                       onOpenMenu={() => setIsMenuOpen(true)}
                       onSignOut={handleSignOut}
                       isCloudReady={isCloudReady}
@@ -1022,10 +1179,27 @@ function VisoraxApp() {
               <BottomNav
                 activeTab={getBottomNavTab(activeTab)}
                 onTabChange={(tab) => handleSelectMainTab(tab)}
+                onOpenCredits={() => setIsCreditsModalOpen(true)}
+                onOpenCreateSheet={() => openCreateSheet('create')}
+                isCreditsActive={isCreditsModalOpen || isRechargeOpen}
+                isCreateSheetOpen={createSheetOpen}
               />
             ) : (
               <div className="h-0 overflow-hidden" aria-hidden="true" />
             )}
+
+            {/* Feuille « Créer avec Visorax » / « Documents » (toujours montée même si clavier ouvert pour la recherche) */}
+            <CreateActionSheet
+              isOpen={createSheetOpen}
+              level={createSheetLevel}
+              openedDirectlyAtDocuments={createSheetDirectDocs}
+              onChangeLevel={setCreateSheetLevel}
+              onClose={() => setCreateSheetOpen(false)}
+              onSelectStudioOption={(option) => handleOpenStudioType(option)}
+              onSelectDocumentAction={handleSelectDocumentAction}
+              devisAccessState={devisAccessState}
+              onRefreshDevisAccess={refreshDevisAccess}
+            />
 
             {/* Menu latéral mobile (Drawer) */}
             <SidebarDrawer
@@ -1036,8 +1210,10 @@ function VisoraxApp() {
               user={user}
               credits={credits}
               onSignOut={handleSignOut}
-              onOpenRecharge={() => setIsRechargeOpen(true)}
+              onOpenRecharge={() => openRechargeWithPack(null)}
               onOpenHelp={() => setIsHelpOpen(true)}
+              devisAccessState={devisAccessState}
+              onOpenDevisTool={handleOpenDevisTool}
             />
           </div>
         </div>
@@ -1185,11 +1361,17 @@ function VisoraxApp() {
         {user && isRechargeOpen && (
           <RechargeModal
             isOpen={isRechargeOpen}
-            onClose={() => setIsRechargeOpen(false)}
+            onClose={() => {
+              setIsRechargeOpen(false);
+              setRechargePreselectCredits(null);
+            }}
             userId={user.id}
             currentCredits={credits}
+            initialPackCredits={rechargePreselectCredits}
             onCreditsUpdated={(newBalance) => {
               setCredits(newBalance);
+              setHomeRefreshToken((t) => t + 1);
+              refreshDevisAccess();
             }}
           />
         )}
@@ -1202,10 +1384,12 @@ function VisoraxApp() {
             onPaymentSuccess={(newBalance) => {
               setCredits(newBalance);
               setPendingPaymentId(null);
+              setHomeRefreshToken((t) => t + 1);
+              refreshDevisAccess();
             }}
             onRetryRecharge={() => {
               setPendingPaymentId(null);
-              setIsRechargeOpen(true);
+              openRechargeWithPack(null);
             }}
           />
         )}

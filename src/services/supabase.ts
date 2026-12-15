@@ -24,8 +24,13 @@ import type {
   MediaRecord,
   VideoProjectGeneratePayload,
   VideoProjectRecord,
-  VideoProjectScene
+  VideoProjectScene,
+  DevisFacturesAccessInfo
 } from '../types';
+import {
+  isPurchaseRequiredSignal,
+  parseDevisFacturesAccessPayload
+} from './devisAccess';
 
 export {
   getSupabase,
@@ -1675,6 +1680,8 @@ export async function genererDocumentAdministrative(
   cout?: number;
   error?: string;
   isInsufficientCredits?: boolean;
+  isPurchaseRequired?: boolean;
+  httpStatus?: number;
 }> {
   const client = getSupabase();
   if (!client) {
@@ -1702,15 +1709,20 @@ export async function genererDocumentAdministrative(
     if (error) {
       let errorMessage = 'La génération a échoué. Réessaie.';
       let isInsufficientCredits = false;
+      let isPurchaseRequired = isPurchaseRequiredSignal({
+        code: (error as any).code,
+        error: (error as any).error,
+        message: (error as any).message
+      });
+      let httpStatus: number | undefined = undefined;
       let creditsRestants: number | undefined = undefined;
 
       if ('context' in error && (error as any).context) {
         try {
           const ctx = (error as any).context;
-          const status = ctx.status;
-          if (status === 402) {
-            isInsufficientCredits = true;
-          }
+          const status = typeof ctx.status === 'number' ? ctx.status : undefined;
+          httpStatus = status;
+
           let detail: any = null;
           if (typeof ctx.json === 'function') {
             detail = await ctx.json().catch(() => null);
@@ -1719,6 +1731,15 @@ export async function genererDocumentAdministrative(
           }
           if (detail) {
             if (
+              isPurchaseRequiredSignal({
+                code: detail.code,
+                error: detail.error,
+                message: detail.message
+              })
+            ) {
+              isPurchaseRequired = true;
+              errorMessage = 'ACHAT_REQUIS';
+            } else if (
               detail.code === 'CREDITS_INSUFFISANTS' ||
               detail.error === 'CREDITS_INSUFFISANTS' ||
               status === 402
@@ -1733,20 +1754,57 @@ export async function genererDocumentAdministrative(
             if (typeof detail.credits_restants === 'number') {
               creditsRestants = detail.credits_restants;
             }
+          } else if (status === 402 && !isPurchaseRequired) {
+            isInsufficientCredits = true;
           }
         } catch {
           // ignore parsing error
         }
       }
 
-      if (isInsufficientCredits) {
+      if (isPurchaseRequired) {
+        isInsufficientCredits = false;
+      } else if (isInsufficientCredits) {
         errorMessage = 'Crédits insuffisants. Recharger pour continuer.';
       }
 
       return {
         error: errorMessage,
         isInsufficientCredits,
+        isPurchaseRequired,
+        httpStatus,
         credits_restants: creditsRestants
+      };
+    }
+
+    if (
+      data &&
+      isPurchaseRequiredSignal({
+        code: data.code,
+        error: data.error,
+        message: data.message
+      })
+    ) {
+      return {
+        error: 'ACHAT_REQUIS',
+        isPurchaseRequired: true,
+        credits_restants: typeof data.credits_restants === 'number' ? data.credits_restants : undefined
+      };
+    }
+
+    if (data && (data.code === 'CREDITS_INSUFFISANTS' || data.error === 'CREDITS_INSUFFISANTS')) {
+      return {
+        error: 'Crédits insuffisants. Recharger pour continuer.',
+        isInsufficientCredits: true,
+        credits_restants: typeof data.credits_restants === 'number' ? data.credits_restants : undefined
+      };
+    }
+
+    if (data && typeof data.error === 'string' && data.error) {
+      return {
+        error: data.error,
+        isInsufficientCredits: String(data.error).toLowerCase().includes('crédit'),
+        credits_restants: typeof data.credits_restants === 'number' ? data.credits_restants : undefined
       };
     }
 
@@ -4186,6 +4244,518 @@ export async function fetchSpotMediaSignedAssets(
     };
   }
 }
+
+// ============================================================================
+// NOUVEL ÉCRAN D'ACCUEIL « APPLI MOBILE » + SUIVI DE CONSOMMATION
+// ============================================================================
+
+const PACK_PRICES_SESSION_KEY = 'visorax_pack_prices_fcfa_v2';
+const PACK_BONUSES_SESSION_KEY = 'visorax_pack_bonuses_v1';
+let inMemoryPackPrices: Record<number, number> = {};
+let inMemoryPackBonuses: Record<number, number> = {};
+
+function isAuthSessionError(err: any): boolean {
+  if (!err) return false;
+  const status = err.status || err.code;
+  const msg = String(err.message || err).toLowerCase();
+  return (
+    status === 401 ||
+    status === 'PGRST301' ||
+    msg.includes('jwt') ||
+    msg.includes('expired') ||
+    msg.includes('not authenticated') ||
+    msg.includes('invalid token')
+  );
+}
+
+/**
+ * Lit strictement le solde depuis Supabase via rpc('mes_credits').
+ * Ne renvoie jamais de valeur inventée ou mise en cache en cas d'échec.
+ */
+export async function fetchStrictUserCredits(): Promise<{
+  credits: number | null;
+  error: string | null;
+  sessionExpired?: boolean;
+}> {
+  const client = getSupabase();
+  if (!client) {
+    return { credits: null, error: 'Service indisponible.' };
+  }
+
+  try {
+    const { data, error } = await client.rpc('mes_credits');
+    if (error) {
+      return {
+        credits: null,
+        error: 'Impossible de mettre à jour le solde.',
+        sessionExpired: isAuthSessionError(error)
+      };
+    }
+    if (typeof data === 'number' && Number.isFinite(data)) {
+      return { credits: Math.max(0, data), error: null };
+    }
+    return { credits: null, error: 'Solde indisponible.' };
+  } catch (err: any) {
+    return {
+      credits: null,
+      error: 'Impossible de mettre à jour le solde.',
+      sessionExpired: isAuthSessionError(err)
+    };
+  }
+}
+
+/**
+ * Lit le solde et les dates d'expiration de l'utilisateur connecté :
+ * supabase.from('credits').select('solde, solde_essai, expire_le, essai_expire_le').single()
+ * Repli propre sur rpc('mes_credits') si la migration d'expiration n'est pas encore déployée.
+ */
+export async function fetchCreditsAccountInfo(userId: string): Promise<{
+  info: import('../types').CreditsAccountInfo | null;
+  error: string | null;
+  sessionExpired?: boolean;
+}> {
+  const client = getSupabase();
+  if (!client || !userId) {
+    return { info: null, error: 'Service indisponible.' };
+  }
+
+  try {
+    const { data, error } = await client
+      .from('credits')
+      .select('solde, solde_essai, expire_le, essai_expire_le')
+      .eq('user_id', userId)
+      .single();
+
+    if (!error && data && typeof (data as any).solde === 'number') {
+      const row = data as any;
+      return {
+        info: {
+          solde: Math.max(0, Number(row.solde) || 0),
+          solde_essai: Math.max(0, Number(row.solde_essai) || 0),
+          expire_le: typeof row.expire_le === 'string' && row.expire_le ? row.expire_le : null,
+          essai_expire_le:
+            typeof row.essai_expire_le === 'string' && row.essai_expire_le
+              ? row.essai_expire_le
+              : null
+        },
+        error: null
+      };
+    }
+
+    if (error && isAuthSessionError(error)) {
+      return { info: null, error: 'Session expirée.', sessionExpired: true };
+    }
+  } catch (err: any) {
+    if (isAuthSessionError(err)) {
+      return { info: null, error: 'Session expirée.', sessionExpired: true };
+    }
+  }
+
+  // Repli si colonnes absentes avant migration ou ligne créée via RPC
+  const strict = await fetchStrictUserCredits();
+  if (strict.credits !== null) {
+    return {
+      info: {
+        solde: strict.credits,
+        solde_essai: 0,
+        expire_le: null,
+        essai_expire_le: null
+      },
+      error: null,
+      sessionExpired: strict.sessionExpired
+    };
+  }
+
+  return {
+    info: null,
+    error: strict.error || 'Solde indisponible.',
+    sessionExpired: strict.sessionExpired
+  };
+}
+
+/**
+ * Récupère les prix exacts en FCFA côté serveur via rpc('prix_credits_fcfa', { p_credits })
+ * en parallèle et avec mise en cache par session. Aucune valeur n'est inventée si un appel échoue.
+ */
+export async function fetchPackPricesFcfa(
+  packs: readonly number[]
+): Promise<Record<number, number | null>> {
+  const result: Record<number, number | null> = {};
+
+  if (Object.keys(inMemoryPackPrices).length === 0 && typeof sessionStorage !== 'undefined') {
+    try {
+      const raw = sessionStorage.getItem(PACK_PRICES_SESSION_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          for (const [k, v] of Object.entries(parsed)) {
+            const numK = Number(k);
+            if (Number.isFinite(numK) && typeof v === 'number' && Number.isFinite(v) && v > 0) {
+              inMemoryPackPrices[numK] = v;
+            }
+          }
+        }
+      }
+    } catch {
+      // ignore sessionStorage error
+    }
+  }
+
+  const missingPacks: number[] = [];
+  for (const c of packs) {
+    if (typeof inMemoryPackPrices[c] === 'number' && inMemoryPackPrices[c] > 0) {
+      result[c] = inMemoryPackPrices[c];
+    } else {
+      result[c] = null;
+      missingPacks.push(c);
+    }
+  }
+
+  if (missingPacks.length === 0) {
+    return result;
+  }
+
+  const client = getSupabase();
+  if (!client) {
+    return result;
+  }
+
+  const settled = await Promise.allSettled(
+    missingPacks.map(async (c) => {
+      const { data, error } = await client.rpc('prix_credits_fcfa', { p_credits: c });
+      if (error || typeof data !== 'number' || !Number.isFinite(data) || data <= 0) {
+        return { c, price: null };
+      }
+      return { c, price: data };
+    })
+  );
+
+  let updatedCache = false;
+  for (const item of settled) {
+    if (item.status === 'fulfilled') {
+      const { c, price } = item.value;
+      result[c] = price;
+      if (typeof price === 'number' && price > 0) {
+        inMemoryPackPrices[c] = price;
+        updatedCache = true;
+      }
+    }
+  }
+
+  if (updatedCache && typeof sessionStorage !== 'undefined') {
+    try {
+      sessionStorage.setItem(PACK_PRICES_SESSION_KEY, JSON.stringify(inMemoryPackPrices));
+    } catch {
+      // ignore quota
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Récupère les bonus de packs côté serveur via rpc('bonus_credits_pack', { p_credits })
+ * en parallèle et avec mise en cache. Ne calcule jamais de bonus en local.
+ */
+export async function fetchPackBonuses(
+  packs: readonly number[]
+): Promise<Record<number, number | null>> {
+  const result: Record<number, number | null> = {};
+
+  if (Object.keys(inMemoryPackBonuses).length === 0 && typeof sessionStorage !== 'undefined') {
+    try {
+      const raw = sessionStorage.getItem(PACK_BONUSES_SESSION_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          for (const [k, v] of Object.entries(parsed)) {
+            const numK = Number(k);
+            if (Number.isFinite(numK) && typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+              inMemoryPackBonuses[numK] = Math.trunc(v);
+            }
+          }
+        }
+      }
+    } catch {
+      // ignore sessionStorage error
+    }
+  }
+
+  const missingPacks: number[] = [];
+  for (const c of packs) {
+    if (typeof inMemoryPackBonuses[c] === 'number' && inMemoryPackBonuses[c] >= 0) {
+      result[c] = inMemoryPackBonuses[c];
+    } else {
+      result[c] = null;
+      missingPacks.push(c);
+    }
+  }
+
+  if (missingPacks.length === 0) {
+    return result;
+  }
+
+  const client = getSupabase();
+  if (!client) {
+    return result;
+  }
+
+  const settled = await Promise.allSettled(
+    missingPacks.map(async (c) => {
+      const { data, error } = await client.rpc('bonus_credits_pack', { p_credits: c });
+      if (error || typeof data !== 'number' || !Number.isFinite(data) || data < 0) {
+        return { c, bonus: null };
+      }
+      return { c, bonus: Math.trunc(data) };
+    })
+  );
+
+  let updatedCache = false;
+  for (const item of settled) {
+    if (item.status === 'fulfilled') {
+      const { c, bonus } = item.value;
+      result[c] = bonus;
+      if (typeof bonus === 'number' && bonus >= 0) {
+        inMemoryPackBonuses[c] = bonus;
+        updatedCache = true;
+      }
+    }
+  }
+
+  if (updatedCache && typeof sessionStorage !== 'undefined') {
+    try {
+      sessionStorage.setItem(PACK_BONUSES_SESSION_KEY, JSON.stringify(inMemoryPackBonuses));
+    } catch {
+      // ignore quota
+    }
+  }
+
+  return result;
+}
+
+export interface HomeDashboardDataResult {
+  credits: number | null;
+  creditsInfo: import('../types').CreditsAccountInfo | null;
+  creditsError: string | null;
+  sessionExpired: boolean;
+  consumption: import('../types').ConsumptionBreakdown30d | null;
+  consumptionError: boolean;
+  recentCreations: import('../types').RecentCreationItem[];
+  recentError: boolean;
+  notifications: import('../types').DashboardNotificationItem[];
+  commandes: import('./paiementService').CommandeCredit[];
+  lastUpdatedAt: number;
+}
+
+/**
+ * Charge en parallèle toutes les données de l'écran d'accueil Visorax.
+ * Strictement lu avec les droits RLS du compte connecté.
+ */
+export async function fetchHomeDashboardData(userId: string): Promise<HomeDashboardDataResult> {
+  const client = getSupabase();
+  if (!client || !userId) {
+    return {
+      credits: null,
+      creditsInfo: null,
+      creditsError: 'Connexion requise.',
+      sessionExpired: false,
+      consumption: null,
+      consumptionError: true,
+      recentCreations: [],
+      recentError: true,
+      notifications: [],
+      commandes: [],
+      lastUpdatedAt: Date.now()
+    };
+  }
+
+  const {
+    computeConsumption30Days,
+    buildDashboardNotifications,
+    buildRecentCreationsList
+  } = await import('./homeStats');
+
+  const cutoffIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+
+  const [creditsRes, txRes, mediasRes, spotsRes, imagesRes, commandesRes] = await Promise.allSettled([
+    fetchCreditsAccountInfo(userId),
+    client
+      .from('credit_transactions')
+      .select('delta, motif, created_at')
+      .eq('user_id', userId)
+      .gte('created_at', cutoffIso)
+      .order('created_at', { ascending: false })
+      .limit(1000),
+    client
+      .from('medias')
+      .select('id, type, statut, prompt, options, cout, created_at')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(15),
+    client
+      .from('spots')
+      .select(
+        'id, user_id, type, titre, script, voix_media_id, musique_media_id, musique_son_id, video_media_id, config, fichier_chemin, fichier_taille_octets, format, created_at'
+      )
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(6),
+    client
+      .from('images')
+      .select('id, mode, prompt, modele, resolution, cout, statut, created_at')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(6),
+    client
+      .from('commandes_credits')
+      .select('id, user_id, credits, montant_fcfa, statut, created_at')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(10)
+  ]);
+
+  let credits: number | null = null;
+  let creditsInfo: import('../types').CreditsAccountInfo | null = null;
+  let creditsError: string | null = null;
+  let sessionExpired = false;
+
+  if (creditsRes.status === 'fulfilled') {
+    creditsInfo = creditsRes.value.info;
+    credits = creditsInfo ? creditsInfo.solde : null;
+    creditsError = creditsRes.value.error;
+    sessionExpired = Boolean(creditsRes.value.sessionExpired);
+  } else {
+    creditsError = 'Impossible de mettre à jour le solde.';
+  }
+
+  let rawTransactions: Array<{ delta: number; motif: string; created_at: string }> = [];
+  let consumptionError = false;
+  let hasAnyTransactions = false;
+
+  if (txRes.status === 'fulfilled' && !txRes.value.error && Array.isArray(txRes.value.data)) {
+    rawTransactions = txRes.value.data as Array<{ delta: number; motif: string; created_at: string }>;
+    if (rawTransactions.length > 0) {
+      hasAnyTransactions = true;
+    } else {
+      try {
+        const { data: anyRow } = await client
+          .from('credit_transactions')
+          .select('id')
+          .eq('user_id', userId)
+          .limit(1);
+        hasAnyTransactions = Array.isArray(anyRow) && anyRow.length > 0;
+      } catch {
+        hasAnyTransactions = false;
+      }
+    }
+  } else {
+    consumptionError = true;
+    if (txRes.status === 'fulfilled' && isAuthSessionError(txRes.value.error)) {
+      sessionExpired = true;
+    }
+  }
+
+  const consumptionCalc = computeConsumption30Days(rawTransactions);
+  const consumption: import('../types').ConsumptionBreakdown30d | null = consumptionError
+    ? null
+    : {
+        ...consumptionCalc,
+        hasAnyTransactions
+      };
+
+  const mediasList =
+    mediasRes.status === 'fulfilled' && !mediasRes.value.error && Array.isArray(mediasRes.value.data)
+      ? (mediasRes.value.data as any[])
+      : [];
+  const spotsList =
+    spotsRes.status === 'fulfilled' && !spotsRes.value.error && Array.isArray(spotsRes.value.data)
+      ? (spotsRes.value.data as import('../types').SpotRecord[])
+      : [];
+  const imagesList =
+    imagesRes.status === 'fulfilled' && !imagesRes.value.error && Array.isArray(imagesRes.value.data)
+      ? (imagesRes.value.data as any[])
+      : [];
+  const commandesList =
+    commandesRes.status === 'fulfilled' &&
+    !commandesRes.value.error &&
+    Array.isArray(commandesRes.value.data)
+      ? (commandesRes.value.data as import('./paiementService').CommandeCredit[])
+      : [];
+
+  const recentError =
+    (mediasRes.status === 'rejected' || Boolean(mediasRes.value?.error)) &&
+    (spotsRes.status === 'rejected' || Boolean(spotsRes.value?.error)) &&
+    (imagesRes.status === 'rejected' || Boolean(imagesRes.value?.error));
+
+  const recentCreations = buildRecentCreationsList({
+    spots: spotsList,
+    medias: mediasList,
+    images: imagesList
+  });
+
+  const notifications = buildDashboardNotifications({
+    solde: credits,
+    medias: mediasList,
+    transactions: rawTransactions
+  });
+
+  return {
+    credits,
+    creditsInfo,
+    creditsError,
+    sessionExpired,
+    consumption,
+    consumptionError,
+    recentCreations,
+    recentError,
+    notifications,
+    commandes: commandesList,
+    lastUpdatedAt: Date.now()
+  };
+}
+
+/**
+ * Interroge Supabase pour vérifier si l'utilisateur a débloqué les devis et factures.
+ * Aucun cache local : la réponse serveur fait toujours foi.
+ */
+export async function fetchDevisFacturesAccess(): Promise<{
+  info: DevisFacturesAccessInfo | null;
+  error: string | null;
+  sessionExpired?: boolean;
+}> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return { info: null, error: 'Hors ligne' };
+  }
+
+  const client = getSupabase();
+  if (!client) {
+    return { info: null, error: 'Service indisponible' };
+  }
+
+  try {
+    const { data, error } = await client.rpc('mon_acces_devis_factures');
+    if (error) {
+      if (isAuthSessionError(error)) {
+        return { info: null, error: 'Session expirée', sessionExpired: true };
+      }
+      return { info: null, error: error.message || 'Vérification impossible' };
+    }
+
+    const parsed = parseDevisFacturesAccessPayload(data);
+    if (!parsed) {
+      return { info: null, error: 'Réponse invalide' };
+    }
+
+    return { info: parsed, error: null };
+  } catch (err: any) {
+    if (isAuthSessionError(err)) {
+      return { info: null, error: 'Session expirée', sessionExpired: true };
+    }
+    return { info: null, error: err?.message || 'Vérification impossible' };
+  }
+}
+
+
 
 
 

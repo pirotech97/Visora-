@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { DOCUMENT_TOOL_COSTS } from '../services/documentCosts';
 import {
   ArrowLeft,
   ArrowRight,
@@ -41,7 +42,7 @@ interface LetterGeneratorToolProps {
 }
 
 const STORAGE_KEY = 'visora_draft_lettre';
-const LETTRE_COST = 1;
+export const LETTRE_COST = DOCUMENT_TOOL_COSTS.lettre;
 
 function getTodayFormatted(): string {
   const now = new Date();

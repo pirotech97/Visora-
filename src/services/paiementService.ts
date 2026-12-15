@@ -47,7 +47,7 @@ export function isOrderWithin24Hours(createdAtStr: string): boolean {
 
 /**
  * Crée une intention de paiement auprès de la fonction Edge Supabase "paiement".
- * RÈGLE DE SÉCURITÉ : L'app n'a aucune clé SasPay et n'envoie que le nombre de crédits (10 à 500).
+ * RÈGLE DE SÉCURITÉ : L'app n'a aucune clé SasPay et n'envoie que le nombre de crédits (5 à 500).
  * Le serveur recalcule toujours le montant côté backend.
  */
 export async function creerPaiement(credits: number): Promise<{
@@ -63,8 +63,8 @@ export async function creerPaiement(credits: number): Promise<{
   }
 
   const entierCredits = Math.round(credits);
-  if (entierCredits < 10 || entierCredits > 500) {
-    return { ok: false, error: 'Le montant doit être compris entre 10 et 500 crédits.' };
+  if (entierCredits < 5 || entierCredits > 500) {
+    return { ok: false, error: 'Le montant doit être compris entre 5 et 500 crédits.' };
   }
 
   try {

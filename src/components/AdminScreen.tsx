@@ -26,7 +26,9 @@ import {
   Gift,
   Minus,
   Plus,
-  Save
+  Save,
+  CreditCard,
+  Clock
 } from 'lucide-react';
 import type {
   UserProfile,
@@ -46,6 +48,11 @@ import {
   fetchAdminParametres,
   saveAdminCreditsInscription
 } from '../services/adminApi';
+import {
+  formatAdminFcfa,
+  formatAdminCount,
+  getAdminCommandeStatutDisplay
+} from '../services/adminFormatting';
 import { AdminJournalTab } from './admin/AdminJournalTab';
 import { AdminAnnoncesTab } from './admin/AdminAnnoncesTab';
 
@@ -76,6 +83,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
   // État Onglet 1 : Tableau de bord (stats) & Crédits offerts à l'inscription
   const [stats, setStats] = useState<AdminDashboardStats | null>(null);
   const [loadingStats, setLoadingStats] = useState(false);
+  const [statsError, setStatsError] = useState<string | null>(null);
 
   const [parametres, setParametres] = useState<AdminInscriptionSettings | null>(null);
   const [loadingParametres, setLoadingParametres] = useState(false);
@@ -164,17 +172,18 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
   // ----------------------------------------------------
   const loadStats = async () => {
     setLoadingStats(true);
+    setStatsError(null);
     setGlobalError(null);
     try {
       const res = await fetchAdminStats();
       if (handlePotential403(res.status, res.error)) return;
       if (res.error) {
-        setGlobalError(res.error);
+        setStatsError(res.error);
       } else if (res.data) {
         setStats(res.data);
       }
     } catch (err: any) {
-      setGlobalError(err?.message || 'Erreur lors du chargement des statistiques.');
+      setStatsError(err?.message || 'Erreur lors du chargement des statistiques.');
     } finally {
       setLoadingStats(false);
     }
@@ -546,6 +555,10 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
         return 'Recharge';
       case 'achat':
         return 'Achat de crédits';
+      case 'expiration':
+        return 'Crédits expirés';
+      case 'expiration_essai':
+        return 'Essai expiré';
       default:
         return motif || 'Transaction';
     }
@@ -767,6 +780,167 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
         {/* ================================================================= */}
         {activeTab === 'stats' && (
           <div className="space-y-5 max-w-5xl mx-auto">
+            {/* Section 1 (en haut) : Paiements */}
+            <section className="space-y-3" aria-label="Statistiques des paiements">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-[12px] bg-[var(--ok)]/15 border border-[var(--ok)]/30 text-[var(--ok)] flex items-center justify-center shrink-0">
+                    <CreditCard className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="font-title text-sm sm:text-base font-bold text-[var(--texte)] leading-tight">
+                        Paiements
+                      </h2>
+                      {stats?.paiements &&
+                        stats.paiements.nb_paiements_total === 0 &&
+                        (stats.paiements.en_attente ?? 0) === 0 && (
+                          <span className="px-2 py-0.5 rounded-[8px] text-[10px] font-semibold bg-[var(--carte-2)] text-[var(--texte-doux)] border border-[var(--bord)]">
+                            Aucun paiement
+                          </span>
+                        )}
+                    </div>
+                    <p className="text-xs text-[var(--texte-doux)]">
+                      Encaissements en ligne (Mobile Money) et bonus offerts
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={loadStats}
+                  disabled={loadingStats}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-xs font-semibold text-[var(--texte)] transition active:scale-95 cursor-pointer disabled:opacity-50 shrink-0"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingStats ? 'animate-spin' : ''}`} />
+                  <span>Actualiser</span>
+                </button>
+              </div>
+
+              {loadingStats && !stats ? (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 animate-pulse" aria-busy="true">
+                  {[0, 1, 2, 3].map((i) => (
+                    <div
+                      key={i}
+                      className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)] space-y-2.5"
+                    >
+                      <div className="h-3 w-24 rounded bg-[var(--fond-2)]" />
+                      <div className="h-7 w-28 rounded bg-[var(--fond-2)]" />
+                      <div className="h-3 w-20 rounded bg-[var(--fond-2)]" />
+                    </div>
+                  ))}
+                </div>
+              ) : statsError && !stats ? (
+                <div className="p-4 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--erreur)]" />
+                    <span className="font-semibold">Impossible de charger les paiements</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={loadStats}
+                    className="px-3.5 py-2 min-h-[44px] rounded-[10px] bg-black/25 hover:bg-black/40 font-semibold cursor-pointer text-xs shrink-0 self-start sm:self-auto"
+                  >
+                    Réessayer
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {statsError && (
+                    <div className="p-3 rounded-[12px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs flex items-center justify-between gap-2">
+                      <span>Impossible de charger les paiements</span>
+                      <button
+                        type="button"
+                        onClick={loadStats}
+                        className="px-3 py-1.5 min-h-[36px] rounded-[8px] bg-black/25 hover:bg-black/40 font-semibold cursor-pointer shrink-0"
+                      >
+                        Réessayer
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {/* Carte 1 : Encaissé aujourd'hui */}
+                    <div className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)]">
+                      <span className="text-[11px] font-semibold text-[var(--ok)] block truncate">
+                        Encaissé aujourd&apos;hui
+                      </span>
+                      <div className="mt-1.5 flex items-baseline gap-1">
+                        <span className="font-title text-xl sm:text-2xl font-extrabold text-[var(--ok)] tabular-nums">
+                          {formatAdminFcfa(stats?.paiements?.paye_aujourdhui_fcfa)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Carte 2 : Encaissé sur 30 jours */}
+                    <div className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)]">
+                      <span className="text-[11px] font-semibold text-[var(--texte-doux)] block truncate">
+                        Encaissé sur 30 jours
+                      </span>
+                      <div className="mt-1.5 flex items-baseline gap-1">
+                        <span className="font-title text-xl sm:text-2xl font-extrabold text-[var(--texte)] tabular-nums">
+                          {formatAdminFcfa(stats?.paiements?.paye_30j_fcfa)}
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-[var(--texte-doux)] block truncate mt-1 tabular-nums">
+                        {formatAdminCount(stats?.paiements?.nb_paiements_30j, 'paiement', 'paiements')}
+                      </span>
+                    </div>
+
+                    {/* Carte 3 : Total encaissé */}
+                    <div className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)]">
+                      <span className="text-[11px] font-semibold text-[#93c5fd] block truncate">
+                        Total encaissé
+                      </span>
+                      <div className="mt-1.5 flex items-baseline gap-1">
+                        <span className="font-title text-xl sm:text-2xl font-extrabold text-[#93c5fd] tabular-nums">
+                          {formatAdminFcfa(stats?.paiements?.paye_total_fcfa)}
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-[var(--texte-doux)] block truncate mt-1 tabular-nums">
+                        {formatAdminCount(stats?.paiements?.nb_paiements_total, 'paiement', 'paiements')}
+                      </span>
+                    </div>
+
+                    {/* Carte 4 : Bonus offerts */}
+                    <div className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)]">
+                      <span className="text-[11px] font-semibold text-[var(--alerte)] block truncate">
+                        Bonus offerts
+                      </span>
+                      <div className="mt-1.5 flex items-baseline gap-1">
+                        <span className="font-title text-xl sm:text-2xl font-extrabold text-[var(--alerte)] tabular-nums">
+                          {typeof stats?.paiements?.bonus_offerts_total === 'number' &&
+                          Number.isFinite(stats.paiements.bonus_offerts_total)
+                            ? formatAdminCount(
+                                stats.paiements.bonus_offerts_total,
+                                'crédit',
+                                'crédits'
+                              )
+                            : '—'}
+                        </span>
+                      </div>
+                      <span className="text-[10.5px] text-[var(--texte-doux)] block truncate mt-1 tabular-nums">
+                        {typeof stats?.paiements?.bonus_offerts_total === 'number' &&
+                        Number.isFinite(stats.paiements.bonus_offerts_total)
+                          ? `≈ ${formatAdminFcfa(stats.paiements.bonus_offerts_total * 20)} de valeur offerte`
+                          : '—'}
+                      </span>
+                      <span className="text-[10.5px] text-[var(--texte-tres-discret)] block truncate mt-0.5 tabular-nums">
+                        {typeof stats?.paiements?.en_attente === 'number' &&
+                        Number.isFinite(stats.paiements.en_attente)
+                          ? formatAdminCount(
+                              stats.paiements.en_attente,
+                              'paiement en attente',
+                              'paiements en attente'
+                            )
+                          : '—'}
+                      </span>
+                    </div>
+                  </div>
+                </>
+              )}
+            </section>
+
             {/* Carte : Crédits offerts à l'inscription */}
             <section className="space-y-1.5">
               <div className="p-4 sm:p-5 rounded-[16px] bg-[var(--carte)] border border-[var(--bord)] space-y-4">
@@ -1037,11 +1211,18 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
             </div>
 
             {loadingStats && !stats ? (
-              <div className="py-12 flex flex-col items-center justify-center text-[var(--texte-doux)]">
-                <Loader2 className="w-8 h-8 animate-spin text-[var(--accent)] mb-2" />
-                <p className="text-xs">Chargement des indicateurs…</p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 animate-pulse" aria-busy="true">
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+                  <div
+                    key={i}
+                    className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)] space-y-2"
+                  >
+                    <div className="h-3 w-24 rounded bg-[var(--fond-2)]" />
+                    <div className="h-7 w-16 rounded bg-[var(--fond-2)]" />
+                  </div>
+                ))}
               </div>
-            ) : (
+            ) : stats ? (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {/* Carte 1 : Utilisateurs totaux */}
                 <div className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)]">
@@ -1112,7 +1293,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                   </div>
                 </div>
 
-                {/* Carte 6 : Crédits ajoutés (30 j) avec valeur FCFA */}
+                {/* Carte 6 : Crédits ajoutés (30 j) */}
                 <div className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)]">
                   <span className="text-[11px] font-semibold text-[var(--ok)] block truncate">
                     Crédits ajoutés (30 j)
@@ -1122,16 +1303,24 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                       +{(stats?.credits_ajoutes_30j ?? 0).toLocaleString('fr-FR')}
                     </span>
                   </div>
-                  <span className="text-[11px] font-bold text-[var(--ok)] block truncate mt-1">
-                    {(
-                      stats?.valeur_fcfa_ajoutee_30j ??
-                      (stats?.credits_ajoutes_30j ? stats.credits_ajoutes_30j * 20 : 0)
-                    ).toLocaleString('fr-FR')}{' '}
-                    FCFA
+                </div>
+
+                {/* Carte 7 : Ajouts manuels (Mobile Money) — valeur_fcfa_ajoutee_30j à part */}
+                <div className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)]">
+                  <span className="text-[11px] font-semibold text-[var(--ok)] block truncate">
+                    Ajouts manuels (Mobile Money)
+                  </span>
+                  <div className="mt-1.5 flex items-baseline gap-1">
+                    <span className="font-title text-xl sm:text-2xl font-extrabold text-[var(--ok)] tabular-nums">
+                      {formatAdminFcfa(stats?.valeur_fcfa_ajoutee_30j)}
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-[var(--texte-tres-discret)] block truncate mt-1">
+                    30 derniers jours
                   </span>
                 </div>
 
-                {/* Carte 7 : Crédits dépensés (30 j) */}
+                {/* Carte 8 : Crédits dépensés (30 j) */}
                 <div className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)]">
                   <span className="text-[11px] font-semibold text-[var(--texte-doux)] block truncate">
                     Crédits dépensés (30 j)
@@ -1143,7 +1332,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                   </div>
                 </div>
 
-                {/* Carte 8 : Crédits en circulation */}
+                {/* Carte 9 : Crédits en circulation */}
                 <div className="p-4 rounded-[14px] bg-[var(--carte)] border border-[var(--bord)]">
                   <span className="text-[11px] font-semibold text-[var(--alerte)] block truncate">
                     En circulation
@@ -1155,7 +1344,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                   </div>
                 </div>
               </div>
-            )}
+            ) : null}
           </div>
         )}
 
@@ -1188,7 +1377,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                       <th className="py-3 px-3.5">Nom complet</th>
                       <th className="py-3 px-3.5">Email</th>
                       <th className="py-3 px-3.5">Pays</th>
-                      <th className="py-3 px-3.5 text-right">Solde</th>
+                      <th className="py-3 px-3.5 text-right">Solde / Payé</th>
                       <th className="py-3 px-3.5">Dernière connexion</th>
                       <th className="py-3 px-3.5">Inscription</th>
                       <th className="py-3 px-3.5 text-center">Statut</th>
@@ -1213,6 +1402,9 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                         const fullName = [u?.prenoms, u?.nom].filter(Boolean).join(' ') || u?.email || 'Sans nom';
                         const isBlocked = Boolean(u?.banned_until && new Date(u.banned_until) > new Date());
                         const soldeFormatted = typeof u?.solde === 'number' ? u.solde.toLocaleString('fr-FR') : '0';
+                        const totalPayeLabel = formatAdminFcfa(u?.total_paye_fcfa);
+                        const hasPositivePaye =
+                          typeof u?.total_paye_fcfa === 'number' && u.total_paye_fcfa > 0;
                         return (
                           <tr
                             key={u?.id || Math.random()}
@@ -1228,8 +1420,15 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                             <td className="py-3 px-3.5 text-[var(--texte-doux)] whitespace-nowrap">
                               {u?.pays || '-'}
                             </td>
-                            <td className="py-3 px-3.5 text-right font-bold text-[var(--alerte)] whitespace-nowrap">
-                              {soldeFormatted} cr
+                            <td className="py-3 px-3.5 text-right whitespace-nowrap">
+                              <div className="font-bold text-[var(--alerte)]">{soldeFormatted} cr</div>
+                              <div
+                                className={`text-[11px] font-semibold tabular-nums mt-0.5 ${
+                                  hasPositivePaye ? 'text-[var(--ok)]' : 'text-[var(--texte-doux)]'
+                                }`}
+                              >
+                                Payé : {totalPayeLabel}
+                              </div>
                             </td>
                             <td className="py-3 px-3.5 text-[var(--texte-doux)] whitespace-nowrap">
                               {formatShortDate(u?.last_sign_in_at)}
@@ -1490,6 +1689,44 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                         <span className="text-xs font-bold text-[var(--ok)] block mt-0.5">
                           ≈ {(userDetail.utilisateur.solde * 20).toLocaleString('fr-FR')} FCFA
                         </span>
+
+                        {/* Expiration & crédits d'essai */}
+                        <div className="mt-2.5 pt-2 border-t border-[var(--avertissement-bordure)]/60 space-y-1 text-[11px]">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[var(--avertissement-texte)] flex items-center gap-1">
+                              <Clock className="w-3 h-3 shrink-0" />
+                              <span>Expire le (achetés)</span>
+                            </span>
+                            <span className="font-semibold text-[var(--texte)] text-right">
+                              {loadingDetail && userDetail.utilisateur.expire_le === undefined
+                                ? '…'
+                                : userDetail.utilisateur.expire_le
+                                ? formatDate(userDetail.utilisateur.expire_le)
+                                : '—'}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[var(--avertissement-texte)]">Solde d&apos;essai</span>
+                            <span className="font-semibold text-[var(--texte)] tabular-nums">
+                              {loadingDetail && userDetail.utilisateur.solde_essai === undefined
+                                ? '…'
+                                : typeof userDetail.utilisateur.solde_essai === 'number' &&
+                                  Number.isFinite(userDetail.utilisateur.solde_essai)
+                                ? `${userDetail.utilisateur.solde_essai.toLocaleString('fr-FR')} cr`
+                                : '—'}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[var(--avertissement-texte)]">Expiration essai</span>
+                            <span className="font-semibold text-[var(--texte)] text-right">
+                              {loadingDetail && userDetail.utilisateur.essai_expire_le === undefined
+                                ? '…'
+                                : userDetail.utilisateur.essai_expire_le
+                                ? formatDate(userDetail.utilisateur.essai_expire_le)
+                                : '—'}
+                            </span>
+                          </div>
+                        </div>
                       </div>
 
                       {/* Bouton Bloquer / Débloquer : masqué si est_admin ou propre compte */}
@@ -1586,6 +1823,110 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                     </form>
                   </div>
 
+                  {/* Paiements & 20 dernières commandes */}
+                  <div>
+                    <h4 className="text-xs font-bold text-[var(--texte)] mb-2 flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5">
+                        <CreditCard className="w-3.5 h-3.5 text-[var(--ok)]" />
+                        <span>Paiements</span>
+                      </span>
+                      <span className="text-xs font-extrabold text-[var(--ok)] tabular-nums">
+                        Total payé :{' '}
+                        {loadingDetail &&
+                        userDetail.paiements === undefined &&
+                        userDetail.utilisateur.total_paye_fcfa === undefined
+                          ? '…'
+                          : formatAdminFcfa(
+                              userDetail.paiements?.total_paye_fcfa ??
+                                userDetail.utilisateur.total_paye_fcfa
+                            )}
+                      </span>
+                    </h4>
+
+                    <div className="bg-[var(--fond-2)] rounded-[14px] border border-[var(--bord)] overflow-hidden max-h-56 overflow-y-auto">
+                      {loadingDetail ? (
+                        <div className="p-3 space-y-2 animate-pulse" aria-busy="true">
+                          {[0, 1, 2].map((i) => (
+                            <div
+                              key={i}
+                              className="h-8 rounded-[8px] bg-[var(--carte)] border border-[var(--bord)]"
+                            />
+                          ))}
+                        </div>
+                      ) : detailError ? (
+                        <div className="p-3.5 flex items-center justify-between gap-2 text-xs text-[var(--danger-texte)]">
+                          <span>Impossible de charger les paiements</span>
+                          <button
+                            type="button"
+                            onClick={() => selectedUserId && openUserDetail(selectedUserId)}
+                            className="px-3 py-1.5 min-h-[36px] rounded-[8px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] font-semibold cursor-pointer shrink-0"
+                          >
+                            Réessayer
+                          </button>
+                        </div>
+                      ) : userDetail.paiements?.commandes && userDetail.paiements.commandes.length > 0 ? (
+                        <table className="w-full text-left text-xs">
+                          <thead>
+                            <tr className="bg-[var(--carte)] border-b border-[var(--bord)] text-[10.5px] text-[var(--texte-doux)]">
+                              <th className="py-2 px-3">Date</th>
+                              <th className="py-2 px-3">Crédits</th>
+                              <th className="py-2 px-3 text-right">Montant</th>
+                              <th className="py-2 px-3 text-right">Statut</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[var(--bord)]">
+                            {userDetail.paiements.commandes.slice(0, 20).map((cmd, idx) => {
+                              const statusInfo = getAdminCommandeStatutDisplay(cmd.statut);
+                              const badgeClass =
+                                statusInfo.tone === 'paid'
+                                  ? 'bg-[var(--ok)]/15 text-[var(--ok)] border border-[var(--ok)]/30'
+                                  : statusInfo.tone === 'pending'
+                                  ? 'bg-[var(--avertissement-fond)] text-[var(--alerte)] border border-[var(--avertissement-bordure)]'
+                                  : statusInfo.tone === 'failed'
+                                  ? 'bg-[var(--danger-fond)] text-[var(--danger-texte)] border border-[var(--danger-bordure)]'
+                                  : 'bg-[var(--carte-2)] text-[var(--texte-doux)] border border-[var(--bord)]';
+                              const dateIso = cmd.paid_at || cmd.created_at;
+
+                              return (
+                                <tr key={cmd.id || idx} className="hover:bg-[var(--carte-2)]">
+                                  <td className="py-2 px-3 whitespace-nowrap text-[var(--texte-tres-discret)] text-[11px]">
+                                    {dateIso ? formatDate(dateIso) : '—'}
+                                  </td>
+                                  <td className="py-2 px-3 whitespace-nowrap text-[var(--texte)] font-semibold tabular-nums">
+                                    {typeof cmd.credits === 'number' && Number.isFinite(cmd.credits) ? (
+                                      <>
+                                        <span>{cmd.credits.toLocaleString('fr-FR')} cr</span>
+                                        {typeof cmd.credits_bonus === 'number' && cmd.credits_bonus > 0 && (
+                                          <span className="ml-1 text-[11px] font-bold text-[var(--ok)]">
+                                            (+{cmd.credits_bonus} bonus)
+                                          </span>
+                                        )}
+                                      </>
+                                    ) : (
+                                      '—'
+                                    )}
+                                  </td>
+                                  <td className="py-2 px-3 text-right font-bold text-[var(--texte)] whitespace-nowrap tabular-nums">
+                                    {formatAdminFcfa(cmd.montant_fcfa)}
+                                  </td>
+                                  <td className="py-2 px-3 text-right whitespace-nowrap">
+                                    <span className={`inline-block px-2 py-0.5 rounded-[8px] text-[10px] font-bold ${badgeClass}`}>
+                                      {statusInfo.label}
+                                    </span>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      ) : (
+                        <p className="p-4 text-center text-xs text-[var(--texte-doux)]">
+                          Aucun paiement
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
                   {/* 30 dernières transactions */}
                   <div>
                     <h4 className="text-xs font-bold text-[var(--texte)] mb-2 flex items-center justify-between">
@@ -1599,30 +1940,42 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                       {userDetail.transactions && userDetail.transactions.length > 0 ? (
                         <table className="w-full text-left text-xs">
                           <tbody className="divide-y divide-[var(--bord)]">
-                            {userDetail.transactions.map((tx, idx) => (
-                              <tr key={tx.id || idx} className="hover:bg-[var(--carte-2)]">
-                                <td className="py-2 px-3 whitespace-nowrap text-[var(--texte-tres-discret)] text-[11px]">
-                                  {formatDate(tx.created_at)}
-                                </td>
-                                <td className="py-2 px-3 text-[var(--texte)]">
-                                  <div className="font-semibold">{getTransactionLabel(tx.motif)}</div>
-                                  {tx.note && (
-                                    <div className="text-[11px] text-[var(--texte-doux)] italic">
-                                      « {tx.note} »
+                            {userDetail.transactions.map((tx, idx) => {
+                              const isExp =
+                                tx.motif === 'expiration' || tx.motif === 'expiration_essai';
+                              return (
+                                <tr key={tx.id || idx} className="hover:bg-[var(--carte-2)]">
+                                  <td className="py-2 px-3 whitespace-nowrap text-[var(--texte-tres-discret)] text-[11px]">
+                                    {formatDate(tx.created_at)}
+                                  </td>
+                                  <td className="py-2 px-3 text-[var(--texte)]">
+                                    <div
+                                      className={`font-semibold ${
+                                        isExp ? 'text-[var(--danger-texte)]' : ''
+                                      }`}
+                                    >
+                                      {getTransactionLabel(tx.motif)}
                                     </div>
-                                  )}
-                                </td>
-                                <td
-                                  className={`py-2 px-3 text-right font-bold whitespace-nowrap ${
-                                    tx.delta > 0
-                                      ? 'text-[var(--ok)]'
-                                      : 'text-[var(--alerte)]'
-                                  }`}
-                                >
-                                  {tx.delta > 0 ? `+${tx.delta}` : tx.delta} cr
-                                </td>
-                              </tr>
-                            ))}
+                                    {tx.note && (
+                                      <div className="text-[11px] text-[var(--texte-doux)] italic">
+                                        « {tx.note} »
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td
+                                    className={`py-2 px-3 text-right font-bold whitespace-nowrap ${
+                                      isExp
+                                        ? 'text-[var(--erreur)]'
+                                        : tx.delta > 0
+                                        ? 'text-[var(--ok)]'
+                                        : 'text-[var(--alerte)]'
+                                    }`}
+                                  >
+                                    {tx.delta > 0 ? `+${tx.delta}` : tx.delta} cr
+                                  </td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       ) : (

@@ -46,10 +46,27 @@ function getMotifLabel(motif: string): string {
     case 'bonus_inscription':
       return 'Bonus de bienvenue';
     case 'extraction':
-      return 'Conversion';
+      return 'Conversion document';
+    case 'generation':
+      return 'Génération document';
+    case 'media':
+      return 'Création média';
+    case 'image':
+      return 'Création image';
+    case 'transcription':
+      return 'Transcription audio';
     case 'remboursement':
       return 'Remboursement';
+    case 'remboursement_media':
+      return 'Remboursement média';
+    case 'remboursement_transcription':
+      return 'Remboursement transcription';
+    case 'expiration':
+      return 'Crédits expirés';
+    case 'expiration_essai':
+      return 'Essai expiré';
     case 'achat_manuel':
+    case 'recharge':
       return 'Recharge';
     case 'achat':
       return 'Achat de crédits';
@@ -226,8 +243,10 @@ export const CreditsModal: React.FC<CreditsModalProps> = ({
             ) : (
               <div className="space-y-2">
                 {transactions.map((tx, idx) => {
-                  const isPositive = tx.delta > 0;
-                  const isNegative = tx.delta < 0;
+                  const isExpiration =
+                    tx.motif === 'expiration' || tx.motif === 'expiration_essai';
+                  const isPositive = !isExpiration && tx.delta > 0;
+                  const isNegative = isExpiration || tx.delta < 0;
 
                   return (
                     <div
@@ -250,7 +269,11 @@ export const CreditsModal: React.FC<CreditsModalProps> = ({
                         </div>
 
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-[var(--texte)] truncate">
+                          <p
+                            className={`text-xs font-bold truncate ${
+                              isExpiration ? 'text-[var(--erreur)]' : 'text-[var(--texte)]'
+                            }`}
+                          >
                             {getMotifLabel(tx.motif)}
                           </p>
                           <span className="text-[11px] text-[var(--texte-doux)]">

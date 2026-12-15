@@ -156,6 +156,39 @@ export async function fetchAdminUserDetail(
   // Détection souple : l'utilisateur peut être dans raw.utilisateur, raw.user, ou à la racine de raw
   const userObj = raw.utilisateur || raw.user || raw;
 
+  const creditsObj =
+    raw.credits && typeof raw.credits === 'object' ? raw.credits : null;
+  const paiementsRaw =
+    raw.paiements && typeof raw.paiements === 'object' ? raw.paiements : null;
+
+  const totalPayeUtilisateur =
+    typeof userObj.total_paye_fcfa === 'number' && Number.isFinite(userObj.total_paye_fcfa)
+      ? userObj.total_paye_fcfa
+      : typeof paiementsRaw?.total_paye_fcfa === 'number' && Number.isFinite(paiementsRaw.total_paye_fcfa)
+      ? paiementsRaw.total_paye_fcfa
+      : typeof raw.total_paye_fcfa === 'number' && Number.isFinite(raw.total_paye_fcfa)
+      ? raw.total_paye_fcfa
+      : null;
+
+  const expireLe =
+    (typeof userObj.expire_le === 'string' && userObj.expire_le) ||
+    (typeof creditsObj?.expire_le === 'string' && creditsObj.expire_le) ||
+    (typeof raw.expire_le === 'string' && raw.expire_le) ||
+    null;
+
+  const soldeEssaiRaw =
+    userObj.solde_essai ?? creditsObj?.solde_essai ?? raw.solde_essai;
+  const soldeEssai =
+    typeof soldeEssaiRaw === 'number' && Number.isFinite(soldeEssaiRaw)
+      ? soldeEssaiRaw
+      : null;
+
+  const essaiExpireLe =
+    (typeof userObj.essai_expire_le === 'string' && userObj.essai_expire_le) ||
+    (typeof creditsObj?.essai_expire_le === 'string' && creditsObj.essai_expire_le) ||
+    (typeof raw.essai_expire_le === 'string' && raw.essai_expire_le) ||
+    null;
+
   const utilisateur: AdminUserSummary = {
     id: userObj.id || raw.id || userId,
     email: userObj.email || raw.email || '',
@@ -167,7 +200,11 @@ export async function fetchAdminUserDetail(
     last_sign_in_at: userObj.last_sign_in_at || raw.last_sign_in_at || '',
     banned_until: userObj.banned_until ?? raw.banned_until ?? null,
     solde: typeof userObj.solde === 'number' ? userObj.solde : (typeof raw.solde === 'number' ? raw.solde : 0),
-    est_admin: Boolean(userObj.est_admin ?? raw.est_admin)
+    est_admin: Boolean(userObj.est_admin ?? raw.est_admin),
+    total_paye_fcfa: totalPayeUtilisateur,
+    expire_le: expireLe,
+    solde_essai: soldeEssai,
+    essai_expire_le: essaiExpireLe
   };
 
   const transactions: AdminCreditTransaction[] = Array.isArray(raw.transactions)
@@ -178,11 +215,24 @@ export async function fetchAdminUserDetail(
     ? raw.creations
     : (Array.isArray(raw.medias) ? raw.medias : (Array.isArray(userObj.creations) ? userObj.creations : []));
 
+  const paiements = paiementsRaw
+    ? {
+        total_paye_fcfa:
+          typeof paiementsRaw.total_paye_fcfa === 'number' && Number.isFinite(paiementsRaw.total_paye_fcfa)
+            ? paiementsRaw.total_paye_fcfa
+            : totalPayeUtilisateur,
+        commandes: Array.isArray(paiementsRaw.commandes)
+          ? paiementsRaw.commandes.slice(0, 20)
+          : null
+      }
+    : null;
+
   return {
     data: {
       utilisateur,
       transactions,
-      creations
+      creations,
+      paiements
     },
     status: res.status
   };

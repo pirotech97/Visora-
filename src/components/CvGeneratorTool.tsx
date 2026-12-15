@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { DOCUMENT_TOOL_COSTS } from '../services/documentCosts';
 import {
   ArrowLeft,
   ArrowRight,
@@ -56,7 +57,7 @@ interface CvGeneratorToolProps {
 }
 
 const STORAGE_KEY = 'visora_draft_cv';
-const CV_COST = 2;
+export const CV_COST = DOCUMENT_TOOL_COSTS.cv;
 
 const DEFAULT_INPUT: CvInputData = {
   nom: '',
