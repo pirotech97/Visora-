@@ -1,4 +1,4 @@
-const CACHE_NAME = 'visorax-shell-v6';
+const CACHE_NAME = 'visorax-shell-v7';
 
 const PRECACHE_ASSETS = [
   '/',

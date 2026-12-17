@@ -5,19 +5,33 @@
     <script>
       (function () {
         try {
-          var NOUVEAU = "https://visorax.vercel.app";
+          var NOUVEAU = "https://visorax.romaricpiessou.com";
           var h = location.hostname;
-          var ancien = /\.run\.app$/.test(h) || /(^|\.)aistudio\.google\.com$/.test(h) || /\.googleusercontent\.com$/.test(h);
-          var dansApercu = window.self !== window.top;
-          var dev = location.search.indexOf("dev=1") !== -1 || sessionStorage.getItem("dev") === "1";
-          if (location.search.indexOf("dev=1") !== -1) sessionStorage.setItem("dev", "1");
+          var ancien =
+            h === "visorax.vercel.app" ||
+            /\.run\.app$/.test(h) ||
+            /(^|\.)aistudio\.google\.com$/.test(h) ||
+            /\.googleusercontent\.com$/.test(h);
+          var dansApercu = false;
+          try {
+            dansApercu = window.self !== window.top;
+          } catch (e) {
+            dansApercu = true;
+          }
+          var devParam = location.search.indexOf("dev=1") !== -1;
+          var devSession = false;
+          try {
+            if (devParam) sessionStorage.setItem("dev", "1");
+            devSession = sessionStorage.getItem("dev") === "1";
+          } catch (e) {}
+          var dev = devParam || devSession;
           if (ancien && !dansApercu && !dev && location.origin !== NOUVEAU) {
             location.replace(NOUVEAU + location.pathname + location.search + location.hash);
           }
         } catch (e) {}
       })();
     </script>
-    <noscript><meta http-equiv="refresh" content="0;url=https://visorax.vercel.app"></noscript>
+    <noscript><meta http-equiv="refresh" content="0;url=https://visorax.romaricpiessou.com"></noscript>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
@@ -25,9 +39,11 @@
     <title>Visorax Studio — Crée images, vidéos, voix et spots publicitaires</title>
     <meta name="description" content="Crée des images, vidéos, voix off, musiques, spots pub et documents avec l'IA sur ton téléphone. Paiement par mobile money." />
     <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://visorax.romaricpiessou.com/" />
+    <meta property="og:url" content="https://visorax.romaricpiessou.com/" />
     <meta property="og:title" content="Visorax Studio — Crée images, vidéos, voix et spots publicitaires" />
     <meta property="og:description" content="Crée des images, vidéos, voix off, musiques, spots pub et documents avec l'IA sur ton téléphone. Paiement par mobile money." />
-    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image" content="https://visorax.romaricpiessou.com/og-image.png" />
     <meta property="og:type" content="website" />
     <meta name="theme-color" content="#06101f" />
     <meta name="color-scheme" content="dark light" />

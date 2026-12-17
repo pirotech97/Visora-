@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { DOCUMENT_TOOL_COSTS } from '../services/documentCosts';
 import {
   ArrowLeft,
@@ -20,9 +20,21 @@ import {
 import type {
   UserProfile,
   LettreInputData,
-  LettreOutputDocument
+  LettreOutputDocument,
+  MesDocumentEditRequest,
+  MesDocumentRecord
 } from '../types';
-import { genererDocumentAdministrative } from '../services/supabase';
+import {
+  genererDocumentAdministrative,
+  createMesDocumentRecord,
+  updateMesDocumentRecord
+} from '../services/supabase';
+import {
+  suggestDefaultDocumentName,
+  validateDocumentName,
+  extractDocumentPreviewPayload
+} from '../services/mesDocumentsHelper';
+import { DocumentNameField, DocumentSaveStatusBar } from './DocumentSaveBar';
 import { downloadLettrePdf, downloadLettreDocx } from '../services/adminDocGenerators';
 import { LetterPreviewRenderer } from './LetterPreviewRenderer';
 import {
@@ -39,6 +51,9 @@ interface LetterGeneratorToolProps {
   onBack: () => void;
   onOpenRecharge: () => void;
   onCreditsChange: (newCredits: number) => void;
+  editRequest?: MesDocumentEditRequest | null;
+  onConsumeEditRequest?: () => void;
+  onMesDocumentSaved?: (record: MesDocumentRecord) => void;
 }
 
 const STORAGE_KEY = 'visora_draft_lettre';
@@ -94,7 +109,10 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
   credits,
   onBack,
   onOpenRecharge,
-  onCreditsChange
+  onCreditsChange,
+  editRequest,
+  onConsumeEditRequest,
+  onMesDocumentSaved
 }) => {
   const [step, setStep] = useState<number>(1);
   const [inputData, setInputData] = useState<LettreInputData>(() => {
@@ -124,20 +142,93 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showRechargeButton, setShowRechargeButton] = useState<boolean>(false);
 
+  const [docName, setDocName] = useState<string>(() => suggestDefaultDocumentName('lettre'));
+  const [hasCustomDocName, setHasCustomDocName] = useState<boolean>(false);
+  const [savedDocId, setSavedDocId] = useState<string | null>(null);
+  const [isEditingExisting, setIsEditingExisting] = useState<boolean>(false);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
+  const [isOffline, setIsOffline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+  const consumedEditTokenRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hasCustomDocName && !generatedDoc && !savedDocId) {
+      setDocName(
+        suggestDefaultDocumentName('lettre', {
+          objet: inputData.objet,
+          recipientName: inputData.destinataire.organisation || inputData.destinataire.nom
+        })
+      );
+    }
+  }, [
+    inputData.objet,
+    inputData.destinataire.organisation,
+    inputData.destinataire.nom,
+    hasCustomDocName,
+    generatedDoc,
+    savedDocId
+  ]);
+
+  useEffect(() => {
+    if (
+      editRequest &&
+      editRequest.record?.type === 'lettre' &&
+      editRequest.token !== consumedEditTokenRef.current
+    ) {
+      consumedEditTokenRef.current = editRequest.token;
+      const rec = editRequest.record;
+      const extracted = extractDocumentPreviewPayload('lettre', rec.contenu);
+      if (extracted.inputData) {
+        setInputData({ ...DEFAULT_INPUT, ...extracted.inputData });
+      }
+      if (extracted.designOptions) {
+        setDesignOptions({ ...loadLetterDesignPrefs(), ...extracted.designOptions });
+      }
+      if (extracted.document) {
+        setGeneratedDoc(extracted.document as LettreOutputDocument);
+      }
+      setSavedDocId(rec.id);
+      setIsEditingExisting(true);
+      setDocName(rec.nom || suggestDefaultDocumentName('lettre'));
+      setHasCustomDocName(true);
+      setSaveStatus('saved');
+      setSaveError(null);
+      setHasUnsavedChanges(false);
+      onConsumeEditRequest?.();
+    }
+  }, [editRequest?.token, editRequest?.record, onConsumeEditRequest]);
+
   const updateDesignOptions = (patch: Partial<LetterDesignOptions>) => {
     setDesignOptions((prev) => {
       const next = { ...prev, ...patch };
       saveLetterDesignPrefs(next);
       return next;
     });
+    if (generatedDoc) {
+      setHasUnsavedChanges(true);
+    }
   };
 
   // Sauvegarde brouillon dans sessionStorage
   useEffect(() => {
-    if (!generatedDoc) {
+    if (!generatedDoc && !isEditingExisting) {
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(inputData));
     }
-  }, [inputData, generatedDoc]);
+  }, [inputData, generatedDoc, isEditingExisting]);
 
   const handleReset = () => {
     sessionStorage.removeItem(STORAGE_KEY);
@@ -152,6 +243,13 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
       lieu: user.pays ? user.pays.split(',')[0].trim() : 'Lomé'
     });
     setGeneratedDoc(null);
+    setSavedDocId(null);
+    setIsEditingExisting(false);
+    setDocName(suggestDefaultDocumentName('lettre'));
+    setHasCustomDocName(false);
+    setSaveStatus('idle');
+    setSaveError(null);
+    setHasUnsavedChanges(false);
     setStep(1);
     setErrorMsg(null);
     setShowRechargeButton(false);
@@ -182,10 +280,66 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
     }));
   };
 
+  const persistLettreToMesDocuments = async (
+    docToSave: LettreOutputDocument,
+    nameToSave: string,
+    payloadInput?: LettreInputData
+  ) => {
+    setSaveStatus('saving');
+    setSaveError(null);
+    const contenu = {
+      version: 1,
+      source: isEditingExisting ? 'edition' : 'generator',
+      inputData: payloadInput ?? inputData,
+      document: docToSave,
+      designOptions
+    };
+
+    if (savedDocId) {
+      const upd = await updateMesDocumentRecord(savedDocId, user.id, {
+        nom: nameToSave,
+        contenu
+      });
+      if (upd.record) {
+        setSaveStatus('saved');
+        setHasUnsavedChanges(false);
+        setDocName(upd.record.nom);
+        onMesDocumentSaved?.(upd.record);
+      } else {
+        setSaveStatus('error');
+        setSaveError(upd.error || "Impossible d'enregistrer les modifications.");
+      }
+      return;
+    }
+
+    const created = await createMesDocumentRecord({
+      userId: user.id,
+      type: 'lettre',
+      nom: nameToSave,
+      contenu
+    });
+    if (created.record) {
+      setSavedDocId(created.record.id);
+      setSaveStatus('saved');
+      setHasUnsavedChanges(false);
+      setDocName(created.record.nom);
+      onMesDocumentSaved?.(created.record);
+    } else {
+      setSaveStatus('error');
+      setSaveError(created.error || "Impossible d'enregistrer ce document.");
+    }
+  };
+
   // Appel de l'Edge Function Supabase
   const handleGenerate = async () => {
     setErrorMsg(null);
     setShowRechargeButton(false);
+
+    const nameCheck = validateDocumentName(docName);
+    if (!nameCheck.valid) {
+      setErrorMsg(nameCheck.error || 'Saisis un nom de document.');
+      return;
+    }
 
     if ((credits ?? 0) < LETTRE_COST) {
       setErrorMsg('Crédits insuffisants. Recharger pour continuer.');
@@ -234,6 +388,7 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
     if (res.document) {
       sessionStorage.removeItem(STORAGE_KEY);
       setGeneratedDoc(res.document);
+      await persistLettreToMesDocuments(res.document, nameCheck.trimmed, payload as LettreInputData);
     } else {
       setErrorMsg('La génération a échoué. Réessaie.');
     }
@@ -289,6 +444,23 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
 
         {/* Corps déroulant */}
         <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 max-w-3xl mx-auto w-full space-y-5">
+          {/* Nom du document & sauvegarde gratuite */}
+          <DocumentSaveStatusBar
+            docName={docName}
+            onDocNameChange={(next) => {
+              setDocName(next);
+              setHasCustomDocName(true);
+              setHasUnsavedChanges(true);
+            }}
+            savedDocId={savedDocId}
+            saveStatus={saveStatus}
+            saveError={saveError}
+            hasUnsavedChanges={hasUnsavedChanges}
+            isOffline={isOffline}
+            isEditingExisting={isEditingExisting}
+            onSaveOrRetry={() => persistLettreToMesDocuments(generatedDoc, docName)}
+          />
+
           {/* GALERIE DE MODÈLES DE DESIGN */}
           <div className="bg-[var(--carte)] rounded-[16px] p-4 border border-[var(--bord)] space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -501,7 +673,10 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
           {/* Rendu dynamique du modèle sélectionné */}
           <LetterPreviewRenderer
             document={generatedDoc}
-            onChange={setGeneratedDoc}
+            onChange={(nextDoc) => {
+              setGeneratedDoc(nextDoc);
+              setHasUnsavedChanges(true);
+            }}
             options={designOptions}
           />
 
@@ -994,6 +1169,16 @@ export const LetterGeneratorTool: React.FC<LetterGeneratorToolProps> = ({
                 </span>
               </div>
             </div>
+
+            {/* Nom du document */}
+            <DocumentNameField
+              value={docName}
+              onChange={(next) => {
+                setDocName(next);
+                setHasCustomDocName(true);
+              }}
+              placeholder="Ex : Lettre – Candidature Développeur"
+            />
 
             {/* Coût et solde */}
             <div className="p-4 rounded-[16px] bg-[var(--accent-doux)] border border-[rgba(59,130,246,0.35)] flex items-center justify-between">

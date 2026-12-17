@@ -805,6 +805,8 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         return <Music className="w-4 h-4 text-[#2fd39a]" />;
       case 'audio':
         return <Mic className="w-4 h-4 text-[#c4b5fd]" />;
+      case 'document':
+        return <FileText className="w-4 h-4 text-[#8fb3ff]" />;
       case 'image':
       default:
         return <ImageIcon className="w-4 h-4 text-[#ffb020]" />;

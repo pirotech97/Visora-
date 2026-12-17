@@ -930,32 +930,123 @@ export async function fetchDocumentDetails(
   return null;
 }
 
+export async function renameDocumentRecord(
+  docId: string,
+  newName: string,
+  userId?: string
+): Promise<{ ok: boolean; error?: string }> {
+  const { validateDocumentName } = await import('./mesDocumentsHelper');
+  const check = validateDocumentName(newName);
+  if (!check.valid) {
+    return { ok: false, error: check.error || 'Nom invalide.' };
+  }
+
+  if (isSupabaseReady() && supabaseClient) {
+    try {
+      let currentUid = userId;
+      if (!currentUid) {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        currentUid = sessionData?.session?.user?.id;
+      }
+
+      let query = supabaseClient
+        .from('documents')
+        .update({ nom_fichier: check.trimmed })
+        .eq('id', docId);
+
+      if (currentUid) {
+        query = query.eq('user_id', currentUid);
+      }
+
+      const { error } = await query;
+      if (error) {
+        return { ok: false, error: error.message || 'Impossible de renommer ce document.' };
+      }
+      return { ok: true };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'Impossible de renommer ce document.' };
+    }
+  }
+
+  const saved = localStorage.getItem('visora_demo_docs');
+  if (saved) {
+    try {
+      const all: DocumentRecord[] = JSON.parse(saved);
+      const updated = all.map((d) =>
+        d.id === docId ? { ...d, nom_fichier: check.trimmed } : d
+      );
+      localStorage.setItem('visora_demo_docs', JSON.stringify(updated));
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Impossible de renommer ce document.' };
+    }
+  }
+
+  return { ok: false, error: 'Document introuvable.' };
+}
+
 export async function deleteDocumentRecord(docId: string, userId?: string): Promise<boolean> {
   if (isSupabaseReady() && supabaseClient) {
     try {
+      let currentUid = userId;
+      if (!currentUid) {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        currentUid = sessionData?.session?.user?.id;
+      }
+
+      // Tentative optionnelle de récupération d'un éventuel storage_path avant suppression
+      let storagePath: string | null = null;
+      try {
+        let lookup = supabaseClient
+          .from('documents')
+          .select('storage_path')
+          .eq('id', docId);
+        if (currentUid) {
+          lookup = lookup.eq('user_id', currentUid);
+        }
+        const { data: meta, error: metaErr } = await lookup.maybeSingle();
+        if (!metaErr && meta && typeof (meta as any).storage_path === 'string') {
+          storagePath = String((meta as any).storage_path).trim() || null;
+        }
+      } catch {
+        // La colonne storage_path peut ne pas exister : on ignore sans bloquer la suppression
+      }
+
       let query = supabaseClient
         .from('documents')
         .delete()
         .eq('id', docId);
 
-      if (userId) {
-        query = query.eq('user_id', userId);
-      } else {
-        const { data: sessionData } = await supabaseClient.auth.getSession();
-        const currentUid = sessionData?.session?.user?.id;
-        if (currentUid) {
-          query = query.eq('user_id', currentUid);
-        }
+      if (currentUid) {
+        query = query.eq('user_id', currentUid);
       }
 
       const { error } = await query;
 
       if (!error) {
+        if (storagePath) {
+          const cleanPath = storagePath.replace(/^\/+/, '');
+          const slashIdx = cleanPath.indexOf('/');
+          const maybeBucket = slashIdx > 0 ? cleanPath.slice(0, slashIdx) : '';
+          if (maybeBucket === 'documents' || maybeBucket === 'uploads') {
+            await supabaseClient.storage
+              .from(maybeBucket)
+              .remove([cleanPath.slice(slashIdx + 1)])
+              .catch(() => {});
+          } else {
+            await supabaseClient.storage
+              .from('documents')
+              .remove([cleanPath])
+              .catch(() => {});
+          }
+        }
         return true;
       }
       console.warn('Error deleting doc from Supabase:', error);
+      return false;
     } catch (err) {
       console.warn('Exception deleting doc from Supabase:', err);
+      return false;
     }
   }
 
@@ -973,6 +1064,353 @@ export async function deleteDocumentRecord(docId: string, userId?: string): Prom
   }
 
   return false;
+}
+
+const LOCAL_MES_DOCUMENTS_KEY = 'visora_mes_documents';
+
+function getLocalMesDocuments(userId: string): import('../types').MesDocumentRecord[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_MES_DOCUMENTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((d) => d && d.user_id === userId);
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalMesDocuments(
+  userId: string,
+  userDocs: import('../types').MesDocumentRecord[]
+): void {
+  try {
+    const raw = localStorage.getItem(LOCAL_MES_DOCUMENTS_KEY);
+    const parsed: import('../types').MesDocumentRecord[] = raw ? JSON.parse(raw) : [];
+    const others = Array.isArray(parsed) ? parsed.filter((d) => d && d.user_id !== userId) : [];
+    localStorage.setItem(LOCAL_MES_DOCUMENTS_KEY, JSON.stringify([...others, ...userDocs]));
+  } catch {
+    // ignore storage quota
+  }
+}
+
+export async function fetchMesDocumentsSummary(
+  userId: string,
+  offset: number = 0,
+  limit: number = 20
+): Promise<{
+  data: import('../types').MesDocumentSummary[];
+  hasMore: boolean;
+  error?: string;
+}> {
+  if (!userId) {
+    return { data: [], hasMore: false };
+  }
+
+  if (isSupabaseReady() && supabaseClient) {
+    try {
+      const { data, error } = await supabaseClient
+        .from('mes_documents')
+        .select('id, type, nom, created_at, updated_at, modele_id')
+        .eq('user_id', userId)
+        .order('updated_at', { ascending: false })
+        .range(offset, offset + limit);
+
+      if (error) {
+        return {
+          data: [],
+          hasMore: false,
+          error: error.message || 'Impossible de charger tes documents.'
+        };
+      }
+
+      const rows = Array.isArray(data) ? data : [];
+      const hasMore = rows.length > limit;
+      const pageItems = hasMore ? rows.slice(0, limit) : rows;
+      return {
+        data: pageItems as import('../types').MesDocumentSummary[],
+        hasMore
+      };
+    } catch (err: any) {
+      return {
+        data: [],
+        hasMore: false,
+        error: err?.message || 'Impossible de charger tes documents.'
+      };
+    }
+  }
+
+  const all = getLocalMesDocuments(userId).sort(
+    (a, b) =>
+      new Date(b.updated_at || b.created_at).getTime() -
+      new Date(a.updated_at || a.created_at).getTime()
+  );
+  const sliced = all.slice(offset, offset + limit + 1);
+  const hasMore = sliced.length > limit;
+  const pageItems = (hasMore ? sliced.slice(0, limit) : sliced).map((d) => ({
+    id: d.id,
+    type: d.type,
+    nom: d.nom,
+    created_at: d.created_at,
+    updated_at: d.updated_at,
+    modele_id: d.modele_id ?? null
+  }));
+  return { data: pageItems, hasMore };
+}
+
+export async function fetchMesDocumentDetails(
+  docId: string,
+  userId?: string
+): Promise<{
+  record: import('../types').MesDocumentRecord | null;
+  error?: string;
+}> {
+  if (!docId) return { record: null, error: 'Document introuvable.' };
+
+  if (isSupabaseReady() && supabaseClient) {
+    try {
+      let currentUid = userId;
+      if (!currentUid) {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        currentUid = sessionData?.session?.user?.id;
+      }
+
+      let query = supabaseClient
+        .from('mes_documents')
+        .select('id, user_id, type, nom, contenu, modele_id, generation_id, created_at, updated_at')
+        .eq('id', docId);
+
+      if (currentUid) {
+        query = query.eq('user_id', currentUid);
+      }
+
+      const { data, error } = await query.single();
+      if (error || !data) {
+        return {
+          record: null,
+          error: error?.message || 'Impossible de charger ce document.'
+        };
+      }
+      return { record: data as import('../types').MesDocumentRecord };
+    } catch (err: any) {
+      return {
+        record: null,
+        error: err?.message || 'Impossible de charger ce document.'
+      };
+    }
+  }
+
+  try {
+    const raw = localStorage.getItem(LOCAL_MES_DOCUMENTS_KEY);
+    if (raw) {
+      const parsed: import('../types').MesDocumentRecord[] = JSON.parse(raw);
+      const found = parsed.find((d) => d.id === docId && (!userId || d.user_id === userId));
+      if (found) return { record: found };
+    }
+  } catch {
+    // ignore
+  }
+  return { record: null, error: 'Document introuvable.' };
+}
+
+export async function createMesDocumentRecord(input: {
+  userId: string;
+  type: import('../types').MesDocumentType;
+  nom: string;
+  contenu: any;
+  modele_id?: string | null;
+  generation_id?: string | null;
+}): Promise<{
+  record?: import('../types').MesDocumentRecord;
+  error?: string;
+  isQuotaExceeded?: boolean;
+}> {
+  const { validateDocumentName, mapMesDocumentError } = await import('./mesDocumentsHelper');
+  const check = validateDocumentName(input.nom);
+  if (!check.valid) {
+    return { error: check.error || 'Nom invalide.' };
+  }
+
+  if (isSupabaseReady() && supabaseClient) {
+    try {
+      const payload: Record<string, any> = {
+        user_id: input.userId,
+        type: input.type,
+        nom: check.trimmed,
+        contenu: input.contenu
+      };
+      if (input.modele_id) payload.modele_id = input.modele_id;
+      if (input.generation_id) payload.generation_id = input.generation_id;
+
+      const { data, error } = await supabaseClient
+        .from('mes_documents')
+        .insert(payload)
+        .select('id, user_id, type, nom, contenu, modele_id, generation_id, created_at, updated_at')
+        .single();
+
+      if (error || !data) {
+        const mapped = mapMesDocumentError(error || 'Enregistrement impossible.');
+        return {
+          error: mapped.message,
+          isQuotaExceeded: mapped.isQuotaExceeded
+        };
+      }
+
+      return { record: data as import('../types').MesDocumentRecord };
+    } catch (err) {
+      const mapped = mapMesDocumentError(err);
+      return {
+        error: mapped.message,
+        isQuotaExceeded: mapped.isQuotaExceeded
+      };
+    }
+  }
+
+  const existing = getLocalMesDocuments(input.userId);
+  if (existing.length >= 200) {
+    const mapped = mapMesDocumentError('QUOTA_DOCUMENTS_ATTEINT');
+    return { error: mapped.message, isQuotaExceeded: true };
+  }
+  const now = new Date().toISOString();
+  const created: import('../types').MesDocumentRecord = {
+    id:
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `mesdoc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    user_id: input.userId,
+    type: input.type,
+    nom: check.trimmed,
+    contenu: input.contenu,
+    modele_id: input.modele_id ?? null,
+    generation_id: input.generation_id ?? null,
+    created_at: now,
+    updated_at: now
+  };
+  saveLocalMesDocuments(input.userId, [created, ...existing]);
+  return { record: created };
+}
+
+export async function updateMesDocumentRecord(
+  docId: string,
+  userId: string,
+  patch: { nom?: string; contenu?: any }
+): Promise<{
+  record?: import('../types').MesDocumentRecord;
+  error?: string;
+}> {
+  const { validateDocumentName, mapMesDocumentError } = await import('./mesDocumentsHelper');
+  const updatePayload: Record<string, any> = {};
+
+  if (patch.nom !== undefined) {
+    const check = validateDocumentName(patch.nom);
+    if (!check.valid) {
+      return { error: check.error || 'Nom invalide.' };
+    }
+    updatePayload.nom = check.trimmed;
+  }
+
+  if (patch.contenu !== undefined) {
+    updatePayload.contenu = patch.contenu;
+  }
+
+  if (Object.keys(updatePayload).length === 0) {
+    return { error: 'Aucune modification à enregistrer.' };
+  }
+
+  if (isSupabaseReady() && supabaseClient) {
+    try {
+      let currentUid = userId;
+      if (!currentUid) {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        currentUid = sessionData?.session?.user?.id || '';
+      }
+
+      let query = supabaseClient
+        .from('mes_documents')
+        .update(updatePayload)
+        .eq('id', docId);
+
+      if (currentUid) {
+        query = query.eq('user_id', currentUid);
+      }
+
+      const { data, error } = await query
+        .select('id, user_id, type, nom, contenu, modele_id, generation_id, created_at, updated_at')
+        .single();
+
+      if (error || !data) {
+        const mapped = mapMesDocumentError(
+          error || "Impossible d'enregistrer les modifications."
+        );
+        return { error: mapped.message };
+      }
+
+      return { record: data as import('../types').MesDocumentRecord };
+    } catch (err) {
+      const mapped = mapMesDocumentError(err, "Impossible d'enregistrer les modifications.");
+      return { error: mapped.message };
+    }
+  }
+
+  const existing = getLocalMesDocuments(userId);
+  const idx = existing.findIndex((d) => d.id === docId);
+  if (idx === -1) {
+    return { error: 'Document introuvable.' };
+  }
+  const updated: import('../types').MesDocumentRecord = {
+    ...existing[idx],
+    ...(updatePayload.nom !== undefined ? { nom: updatePayload.nom } : {}),
+    ...(updatePayload.contenu !== undefined ? { contenu: updatePayload.contenu } : {}),
+    updated_at: new Date().toISOString()
+  };
+  const nextList = [...existing];
+  nextList[idx] = updated;
+  saveLocalMesDocuments(userId, nextList);
+  return { record: updated };
+}
+
+export async function deleteMesDocumentRecord(
+  docId: string,
+  userId?: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!docId) return { ok: false, error: 'Document introuvable.' };
+
+  if (isSupabaseReady() && supabaseClient) {
+    try {
+      let currentUid = userId;
+      if (!currentUid) {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        currentUid = sessionData?.session?.user?.id;
+      }
+
+      let query = supabaseClient
+        .from('mes_documents')
+        .delete()
+        .eq('id', docId);
+
+      if (currentUid) {
+        query = query.eq('user_id', currentUid);
+      }
+
+      const { error } = await query;
+      if (error) {
+        return { ok: false, error: error.message || 'Impossible de supprimer ce document.' };
+      }
+      return { ok: true };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'Impossible de supprimer ce document.' };
+    }
+  }
+
+  if (userId) {
+    const existing = getLocalMesDocuments(userId);
+    saveLocalMesDocuments(
+      userId,
+      existing.filter((d) => d.id !== docId)
+    );
+    return { ok: true };
+  }
+  return { ok: false, error: 'Impossible de supprimer ce document.' };
 }
 
 export async function fetchUserDocuments(userId: string): Promise<DocumentRecord[]> {
@@ -4577,7 +5015,7 @@ export async function fetchHomeDashboardData(userId: string): Promise<HomeDashbo
 
   const cutoffIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
-  const [creditsRes, txRes, mediasRes, spotsRes, imagesRes, commandesRes] = await Promise.allSettled([
+  const [creditsRes, txRes, mediasRes, spotsRes, imagesRes, commandesRes, mesDocsRes, docsRes] = await Promise.allSettled([
     fetchCreditsAccountInfo(userId),
     client
       .from('credit_transactions')
@@ -4611,7 +5049,19 @@ export async function fetchHomeDashboardData(userId: string): Promise<HomeDashbo
       .select('id, user_id, credits, montant_fcfa, statut, created_at')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
-      .limit(10)
+      .limit(10),
+    client
+      .from('mes_documents')
+      .select('id, type, nom, created_at, updated_at, modele_id')
+      .eq('user_id', userId)
+      .order('updated_at', { ascending: false })
+      .limit(6),
+    client
+      .from('documents')
+      .select('id, nom_fichier, statut, created_at')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(6)
   ]);
 
   let credits: number | null = null;
@@ -4681,16 +5131,28 @@ export async function fetchHomeDashboardData(userId: string): Promise<HomeDashbo
     Array.isArray(commandesRes.value.data)
       ? (commandesRes.value.data as import('./paiementService').CommandeCredit[])
       : [];
+  const mesDocsList =
+    mesDocsRes.status === 'fulfilled' && !mesDocsRes.value.error && Array.isArray(mesDocsRes.value.data)
+      ? (mesDocsRes.value.data as import('../types').MesDocumentSummary[])
+      : [];
+  const docsList =
+    docsRes.status === 'fulfilled' && !docsRes.value.error && Array.isArray(docsRes.value.data)
+      ? (docsRes.value.data as import('../types').DocumentSummary[])
+      : [];
 
   const recentError =
     (mediasRes.status === 'rejected' || Boolean(mediasRes.value?.error)) &&
     (spotsRes.status === 'rejected' || Boolean(spotsRes.value?.error)) &&
-    (imagesRes.status === 'rejected' || Boolean(imagesRes.value?.error));
+    (imagesRes.status === 'rejected' || Boolean(imagesRes.value?.error)) &&
+    (mesDocsRes.status === 'rejected' || Boolean(mesDocsRes.value?.error)) &&
+    (docsRes.status === 'rejected' || Boolean(docsRes.value?.error));
 
   const recentCreations = buildRecentCreationsList({
     spots: spotsList,
     medias: mediasList,
-    images: imagesList
+    images: imagesList,
+    mesDocuments: mesDocsList,
+    documents: docsList
   });
 
   const notifications = buildDashboardNotifications({

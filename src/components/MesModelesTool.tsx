@@ -39,7 +39,22 @@ import {
   canvasVersPdf,
   genererWord
 } from '../lib/exportDocument';
-import type { UserProfile, DevisFacturesAccessState } from '../types';
+import type {
+  UserProfile,
+  DevisFacturesAccessState,
+  MesDocumentEditRequest,
+  MesDocumentRecord,
+  MesDocumentType
+} from '../types';
+import {
+  createMesDocumentRecord,
+  updateMesDocumentRecord
+} from '../services/supabase';
+import {
+  suggestDefaultDocumentName,
+  validateDocumentName
+} from '../services/mesDocumentsHelper';
+import { DocumentNameField, DocumentSaveStatusBar } from './DocumentSaveBar';
 import type { Modele, Valeurs, Lignes, Images, Champ, Groupe } from '../lib/rendu';
 import {
   rendre,
@@ -84,6 +99,9 @@ interface MesModelesToolProps {
   onRefreshCredits?: () => void;
   initialFilter?: 'all' | 'affiche';
   initialAction?: 'list' | 'add_affiche';
+  editRequest?: MesDocumentEditRequest | null;
+  onConsumeEditRequest?: () => void;
+  onMesDocumentSaved?: (record: MesDocumentRecord) => void;
 }
 
 type ViewState = 'list' | 'add' | 'slots' | 'form' | 'preview';
@@ -109,6 +127,19 @@ const ROLE_INFO: Record<string, { label: string; desc: string }> = {
   autre: { label: 'Image', desc: "Image personnalisée" }
 };
 
+function mapModeleTypeToMesDocType(type?: string): MesDocumentType {
+  switch (type) {
+    case 'cv':
+    case 'lettre':
+    case 'devis':
+    case 'facture':
+    case 'formulaire':
+      return type;
+    default:
+      return 'autre';
+  }
+}
+
 export const MesModelesTool: React.FC<MesModelesToolProps> = ({
   user,
   credits,
@@ -120,7 +151,10 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
   onCreditsChange,
   onRefreshCredits,
   initialFilter = 'all',
-  initialAction = 'list'
+  initialAction = 'list',
+  editRequest,
+  onConsumeEditRequest,
+  onMesDocumentSaved
 }) => {
   const [filter, setFilter] = useState<'all' | 'affiche'>(initialFilter);
   const [view, setView] = useState<ViewState>(initialAction === 'add_affiche' ? 'add' : 'list');
@@ -178,6 +212,31 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
   const generationInFlightRef = useRef(false);
   const retryActionRef = useRef<(() => void) | null>(null);
   const purchaseBannerRef = useRef<HTMLDivElement>(null);
+
+  // Nom & sauvegarde mes_documents (documents hors affiches)
+  const [docName, setDocName] = useState<string>('');
+  const [hasCustomDocName, setHasCustomDocName] = useState<boolean>(false);
+  const [savedDocId, setSavedDocId] = useState<string | null>(null);
+  const [isEditingExisting, setIsEditingExisting] = useState<boolean>(false);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
+  const [lastGenerationId, setLastGenerationId] = useState<string | null>(null);
+  const [isOffline, setIsOffline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+  const consumedEditTokenRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof navigator !== 'undefined' && typeof navigator.canShare === 'function') {
@@ -239,6 +298,59 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
     onRefreshDevisAccess?.();
   }, [user.id]);
 
+  // Ouverture d'un document enregistré depuis Historique > Documents
+  useEffect(() => {
+    if (!editRequest || editRequest.token === consumedEditTokenRef.current) return;
+    const rec = editRequest.record;
+    const contenu = rec?.contenu && typeof rec.contenu === 'object' ? rec.contenu : null;
+    const targetModeleId = rec?.modele_id || contenu?.modele_id || contenu?.modeleSnapshot?.id;
+    if (!targetModeleId && !contenu?.modeleSnapshot) return;
+
+    const matchedFromList = targetModeleId
+      ? modeles.find((m) => m.id === targetModeleId)
+      : undefined;
+
+    if (!matchedFromList && loadingList && !contenu?.modeleSnapshot) {
+      return;
+    }
+
+    const resolvedModele: Modele | null =
+      matchedFromList || (contenu?.modeleSnapshot as Modele | undefined) || null;
+    if (!resolvedModele) {
+      consumedEditTokenRef.current = editRequest.token;
+      setListError("Le modèle d'origine de ce document n'existe plus.");
+      onConsumeEditRequest?.();
+      return;
+    }
+
+    consumedEditTokenRef.current = editRequest.token;
+    setCurrentModele(resolvedModele);
+    setValeurs(contenu?.valeurs && typeof contenu.valeurs === 'object' ? contenu.valeurs : {});
+    setLignes(contenu?.lignes && typeof contenu.lignes === 'object' ? contenu.lignes : {});
+    setValidationErrors([]);
+    setExportError(null);
+    setRefundNotice(null);
+    setInsufficientCreditsAction(false);
+    setServerPurchaseRequired(false);
+    setPurchaseBannerTriggered(false);
+    setSavedDocId(rec.id);
+    setIsEditingExisting(true);
+    setDocName(
+      rec.nom ||
+        suggestDefaultDocumentName(mapModeleTypeToMesDocType(resolvedModele.type), {
+          templateName: resolvedModele.nom
+        })
+    );
+    setHasCustomDocName(true);
+    setSaveStatus('saved');
+    setSaveError(null);
+    setHasUnsavedChanges(false);
+    setLastGenerationId(rec.generation_id ?? null);
+    setView('form');
+    setMobileTab('form');
+    onConsumeEditRequest?.();
+  }, [editRequest?.token, editRequest?.record, modeles, loadingList, onConsumeEditRequest]);
+
   // Si l'action initiale change, mettre à jour la vue
   useEffect(() => {
     if (initialAction === 'add_affiche') {
@@ -264,14 +376,14 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
 
   // Sauvegarde automatique du brouillon du modèle en cours dans localStorage
   useEffect(() => {
-    if (!currentModele || !currentModele.id || view !== 'form') return;
+    if (!currentModele || !currentModele.id || view !== 'form' || isEditingExisting) return;
     try {
       const draft = { valeurs, lignes };
       localStorage.setItem(`visora_brouillon_modele_${currentModele.id}`, JSON.stringify(draft));
     } catch {
       // ignore
     }
-  }, [valeurs, lignes, currentModele, view]);
+  }, [valeurs, lignes, currentModele, view, isEditingExisting]);
 
   // Rendu en direct avec débounce de 400 ms
   useEffect(() => {
@@ -433,6 +545,18 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
 
     // Initialisation des valeurs et lignes par défaut
     initModelDraft(nouveauModele);
+    setSavedDocId(null);
+    setIsEditingExisting(false);
+    setSaveStatus('idle');
+    setSaveError(null);
+    setHasUnsavedChanges(false);
+    setLastGenerationId(null);
+    setHasCustomDocName(false);
+    setDocName(
+      suggestDefaultDocumentName(mapModeleTypeToMesDocType(nouveauModele.type), {
+        templateName: nouveauModele.nom
+      })
+    );
 
     // Si images.length > 0, aller aux slots d'images, sinon directement au formulaire
     if (nouveauModele.images && nouveauModele.images.length > 0) {
@@ -527,6 +651,18 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
     setInsufficientCreditsAction(false);
     setServerPurchaseRequired(false);
     setPurchaseBannerTriggered(false);
+    setSavedDocId(null);
+    setIsEditingExisting(false);
+    setSaveStatus('idle');
+    setSaveError(null);
+    setHasUnsavedChanges(false);
+    setLastGenerationId(null);
+    setHasCustomDocName(false);
+    setDocName(
+      suggestDefaultDocumentName(mapModeleTypeToMesDocType(m.type), {
+        templateName: m.nom
+      })
+    );
     retryActionRef.current = null;
     if (isDevisOrFactureModeleType(m.type)) {
       onRefreshDevisAccess?.();
@@ -557,6 +693,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
       ...prev,
       [groupeId]: [...currentRows, newRow]
     }));
+    if (savedDocId) setHasUnsavedChanges(true);
   };
 
   const handleRemoveGroupRow = (groupeId: string, index: number) => {
@@ -568,6 +705,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
         [groupeId]: updated
       };
     });
+    if (savedDocId) setHasUnsavedChanges(true);
   };
 
   const handleGroupFieldChange = (
@@ -588,6 +726,7 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
         [groupeId]: currentRows
       };
     });
+    if (savedDocId) setHasUnsavedChanges(true);
   };
 
   // --------------------------------------------------------------------------
@@ -612,6 +751,69 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
     }
   };
 
+  const persistModeleDocToMesDocuments = async (
+    modele: Modele,
+    nameToSave: string,
+    genId: string | null
+  ) => {
+    if (modele.type === 'affiche') return;
+    const nameCheck = validateDocumentName(nameToSave);
+    if (!nameCheck.valid) {
+      setSaveStatus('error');
+      setSaveError(nameCheck.error || 'Saisis un nom de document.');
+      return;
+    }
+
+    setSaveStatus('saving');
+    setSaveError(null);
+    const mesDocType = mapModeleTypeToMesDocType(modele.type);
+    const contenu = {
+      version: 1,
+      source: isEditingExisting ? 'edition' : 'modele',
+      modele_id: modele.id ?? null,
+      modele_nom: modele.nom,
+      modeleSnapshot: modele,
+      valeurs,
+      lignes
+    };
+
+    if (savedDocId) {
+      const upd = await updateMesDocumentRecord(savedDocId, user.id, {
+        nom: nameCheck.trimmed,
+        contenu
+      });
+      if (upd.record) {
+        setSaveStatus('saved');
+        setHasUnsavedChanges(false);
+        setDocName(upd.record.nom);
+        onMesDocumentSaved?.(upd.record);
+      } else {
+        setSaveStatus('error');
+        setSaveError(upd.error || "Impossible d'enregistrer les modifications.");
+      }
+      return;
+    }
+
+    const created = await createMesDocumentRecord({
+      userId: user.id,
+      type: mesDocType,
+      nom: nameCheck.trimmed,
+      contenu,
+      modele_id: modele.id ?? null,
+      generation_id: genId
+    });
+    if (created.record) {
+      setSavedDocId(created.record.id);
+      setSaveStatus('saved');
+      setHasUnsavedChanges(false);
+      setDocName(created.record.nom);
+      onMesDocumentSaved?.(created.record);
+    } else {
+      setSaveStatus('error');
+      setSaveError(created.error || "Impossible d'enregistrer ce document.");
+    }
+  };
+
   const runProtectedGeneration = async (
     kind: 'pdf' | 'word' | 'png' | 'share' | 'print',
     produceFn: (modele: Modele, iframe: HTMLIFrameElement, feuille: HTMLElement | null) => Promise<void> | void,
@@ -620,6 +822,14 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
     if (generationInFlightRef.current) return;
     if (!currentModele || !currentModele.id) return;
     if (!validateBeforeExport()) return;
+
+    if (currentModele.type !== 'affiche') {
+      const nameCheck = validateDocumentName(docName);
+      if (!nameCheck.valid) {
+        setExportError(nameCheck.error || 'Saisis un nom de document avant de continuer.');
+        return;
+      }
+    }
 
     const requiresFeuille = options?.requiresFeuille !== false;
     const iframe = liveIframeRef.current;
@@ -633,6 +843,28 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
     setRefundNotice(null);
     setInsufficientCreditsAction(false);
     retryActionRef.current = null;
+
+    // Mode édition d'un document déjà enregistré depuis Historique : export direct gratuit (0 crédit)
+    if (isEditingExisting && savedDocId && currentModele.type !== 'affiche') {
+      generationInFlightRef.current = true;
+      setExportingType(kind);
+      try {
+        await produceFn(currentModele, iframe, feuille);
+        if (!isOffline && hasUnsavedChanges) {
+          await persistModeleDocToMesDocuments(currentModele, docName, lastGenerationId);
+        }
+      } catch (err: any) {
+        if (options?.ignoreAbortError && err?.name === 'AbortError') {
+          return;
+        }
+        console.error(`Erreur export édition (${kind}):`, err);
+        setExportError("Le fichier n'a pas pu être créé. Réessaie, ou utilise Imprimer.");
+      } finally {
+        generationInFlightRef.current = false;
+        setExportingType(null);
+      }
+      return;
+    }
 
     if (isCurrentAccessLocked) {
       setPurchaseBannerTriggered(true);
@@ -686,6 +918,11 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
 
       try {
         await produceFn(currentModele, iframe, feuille);
+        if (currentModele.type !== 'affiche') {
+          const genId = usage.generation_id ?? null;
+          setLastGenerationId(genId);
+          await persistModeleDocToMesDocuments(currentModele, docName, genId);
+        }
       } catch (err: any) {
         if (options?.ignoreAbortError && err?.name === 'AbortError') {
           return;
@@ -1556,7 +1793,11 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                   <span className="hidden md:inline-flex text-[11px] text-[var(--texte-doux)] shrink-0">
                     • {isPaysage ? 'A4 Paysage' : 'A4 Portrait'}
                   </span>
-                  {isPaidCurrentModele ? (
+                  {isEditingExisting && savedDocId && currentModele.type !== 'affiche' ? (
+                    <span className="hidden sm:inline-flex text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--ok)]/15 text-[var(--ok)] border border-[var(--ok)]/30 shrink-0">
+                      Modification gratuite
+                    </span>
+                  ) : isPaidCurrentModele ? (
                     <span
                       className={`hidden sm:inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
                         isCurrentAccessLocked
@@ -1610,18 +1851,22 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
               <div className="w-full sm:w-auto shrink-0 flex flex-col items-stretch sm:items-end gap-1.5 min-w-0">
                 {/* Mobile : bouton principal pleine largeur au-dessus, boutons secondaires en grille 2 colonnes ; Desktop >= 640px : flex en ligne */}
                 <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:gap-2 sm:w-auto min-w-0">
-                  {/* BOUTON 1 : Principal (« Générer le document (1 crédit) » ou « Générer le document ») */}
+                  {/* BOUTON 1 : Principal */}
                   <button
                     type="button"
                     disabled={isExporting}
                     onClick={handleDownloadPdf}
                     aria-label={
-                      isPaidCurrentModele
+                      isEditingExisting && savedDocId
+                        ? 'Télécharger en PDF (gratuit)'
+                        : isPaidCurrentModele
                         ? 'Générer le document (1 crédit)'
                         : 'Générer le document'
                     }
                     title={
-                      isPaidCurrentModele
+                      isEditingExisting && savedDocId
+                        ? 'Télécharger en PDF (gratuit)'
+                        : isPaidCurrentModele
                         ? 'Générer le document (1 crédit)'
                         : 'Générer le document'
                     }
@@ -1636,7 +1881,9 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                       <>
                         <Download className="w-[18px] h-[18px] shrink-0" />
                         <span className="truncate">
-                          {isPaidCurrentModele
+                          {isEditingExisting && savedDocId
+                            ? 'Télécharger PDF (gratuit)'
+                            : isPaidCurrentModele
                             ? 'Générer le document (1 crédit)'
                             : 'Générer le document'}
                         </span>
@@ -1763,8 +2010,8 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
               </div>
             </div>
 
-            {/* Bandeau Prompt 25 / Prompt 27 si devis/facture et pack 1 000 F requis */}
-            {isPaidCurrentModele && (isCurrentAccessLocked || purchaseBannerTriggered) && (
+            {/* Bandeau Prompt 25 / Prompt 27 si devis/facture et pack 1 000 F requis (hors mode édition gratuite) */}
+            {!(isEditingExisting && savedDocId) && isPaidCurrentModele && (isCurrentAccessLocked || purchaseBannerTriggered) && (
               <div
                 ref={purchaseBannerRef}
                 className="w-full mt-2.5 p-3.5 rounded-[14px] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -1900,6 +2147,39 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                   )}
                 </div>
 
+                {/* Nom du document & barre d'enregistrement gratuite (documents hors affiches) */}
+                {currentModele.type !== 'affiche' && (
+                  savedDocId || saveStatus !== 'idle' ? (
+                    <DocumentSaveStatusBar
+                      docName={docName}
+                      onDocNameChange={(next) => {
+                        setDocName(next);
+                        setHasCustomDocName(true);
+                        setHasUnsavedChanges(true);
+                      }}
+                      savedDocId={savedDocId}
+                      saveStatus={saveStatus}
+                      saveError={saveError}
+                      hasUnsavedChanges={hasUnsavedChanges}
+                      isOffline={isOffline}
+                      isEditingExisting={isEditingExisting}
+                      onSaveOrRetry={() =>
+                        persistModeleDocToMesDocuments(currentModele, docName, lastGenerationId)
+                      }
+                    />
+                  ) : (
+                    <DocumentNameField
+                      value={docName}
+                      onChange={(next) => {
+                        setDocName(next);
+                        setHasCustomDocName(true);
+                      }}
+                      label="Nom du document (dans Historique)"
+                      placeholder={`ex. ${currentModele.nom} – Client`}
+                    />
+                  )
+                )}
+
                 {/* Erreurs de validation (champs manquants) */}
                 {validationErrors.length > 0 && (
                   <div className="p-3.5 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-xs text-[var(--danger-texte)] space-y-1.5">
@@ -1948,9 +2228,10 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                             <textarea
                               rows={3}
                               value={val}
-                              onChange={(e) =>
-                                setValeurs((prev) => ({ ...prev, [champ.id]: e.target.value }))
-                              }
+                              onChange={(e) => {
+                                setValeurs((prev) => ({ ...prev, [champ.id]: e.target.value }));
+                                if (savedDocId) setHasUnsavedChanges(true);
+                              }}
                               placeholder={champ.aide || ''}
                               className="w-full px-3.5 py-2.5 rounded-[12px] border border-[var(--bord-fort)] bg-[var(--fond-2)] text-base sm:text-sm text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                             />
@@ -1971,9 +2252,10 @@ export const MesModelesTool: React.FC<MesModelesToolProps> = ({
                                   : undefined
                               }
                               value={val}
-                              onChange={(e) =>
-                                setValeurs((prev) => ({ ...prev, [champ.id]: e.target.value }))
-                              }
+                              onChange={(e) => {
+                                setValeurs((prev) => ({ ...prev, [champ.id]: e.target.value }));
+                                if (savedDocId) setHasUnsavedChanges(true);
+                              }}
                               placeholder={champ.aide || ''}
                               className="w-full px-3.5 py-2.5 rounded-[12px] border border-[var(--bord-fort)] bg-[var(--fond-2)] text-base sm:text-sm text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] min-h-[44px]"
                             />

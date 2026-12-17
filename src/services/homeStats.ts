@@ -2,9 +2,12 @@ import type {
   ConsumptionBreakdown30d,
   CreditsAccountInfo,
   DashboardNotificationItem,
+  DocumentSummary,
+  MesDocumentSummary,
   RecentCreationItem,
   SpotRecord
 } from '../types';
+import { getMesDocumentTypeLabel } from './mesDocumentsHelper';
 
 export const SEUIL_CREDIT_BAS = 5;
 export const PACK_CREDITS_LIST = [5, 10, 20, 30, 55, 100] as const;
@@ -316,6 +319,8 @@ export function buildRecentCreationsList(params: {
     cout?: number | null;
     created_at: string;
   }>;
+  mesDocuments?: MesDocumentSummary[];
+  documents?: DocumentSummary[];
 }): RecentCreationItem[] {
   const list: RecentCreationItem[] = [];
 
@@ -372,6 +377,34 @@ export function buildRecentCreationsList(params: {
       statut: img.statut || 'termine',
       cout: img.cout ?? null,
       created_at: img.created_at
+    });
+  }
+
+  for (const doc of params.mesDocuments || []) {
+    const typeLabel = getMesDocumentTypeLabel(doc.type);
+    list.push({
+      kind: 'mes_document',
+      id: `mesdoc-${doc.id}`,
+      title: String(doc.nom || '').trim() || typeLabel,
+      typeLabel,
+      mediaType: 'document',
+      statut: 'termine',
+      created_at: doc.updated_at || doc.created_at,
+      mesDocType: doc.type,
+      mesDocId: doc.id
+    });
+  }
+
+  for (const doc of params.documents || []) {
+    list.push({
+      kind: 'document',
+      id: `doc-${doc.id}`,
+      title: String(doc.nom_fichier || '').trim() || 'Document converti',
+      typeLabel: 'Conversion',
+      mediaType: 'document',
+      statut: doc.statut || 'termine',
+      created_at: doc.created_at,
+      convDocId: doc.id
     });
   }
 

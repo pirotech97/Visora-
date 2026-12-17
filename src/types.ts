@@ -147,16 +147,52 @@ export interface ConsumptionBreakdown30d {
   hasAnyTransactions: boolean;
 }
 
+export type MesDocumentType = 'cv' | 'lettre' | 'devis' | 'facture' | 'formulaire' | 'autre';
+
+export interface MesDocumentSummary {
+  id: string;
+  type: MesDocumentType;
+  nom: string;
+  created_at: string;
+  updated_at: string;
+  modele_id?: string | null;
+}
+
+export interface MesDocumentRecord extends MesDocumentSummary {
+  user_id: string;
+  contenu: any;
+  generation_id?: string | null;
+}
+
+export interface MesDocumentStoredPayload<TInput = any, TDoc = any> {
+  version?: number;
+  source?: 'generator' | 'modele' | 'edition';
+  modele_id?: string | null;
+  modele_nom?: string | null;
+  type_document?: string;
+  inputData?: TInput | null;
+  document: TDoc;
+  designOptions?: Record<string, any> | null;
+}
+
+export interface MesDocumentEditRequest {
+  token: number;
+  record: MesDocumentRecord;
+}
+
 export interface RecentCreationItem {
-  kind: 'spot' | 'media' | 'image';
+  kind: 'spot' | 'media' | 'image' | 'mes_document' | 'document';
   id: string;
   title: string;
   typeLabel: string;
-  mediaType: 'video' | 'audio' | 'musique' | 'spot_audio' | 'spot_video' | 'image';
+  mediaType: 'video' | 'audio' | 'musique' | 'spot_audio' | 'spot_video' | 'image' | 'document';
   statut: string;
   cout?: number | null;
   created_at: string;
   spotRecord?: SpotRecord;
+  mesDocType?: MesDocumentType;
+  mesDocId?: string;
+  convDocId?: string;
 }
 
 export interface DashboardNotificationItem {

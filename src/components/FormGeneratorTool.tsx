@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { DOCUMENT_TOOL_COSTS } from '../services/documentCosts';
 import {
   ArrowLeft,
@@ -26,9 +26,21 @@ import type {
   FormDocument,
   FormSection,
   FormField,
-  FormFieldType
+  FormFieldType,
+  MesDocumentEditRequest,
+  MesDocumentRecord
 } from '../types';
-import { genererDocumentAdministrative } from '../services/supabase';
+import {
+  genererDocumentAdministrative,
+  createMesDocumentRecord,
+  updateMesDocumentRecord
+} from '../services/supabase';
+import {
+  suggestDefaultDocumentName,
+  validateDocumentName,
+  extractDocumentPreviewPayload
+} from '../services/mesDocumentsHelper';
+import { DocumentNameField, DocumentSaveStatusBar } from './DocumentSaveBar';
 import { downloadFormPdf, downloadFormDocx } from '../services/adminDocGenerators';
 
 interface FormGeneratorToolProps {
@@ -37,6 +49,9 @@ interface FormGeneratorToolProps {
   onBack: () => void;
   onOpenRecharge: () => void;
   onCreditsChange: (newCredits: number) => void;
+  editRequest?: MesDocumentEditRequest | null;
+  onConsumeEditRequest?: () => void;
+  onMesDocumentSaved?: (record: MesDocumentRecord) => void;
 }
 
 const STORAGE_DRAFT_KEY = 'visora_draft_form';
@@ -66,7 +81,10 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
   credits,
   onBack,
   onOpenRecharge,
-  onCreditsChange
+  onCreditsChange,
+  editRequest,
+  onConsumeEditRequest,
+  onMesDocumentSaved
 }) => {
   const [step, setStep] = useState<number>(1);
   const [inputData, setInputData] = useState<FormInputData>(() => {
@@ -91,12 +109,69 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showRechargeButton, setShowRechargeButton] = useState<boolean>(false);
 
+  const [docName, setDocName] = useState<string>(() => suggestDefaultDocumentName('formulaire'));
+  const [hasCustomDocName, setHasCustomDocName] = useState<boolean>(false);
+  const [savedDocId, setSavedDocId] = useState<string | null>(null);
+  const [isEditingExisting, setIsEditingExisting] = useState<boolean>(false);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
+  const [isOffline, setIsOffline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+  const consumedEditTokenRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hasCustomDocName && !generatedDoc && !savedDocId) {
+      const snippet = inputData.idee.trim().slice(0, 48);
+      setDocName(suggestDefaultDocumentName('formulaire', { formTitle: snippet }));
+    }
+  }, [inputData.idee, hasCustomDocName, generatedDoc, savedDocId]);
+
+  useEffect(() => {
+    if (
+      editRequest &&
+      editRequest.record?.type === 'formulaire' &&
+      editRequest.token !== consumedEditTokenRef.current
+    ) {
+      consumedEditTokenRef.current = editRequest.token;
+      const rec = editRequest.record;
+      const extracted = extractDocumentPreviewPayload('formulaire', rec.contenu);
+      if (extracted.inputData) {
+        setInputData({ idee: '', public: '', contexte: '', ...extracted.inputData });
+      }
+      if (extracted.document) {
+        setGeneratedDoc(extracted.document as FormDocument);
+      }
+      setActiveView('editeur');
+      setSavedDocId(rec.id);
+      setIsEditingExisting(true);
+      setDocName(rec.nom || suggestDefaultDocumentName('formulaire'));
+      setHasCustomDocName(true);
+      setSaveStatus('saved');
+      setSaveError(null);
+      setHasUnsavedChanges(false);
+      onConsumeEditRequest?.();
+    }
+  }, [editRequest?.token, editRequest?.record, onConsumeEditRequest]);
+
   // Sauvegarde automatique du brouillon dans sessionStorage
   useEffect(() => {
-    if (!generatedDoc) {
+    if (!generatedDoc && !isEditingExisting) {
       sessionStorage.setItem(STORAGE_DRAFT_KEY, JSON.stringify(inputData));
     }
-  }, [inputData, generatedDoc]);
+  }, [inputData, generatedDoc, isEditingExisting]);
 
   const handleReset = () => {
     sessionStorage.removeItem(STORAGE_DRAFT_KEY);
@@ -106,15 +181,77 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
       contexte: ''
     });
     setGeneratedDoc(null);
+    setSavedDocId(null);
+    setIsEditingExisting(false);
+    setDocName(suggestDefaultDocumentName('formulaire'));
+    setHasCustomDocName(false);
+    setSaveStatus('idle');
+    setSaveError(null);
+    setHasUnsavedChanges(false);
     setStep(1);
     setErrorMsg(null);
     setShowRechargeButton(false);
+  };
+
+  const persistFormToMesDocuments = async (
+    docToSave: FormDocument,
+    nameToSave: string,
+    payloadInput?: FormInputData
+  ) => {
+    setSaveStatus('saving');
+    setSaveError(null);
+    const contenu = {
+      version: 1,
+      source: isEditingExisting ? 'edition' : 'generator',
+      inputData: payloadInput ?? inputData,
+      document: docToSave
+    };
+
+    if (savedDocId) {
+      const upd = await updateMesDocumentRecord(savedDocId, user.id, {
+        nom: nameToSave,
+        contenu
+      });
+      if (upd.record) {
+        setSaveStatus('saved');
+        setHasUnsavedChanges(false);
+        setDocName(upd.record.nom);
+        onMesDocumentSaved?.(upd.record);
+      } else {
+        setSaveStatus('error');
+        setSaveError(upd.error || "Impossible d'enregistrer les modifications.");
+      }
+      return;
+    }
+
+    const created = await createMesDocumentRecord({
+      userId: user.id,
+      type: 'formulaire',
+      nom: nameToSave,
+      contenu
+    });
+    if (created.record) {
+      setSavedDocId(created.record.id);
+      setSaveStatus('saved');
+      setHasUnsavedChanges(false);
+      setDocName(created.record.nom);
+      onMesDocumentSaved?.(created.record);
+    } else {
+      setSaveStatus('error');
+      setSaveError(created.error || "Impossible d'enregistrer ce document.");
+    }
   };
 
   // Appel serveur
   const handleGenerate = async () => {
     setErrorMsg(null);
     setShowRechargeButton(false);
+
+    const nameCheck = validateDocumentName(docName);
+    if (!nameCheck.valid) {
+      setErrorMsg(nameCheck.error || 'Saisis un nom de document.');
+      return;
+    }
 
     if ((credits ?? 0) < FORM_COST) {
       setErrorMsg('Crédits insuffisants. Recharger pour continuer.');
@@ -153,9 +290,15 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
     if (res.document) {
       sessionStorage.removeItem(STORAGE_DRAFT_KEY);
       setGeneratedDoc(res.document);
+      await persistFormToMesDocuments(res.document, nameCheck.trimmed, payload as FormInputData);
     } else {
       setErrorMsg('La génération a échoué. Réessaie.');
     }
+  };
+
+  const updateGeneratedForm = (nextForm: FormDocument) => {
+    setGeneratedDoc(nextForm);
+    setHasUnsavedChanges(true);
   };
 
   // Modifications de l'éditeur dans le navigateur (gratuit)
@@ -169,14 +312,14 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
     const champs = [...newSections[sIdx].champs];
     champs[fIdx] = { ...champs[fIdx], ...patch };
     newSections[sIdx] = { ...newSections[sIdx], champs };
-    setGeneratedDoc({ ...generatedDoc, sections: newSections });
+    updateGeneratedForm({ ...generatedDoc, sections: newSections });
   };
 
   const removeField = (sIdx: number, fIdx: number) => {
     if (!generatedDoc) return;
     const newSections = [...generatedDoc.sections];
     newSections[sIdx].champs = newSections[sIdx].champs.filter((_, i) => i !== fIdx);
-    setGeneratedDoc({ ...generatedDoc, sections: newSections });
+    updateGeneratedForm({ ...generatedDoc, sections: newSections });
   };
 
   const moveField = (sIdx: number, fIdx: number, direction: 'up' | 'down') => {
@@ -189,7 +332,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
     champs[fIdx] = champs[targetIdx];
     champs[targetIdx] = temp;
     newSections[sIdx] = { ...newSections[sIdx], champs };
-    setGeneratedDoc({ ...generatedDoc, sections: newSections });
+    updateGeneratedForm({ ...generatedDoc, sections: newSections });
   };
 
   const addField = (sIdx: number) => {
@@ -201,12 +344,12 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
       obligatoire: false,
       aide: ''
     });
-    setGeneratedDoc({ ...generatedDoc, sections: newSections });
+    updateGeneratedForm({ ...generatedDoc, sections: newSections });
   };
 
   const addSection = () => {
     if (!generatedDoc) return;
-    setGeneratedDoc({
+    updateGeneratedForm({
       ...generatedDoc,
       sections: [
         ...generatedDoc.sections,
@@ -226,7 +369,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
 
   const removeSection = (sIdx: number) => {
     if (!generatedDoc || generatedDoc.sections.length <= 1) return;
-    setGeneratedDoc({
+    updateGeneratedForm({
       ...generatedDoc,
       sections: generatedDoc.sections.filter((_, i) => i !== sIdx)
     });
@@ -273,6 +416,23 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
 
         {/* Corps déroulant */}
         <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 max-w-3xl mx-auto w-full space-y-5">
+          {/* Nom du document & enregistrement gratuit dans Historique > Documents */}
+          <DocumentSaveStatusBar
+            docName={docName}
+            onDocNameChange={(next) => {
+              setDocName(next);
+              setHasCustomDocName(true);
+              setHasUnsavedChanges(true);
+            }}
+            savedDocId={savedDocId}
+            saveStatus={saveStatus}
+            saveError={saveError}
+            hasUnsavedChanges={hasUnsavedChanges}
+            isOffline={isOffline}
+            isEditingExisting={isEditingExisting}
+            onSaveOrRetry={() => persistFormToMesDocuments(generatedDoc, docName)}
+          />
+
           {/* CARTE : Analyse de ton idée */}
           {generatedDoc.analyse && (
             <div className="bg-[var(--carte)] rounded-[16px] p-4 sm:p-6 border border-[var(--bord)] space-y-3.5">
@@ -370,7 +530,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                   <input
                     type="text"
                     value={generatedDoc.titre}
-                    onChange={(e) => setGeneratedDoc({ ...generatedDoc, titre: e.target.value })}
+                    onChange={(e) => updateGeneratedForm({ ...generatedDoc, titre: e.target.value })}
                     className="w-full text-base sm:text-lg font-bold text-[var(--texte)] bg-[var(--fond-2)] border border-[var(--bord-fort)] rounded-[12px] px-3.5 py-2.5 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden min-h-[44px]"
                   />
                 </div>
@@ -381,7 +541,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                   <textarea
                     rows={2}
                     value={generatedDoc.description || ''}
-                    onChange={(e) => setGeneratedDoc({ ...generatedDoc, description: e.target.value })}
+                    onChange={(e) => updateGeneratedForm({ ...generatedDoc, description: e.target.value })}
                     className="w-full text-base sm:text-sm text-[var(--texte)] bg-[var(--fond-2)] border border-[var(--bord-fort)] rounded-[12px] p-3 focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden leading-relaxed"
                   />
                 </div>
@@ -404,7 +564,7 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                         onChange={(e) => {
                           const newSections = [...generatedDoc.sections];
                           newSections[sIdx].titre = e.target.value;
-                          setGeneratedDoc({ ...generatedDoc, sections: newSections });
+                          updateGeneratedForm({ ...generatedDoc, sections: newSections });
                         }}
                         className="text-base sm:text-base font-bold text-[var(--texte)] bg-transparent border-b border-dashed border-[var(--bord-fort)] py-0.5 focus:outline-hidden focus:border-[var(--accent)] w-full"
                       />
@@ -861,6 +1021,16 @@ export const FormGeneratorTool: React.FC<FormGeneratorToolProps> = ({
                 </div>
               )}
             </div>
+
+            {/* Nom du document */}
+            <DocumentNameField
+              value={docName}
+              onChange={(next) => {
+                setDocName(next);
+                setHasCustomDocName(true);
+              }}
+              placeholder="Ex : Formulaire – Inscription tournoi"
+            />
 
             {/* Coût et solde */}
             <div className="p-4 rounded-[16px] bg-[var(--accent-doux)] border border-[var(--accent)]/30 flex items-center justify-between">

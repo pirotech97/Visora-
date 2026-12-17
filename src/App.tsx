@@ -83,17 +83,22 @@ import type {
   GeneratedImagePayload,
   SpotRecord,
   SpotDuplicateRequest,
-  DevisFacturesAccessState
+  DevisFacturesAccessState,
+  MesDocumentEditRequest,
+  MesDocumentRecord,
+  RecentCreationItem
 } from './types';
 import type { ToolsScreenToolId } from './components/ToolsScreen';
+import type { HistoryFilterSection } from './components/HistoryScreen';
 
-const NOUVEAU_SITE_URL = 'https://visorax.vercel.app';
+const NOUVEAU_SITE_URL = 'https://visorax.romaricpiessou.com';
 
 function getAncienDomaineRedirectUrl(): string | null {
   if (typeof window === 'undefined') return null;
   try {
     const h = window.location.hostname;
     const ancien =
+      h === 'visorax.vercel.app' ||
       /\.run\.app$/.test(h) ||
       /(^|\.)aistudio\.google\.com$/.test(h) ||
       /\.googleusercontent\.com$/.test(h);
@@ -320,6 +325,11 @@ function VisoraxApp() {
     token: number;
     tool: ToolsScreenToolId;
     invoiceDocType?: 'devis' | 'facture';
+  } | null>(null);
+  const [editMesDocumentRequest, setEditMesDocumentRequest] = useState<MesDocumentEditRequest | null>(null);
+  const [historySectionRequest, setHistorySectionRequest] = useState<{
+    token: number;
+    section: HistoryFilterSection;
   } | null>(null);
   const [pendingHelpFile, setPendingHelpFile] = useState<{
     token: number;
@@ -799,6 +809,25 @@ function VisoraxApp() {
 
   const handleDocumentConverted = () => {
     setHistoryRefreshKey((prev) => prev + 1);
+    setHomeRefreshToken((prev) => prev + 1);
+  };
+
+  const handleMesDocumentSaved = () => {
+    setHistoryRefreshKey((prev) => prev + 1);
+    setHomeRefreshToken((prev) => prev + 1);
+  };
+
+  const handleEditMesDocument = (record: MesDocumentRecord) => {
+    setEditMesDocumentRequest({ token: Date.now() + Math.random(), record });
+    setActiveTab('tools');
+    setIsMenuOpen(false);
+  };
+
+  const handleOpenRecentCreation = (item?: RecentCreationItem) => {
+    if (item?.kind === 'mes_document' || item?.kind === 'document' || item?.mediaType === 'document') {
+      setHistorySectionRequest({ token: Date.now() + Math.random(), section: 'documents' });
+    }
+    setActiveTab('history');
   };
 
   const handleNavigate = (path: string) => {
@@ -1044,7 +1073,7 @@ function VisoraxApp() {
                       }}
                       onOpenRechargeModal={() => openRechargeWithPack(null)}
                       onOpenCreditsModal={() => setIsCreditsModalOpen(true)}
-                      onOpenRecentCreation={() => setActiveTab('history')}
+                      onOpenRecentCreation={handleOpenRecentCreation}
                       onSessionExpired={() => {
                         setSessionExpiredMsg('Ta session a expiré, reconnecte-toi.');
                         setUser(null);
@@ -1116,6 +1145,9 @@ function VisoraxApp() {
                       onConsumePendingHelpFile={() => setPendingHelpFile(null)}
                       toolsRequest={toolsRequest}
                       onConsumeToolsRequest={() => setToolsRequest(null)}
+                      editMesDocumentRequest={editMesDocumentRequest}
+                      onConsumeEditMesDocumentRequest={() => setEditMesDocumentRequest(null)}
+                      onMesDocumentSaved={handleMesDocumentSaved}
                     />
                   )}
 
@@ -1137,6 +1169,10 @@ function VisoraxApp() {
                       onReloadImages={loadUserImages}
                       onUpdateFreshUrl={handleUpdateFreshUrl}
                       onDeleteImage={(id) => setImages((prev) => prev.filter((img) => img.id !== id))}
+                      requestedSection={historySectionRequest}
+                      onConsumeRequestedSection={() => setHistorySectionRequest(null)}
+                      onEditMesDocument={handleEditMesDocument}
+                      onOpenCreateDocument={() => openCreateSheet('documents')}
                     />
                   )}
 

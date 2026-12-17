@@ -27,7 +27,15 @@ import {
   Share2,
   Pencil,
   Check,
-  AlertTriangle
+  AlertTriangle,
+  Search,
+  WifiOff,
+  FolderOpen,
+  Edit3,
+  Receipt,
+  UserCheck,
+  FileEdit,
+  CheckSquare
 } from 'lucide-react';
 import type {
   DocumentSummary,
@@ -40,12 +48,24 @@ import type {
   TranscriptionRecord,
   SpotRecord,
   SpotEffectAsset,
-  SpotVideoClip
+  SpotVideoClip,
+  MesDocumentRecord,
+  MesDocumentSummary,
+  MesDocumentType,
+  CvOutputDocument,
+  LettreOutputDocument,
+  InvoiceOutputDocument,
+  FormDocument
 } from '../types';
 import {
   fetchUserDocumentsSummary,
   fetchDocumentDetails,
+  renameDocumentRecord,
   deleteDocumentRecord,
+  fetchMesDocumentsSummary,
+  fetchMesDocumentDetails,
+  updateMesDocumentRecord,
+  deleteMesDocumentRecord,
   fetchUserImages,
   refreshImageSignedUrl,
   getImageFilename,
@@ -65,6 +85,42 @@ import {
   deleteSpotRecord,
   fetchSpotMediaSignedAssets
 } from '../services/supabase';
+import {
+  MES_DOCUMENT_MAX_NAME_LENGTH,
+  UnifiedHistoryDocument,
+  validateDocumentName,
+  mergeAndFilterUnifiedDocuments,
+  canDuplicateUnifiedDocument,
+  extractDocumentPreviewPayload,
+  recalculateInvoiceTotals,
+  getMesDocumentTypeLabel
+} from '../services/mesDocumentsHelper';
+import {
+  downloadCvPdf,
+  downloadCvDocx,
+  downloadLettrePdf,
+  downloadLettreDocx,
+  downloadInvoicePdf,
+  downloadInvoiceDocx,
+  downloadFormPdf,
+  downloadFormDocx
+} from '../services/adminDocGenerators';
+import { loadCvDesignPrefs } from '../services/cvDesignEngine';
+import { loadLetterDesignPrefs, loadInvoiceDesignPrefs } from '../services/adminDesignEngine';
+import { CvPreviewRenderer } from './CvPreviewRenderer';
+import { LetterPreviewRenderer } from './LetterPreviewRenderer';
+import { InvoicePreviewRenderer } from './InvoicePreviewRenderer';
+import { rendre, pageComplete, type Modele, type Valeurs, type Lignes } from '../lib/rendu';
+import {
+  elementFeuille,
+  estPaysage,
+  nomFichier,
+  telecharger,
+  genererCanvas,
+  canvasVersPdf,
+  genererWord
+} from '../lib/exportDocument';
+import { getModeleImages } from '../services/modeleImagesDb';
 import { downloadDocx } from '../services/docxGenerator';
 import { downloadPdfFromDocument } from '../services/pdfGenerator';
 import { downloadImagesFromDocument } from '../services/imageExporter';
@@ -83,6 +139,7 @@ import { TranscriptionLayoutModal } from './transcription/TranscriptionLayoutMod
 
 export type HistoryFilterSection =
   | 'tout'
+  | 'documents'
   | 'images'
   | 'videos'
   | 'voix'
@@ -109,6 +166,10 @@ interface HistoryScreenProps {
   onReloadImages?: () => Promise<void> | void;
   onUpdateFreshUrl?: (id: string, freshUrl: string) => void;
   onDeleteImage?: (id: string) => void;
+  requestedSection?: { token: number; section: HistoryFilterSection } | null;
+  onConsumeRequestedSection?: () => void;
+  onEditMesDocument?: (record: MesDocumentRecord) => void;
+  onOpenCreateDocument?: () => void;
 }
 
 function formatSpotFileSize(bytes?: number | null): string | null {
@@ -369,6 +430,7 @@ const ImageHistoryCard: React.FC<ImageHistoryCardProps> = ({
 };
 
 type UnifiedItem =
+  | { kind: 'mes_document'; id: string; created_at: string; mesDoc: MesDocumentSummary }
   | { kind: 'document'; id: string; created_at: string; doc: DocumentSummary }
   | { kind: 'media'; id: string; created_at: string; media: MediaRecord }
   | { kind: 'image'; id: string; created_at: string; image: ImageHistoryRecord }
@@ -391,7 +453,11 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   imagesError: imagesErrorProp,
   onReloadImages,
   onUpdateFreshUrl,
-  onDeleteImage
+  onDeleteImage,
+  requestedSection,
+  onConsumeRequestedSection,
+  onEditMesDocument,
+  onOpenCreateDocument
 }) => {
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -401,6 +467,39 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDeleteDoc, setConfirmDeleteDoc] = useState<DocumentSummary | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  // Mes documents enregistrés (CV, lettres, devis, factures, formulaires, modèles)
+  const [mesDocuments, setMesDocuments] = useState<MesDocumentSummary[]>([]);
+  const [loadingMesDocs, setLoadingMesDocs] = useState(true);
+  const [loadingMoreMesDocs, setLoadingMoreMesDocs] = useState(false);
+  const [hasMoreMesDocs, setHasMoreMesDocs] = useState(false);
+  const [mesDocsError, setMesDocsError] = useState<string | null>(null);
+  const [docSearchQuery, setDocSearchQuery] = useState('');
+  const [unifiedVisibleLimit, setUnifiedVisibleLimit] = useState(20);
+  const [mesRowActionState, setMesRowActionState] = useState<{
+    id: string;
+    action: 'open' | 'edit' | 'pdf' | 'word' | 'share';
+  } | null>(null);
+  const [previewMesDoc, setPreviewMesDoc] = useState<{
+    record: MesDocumentRecord;
+    modeleHtml?: string;
+  } | null>(null);
+  const [loadingMesPreview, setLoadingMesPreview] = useState(false);
+  const previewMesIframeRef = React.useRef<HTMLIFrameElement>(null);
+  const [renameUnifiedModal, setRenameUnifiedModal] = useState<{
+    item: UnifiedHistoryDocument;
+    value: string;
+    saving: boolean;
+    error?: string;
+  } | null>(null);
+  const [confirmDeleteUnified, setConfirmDeleteUnified] = useState<UnifiedHistoryDocument | null>(
+    null
+  );
+  const [deletingUnifiedId, setDeletingUnifiedId] = useState<string | null>(null);
+  const [isOffline, setIsOffline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
 
   const [section, setSection] = useState<HistoryFilterSection>('tout');
   const [internalImages, setInternalImages] = useState<ImageHistoryRecord[]>([]);
@@ -489,6 +588,50 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   const [loadingPreview, setLoadingPreview] = useState(false);
 
   const PAGE_SIZE = 20;
+
+  useEffect(() => {
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!toastMsg) return;
+    const t = window.setTimeout(() => setToastMsg(null), 3500);
+    return () => window.clearTimeout(t);
+  }, [toastMsg]);
+
+  const consumedRequestedSectionRef = React.useRef<number | null>(null);
+  useEffect(() => {
+    if (requestedSection && requestedSection.token !== consumedRequestedSectionRef.current) {
+      consumedRequestedSectionRef.current = requestedSection.token;
+      setSection(requestedSection.section);
+      onConsumeRequestedSection?.();
+    }
+  }, [requestedSection?.token, requestedSection?.section, onConsumeRequestedSection]);
+
+  const loadMesDocuments = async () => {
+    setLoadingMesDocs(true);
+    setMesDocsError(null);
+    try {
+      const res = await fetchMesDocumentsSummary(user.id, 0, PAGE_SIZE);
+      if (res.error) {
+        setMesDocsError(res.error);
+      } else {
+        setMesDocuments(res.data);
+        setHasMoreMesDocs(res.hasMore);
+      }
+    } catch {
+      setMesDocsError('Impossible de charger tes documents.');
+    } finally {
+      setLoadingMesDocs(false);
+    }
+  };
 
   const loadInitialDocs = async () => {
     setLoading(true);
@@ -806,6 +949,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
 
   const loadAllSources = async () => {
     await Promise.all([
+      loadMesDocuments(),
       loadInitialDocs(),
       loadImages(),
       loadMedias(),
@@ -815,6 +959,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   };
 
   useEffect(() => {
+    loadMesDocuments();
     loadInitialDocs();
     loadImages();
     loadMedias();
@@ -1034,8 +1179,387 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   );
   const musicMedias = useMemo(() => medias.filter((m) => m.type === 'musique'), [medias]);
 
+  const unifiedDocuments = useMemo(
+    () => mergeAndFilterUnifiedDocuments(mesDocuments, documents, docSearchQuery),
+    [mesDocuments, documents, docSearchQuery]
+  );
+
+  const visibleUnifiedDocuments = useMemo(
+    () => unifiedDocuments.slice(0, unifiedVisibleLimit),
+    [unifiedDocuments, unifiedVisibleLimit]
+  );
+
+  const handleLoadMoreUnifiedDocs = async () => {
+    const nextLimit = unifiedVisibleLimit + PAGE_SIZE;
+    setUnifiedVisibleLimit(nextLimit);
+
+    if (unifiedDocuments.length >= nextLimit) return;
+    if (loadingMoreMesDocs || loadingMore) return;
+
+    const tasks: Promise<void>[] = [];
+    if (hasMoreMesDocs) {
+      setLoadingMoreMesDocs(true);
+      tasks.push(
+        fetchMesDocumentsSummary(user.id, mesDocuments.length, PAGE_SIZE)
+          .then((res) => {
+            if (!res.error) {
+              setMesDocuments((prev) => {
+                const seen = new Set(prev.map((d) => d.id));
+                return [...prev, ...res.data.filter((d) => !seen.has(d.id))];
+              });
+              setHasMoreMesDocs(res.hasMore);
+            }
+          })
+          .finally(() => setLoadingMoreMesDocs(false))
+      );
+    }
+    if (hasMore) {
+      setLoadingMore(true);
+      tasks.push(
+        fetchUserDocumentsSummary(user.id, documents.length, PAGE_SIZE)
+          .then((res) => {
+            setDocuments((prev) => {
+              const seen = new Set(prev.map((d) => d.id));
+              return [...prev, ...res.data.filter((d) => !seen.has(d.id))];
+            });
+            setHasMore(res.hasMore);
+          })
+          .finally(() => setLoadingMore(false))
+      );
+    }
+    await Promise.all(tasks);
+  };
+
+  const renderMesDocumentPreviewHtml = async (record: MesDocumentRecord): Promise<string | undefined> => {
+    const contenu = record.contenu && typeof record.contenu === 'object' ? record.contenu : null;
+    const modele = contenu?.modeleSnapshot as Modele | undefined;
+    if (!modele || !modele.gabarit) return undefined;
+    try {
+      const slotIds = Array.isArray(modele.images) ? modele.images.map((s) => s.id) : [];
+      const imgs =
+        modele.id && slotIds.length > 0 ? await getModeleImages(modele.id, slotIds) : {};
+      const corps = rendre(
+        modele,
+        (contenu?.valeurs || {}) as Valeurs,
+        (contenu?.lignes || {}) as Lignes,
+        imgs
+      );
+      return pageComplete(modele, corps);
+    } catch {
+      return undefined;
+    }
+  };
+
+  const handleOpenMesDoc = async (docId: string) => {
+    setMesRowActionState({ id: docId, action: 'open' });
+    setLoadingMesPreview(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetchMesDocumentDetails(docId, user.id);
+      if (!res.record) {
+        setErrorMsg(res.error || "Impossible de charger ce document.");
+        return;
+      }
+      const modeleHtml = await renderMesDocumentPreviewHtml(res.record);
+      setPreviewMesDoc({ record: res.record, modeleHtml });
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Impossible d'ouvrir ce document.");
+    } finally {
+      setLoadingMesPreview(false);
+      setMesRowActionState(null);
+    }
+  };
+
+  const handleEditMesDocFromHistory = async (docId: string) => {
+    if (isOffline) {
+      setErrorMsg('Connexion requise pour modifier un document.');
+      return;
+    }
+    setMesRowActionState({ id: docId, action: 'edit' });
+    setErrorMsg(null);
+    try {
+      const res = await fetchMesDocumentDetails(docId, user.id);
+      if (!res.record) {
+        setErrorMsg(res.error || "Impossible de charger ce document pour l'édition.");
+        return;
+      }
+      setPreviewMesDoc(null);
+      onEditMesDocument?.(res.record);
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Impossible d'ouvrir ce document.");
+    } finally {
+      setMesRowActionState(null);
+    }
+  };
+
+  const exportMesDocDirect = async (
+    recordOrId: MesDocumentRecord | string,
+    format: 'pdf' | 'word' | 'share'
+  ) => {
+    const id = typeof recordOrId === 'string' ? recordOrId : recordOrId.id;
+    setMesRowActionState({ id, action: format });
+    setErrorMsg(null);
+    try {
+      let record: MesDocumentRecord | null = null;
+      if (typeof recordOrId === 'string') {
+        const res = await fetchMesDocumentDetails(recordOrId, user.id);
+        record = res.record;
+        if (!record && res.error) {
+          setErrorMsg(res.error);
+          return;
+        }
+      } else {
+        record = recordOrId;
+      }
+      if (!record) {
+        setErrorMsg("Impossible de charger le contenu de ce document.");
+        return;
+      }
+
+      const extracted = extractDocumentPreviewPayload(record.type, record.contenu);
+      const contenu = record.contenu && typeof record.contenu === 'object' ? record.contenu : null;
+      const modeleSnapshot = contenu?.modeleSnapshot as Modele | undefined;
+
+      if (format === 'share') {
+        const shareTitle = record.nom || getMesDocumentTypeLabel(record.type);
+        const shareText = `Document Visorax Studio : ${shareTitle}`;
+        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+          try {
+            await navigator.share({ title: shareTitle, text: shareText });
+            return;
+          } catch (err: any) {
+            if (err?.name === 'AbortError') return;
+          }
+        }
+        // Fallback : télécharger en PDF si Web Share indisponible
+        await exportMesDocDirect(record, 'pdf');
+        return;
+      }
+
+      if (modeleSnapshot && modeleSnapshot.gabarit) {
+        const html = await renderMesDocumentPreviewHtml(record);
+        if (!html) {
+          setErrorMsg("Aperçu du modèle indisponible. Clique sur Modifier pour exporter.");
+          return;
+        }
+        const iframe = document.createElement('iframe');
+        iframe.style.position = 'fixed';
+        iframe.style.left = '-12000px';
+        iframe.style.top = '0';
+        iframe.style.width = estPaysage(modeleSnapshot.css || '') ? '1123px' : '794px';
+        iframe.style.height = estPaysage(modeleSnapshot.css || '') ? '794px' : '1123px';
+        iframe.setAttribute('sandbox', 'allow-same-origin');
+        iframe.srcdoc = html;
+        document.body.appendChild(iframe);
+        await new Promise<void>((resolve) => {
+          iframe.onload = () => resolve();
+          window.setTimeout(resolve, 600);
+        });
+        try {
+          const feuille = elementFeuille(iframe);
+          if (!feuille) throw new Error('FEUILLE_MISSING');
+          const paysage = estPaysage(modeleSnapshot.css || '');
+          if (format === 'pdf') {
+            const html2canvas = (await import('html2canvas')).default;
+            const { jsPDF } = await import('jspdf');
+            const canvas = await genererCanvas(feuille, html2canvas);
+            const blob = canvasVersPdf(canvas, jsPDF, paysage);
+            telecharger(blob, nomFichier(record.nom || modeleSnapshot.nom, 'pdf'));
+          } else {
+            const docx = await import('docx');
+            const blob = await genererWord(feuille, docx, {
+              titre: record.nom || modeleSnapshot.nom,
+              paysage
+            });
+            telecharger(blob, nomFichier(record.nom || modeleSnapshot.nom, 'docx'));
+          }
+        } finally {
+          document.body.removeChild(iframe);
+        }
+        return;
+      }
+
+      if (record.type === 'cv' && extracted.document) {
+        const opts = { ...loadCvDesignPrefs(), ...(extracted.designOptions || {}) };
+        if (format === 'pdf') {
+          await downloadCvPdf(extracted.document as CvOutputDocument, opts);
+        } else {
+          await downloadCvDocx(extracted.document as CvOutputDocument, opts);
+        }
+        return;
+      }
+
+      if (record.type === 'lettre' && extracted.document) {
+        const opts = { ...loadLetterDesignPrefs(), ...(extracted.designOptions || {}) };
+        if (format === 'pdf') {
+          await downloadLettrePdf(extracted.document as LettreOutputDocument, opts);
+        } else {
+          await downloadLettreDocx(extracted.document as LettreOutputDocument, opts);
+        }
+        return;
+      }
+
+      if ((record.type === 'devis' || record.type === 'facture') && extracted.document) {
+        const opts = { ...loadInvoiceDesignPrefs(), ...(extracted.designOptions || {}) };
+        const cleanDoc = recalculateInvoiceTotals(extracted.document as InvoiceOutputDocument);
+        if (format === 'pdf') {
+          await downloadInvoicePdf(cleanDoc, opts);
+        } else {
+          await downloadInvoiceDocx(cleanDoc, opts);
+        }
+        return;
+      }
+
+      if (record.type === 'formulaire' && extracted.document) {
+        if (format === 'pdf') {
+          await downloadFormPdf(extracted.document as FormDocument);
+        } else {
+          await downloadFormDocx(extracted.document as FormDocument);
+        }
+        return;
+      }
+
+      setErrorMsg("Format non exportable directement. Ouvre le document avec Modifier.");
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Erreur lors de l'exportation du document.");
+    } finally {
+      setMesRowActionState(null);
+    }
+  };
+
+  const handleConfirmRenameUnified = async () => {
+    if (!renameUnifiedModal || renameUnifiedModal.saving) return;
+    if (isOffline) {
+      setRenameUnifiedModal((prev) =>
+        prev ? { ...prev, error: 'Connexion requise pour renommer.' } : prev
+      );
+      return;
+    }
+
+    const check = validateDocumentName(renameUnifiedModal.value);
+    if (!check.valid) {
+      setRenameUnifiedModal((prev) =>
+        prev ? { ...prev, error: check.error || 'Nom invalide.' } : prev
+      );
+      return;
+    }
+
+    const target = renameUnifiedModal.item;
+    const prevMes = mesDocuments;
+    const prevDocs = documents;
+    const nowIso = new Date().toISOString();
+
+    setRenameUnifiedModal((prev) => (prev ? { ...prev, saving: true, error: undefined } : prev));
+
+    if (target.source === 'mes_documents') {
+      setMesDocuments((prev) =>
+        prev.map((d) =>
+          d.id === target.id ? { ...d, nom: check.trimmed, updated_at: nowIso } : d
+        )
+      );
+      const res = await updateMesDocumentRecord(target.id, user.id, { nom: check.trimmed });
+      if (!res.record) {
+        setMesDocuments(prevMes);
+        setRenameUnifiedModal((prev) =>
+          prev
+            ? {
+                ...prev,
+                saving: false,
+                error: res.error || 'Impossible de renommer ce document.'
+              }
+            : prev
+        );
+        return;
+      }
+      setMesDocuments((prev) =>
+        prev.map((d) =>
+          d.id === target.id
+            ? { ...d, nom: res.record!.nom, updated_at: res.record!.updated_at }
+            : d
+        )
+      );
+      if (previewMesDoc?.record.id === target.id) {
+        setPreviewMesDoc((prev) =>
+          prev ? { ...prev, record: { ...prev.record, nom: res.record!.nom } } : prev
+        );
+      }
+    } else {
+      setDocuments((prev) =>
+        prev.map((d) => (d.id === target.id ? { ...d, nom_fichier: check.trimmed } : d))
+      );
+      const res = await renameDocumentRecord(target.id, check.trimmed, user.id);
+      if (!res.ok) {
+        setDocuments(prevDocs);
+        setRenameUnifiedModal((prev) =>
+          prev
+            ? {
+                ...prev,
+                saving: false,
+                error: res.error || 'Impossible de renommer ce document.'
+              }
+            : prev
+        );
+        return;
+      }
+      if (previewDoc?.id === target.id) {
+        setPreviewDoc((prev) => (prev ? { ...prev, nom_fichier: check.trimmed } : prev));
+      }
+    }
+
+    setRenameUnifiedModal(null);
+    setToastMsg('Document renommé');
+  };
+
+  const executeDeleteUnifiedDocument = async (target: UnifiedHistoryDocument) => {
+    if (isOffline) {
+      setConfirmDeleteUnified(null);
+      setErrorMsg('Connexion requise pour supprimer un document.');
+      return;
+    }
+
+    setDeletingUnifiedId(target.uid);
+    setConfirmDeleteUnified(null);
+    setErrorMsg(null);
+
+    if (target.source === 'mes_documents') {
+      const snapshot = mesDocuments;
+      setMesDocuments((prev) => prev.filter((d) => d.id !== target.id));
+      const res = await deleteMesDocumentRecord(target.id, user.id);
+      setDeletingUnifiedId(null);
+      if (!res.ok) {
+        setMesDocuments(snapshot);
+        setErrorMsg(res.error || 'Impossible de supprimer ce document.');
+        return;
+      }
+      if (previewMesDoc?.record.id === target.id) {
+        setPreviewMesDoc(null);
+      }
+      setToastMsg('Document supprimé');
+    } else {
+      const snapshot = documents;
+      setDocuments((prev) => prev.filter((d) => d.id !== target.id));
+      const ok = await deleteDocumentRecord(target.id, user.id);
+      setDeletingUnifiedId(null);
+      if (!ok) {
+        setDocuments(snapshot);
+        setErrorMsg('Impossible de supprimer ce document.');
+        return;
+      }
+      if (previewDoc?.id === target.id) {
+        handleClosePreview();
+      }
+      setToastMsg('Document supprimé');
+    }
+  };
+
   const unifiedItems = useMemo<UnifiedItem[]>(() => {
     const items: UnifiedItem[] = [
+      ...mesDocuments.map((mesDoc) => ({
+        kind: 'mes_document' as const,
+        id: `mes-${mesDoc.id}`,
+        created_at: mesDoc.updated_at || mesDoc.created_at,
+        mesDoc
+      })),
       ...documents.map((doc) => ({
         kind: 'document' as const,
         id: `doc-${doc.id}`,
@@ -1074,10 +1598,11 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
       return tb - ta;
     });
     return items;
-  }, [documents, medias, images, transcriptions, spots]);
+  }, [mesDocuments, documents, medias, images, transcriptions, spots]);
 
   const isAnyLoading =
     loading ||
+    loadingMesDocs ||
     loadingMedias ||
     loadingImages ||
     loadingTranscriptions ||
@@ -1093,6 +1618,14 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
       id: 'tout',
       label: 'Tout',
       icon: <Layers className="w-3.5 h-3.5 shrink-0" />
+    },
+    {
+      id: 'documents',
+      label: 'Documents',
+      icon: <FolderOpen className="w-3.5 h-3.5 shrink-0" />,
+      onSelect: () => {
+        void loadMesDocuments();
+      }
     },
     {
       id: 'images',
@@ -1136,6 +1669,277 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
       onSelect: () => loadTranscriptions()
     }
   ];
+
+  const getMesDocIcon = (type?: MesDocumentType) => {
+    switch (type) {
+      case 'cv':
+        return <UserCheck className="w-4 h-4" />;
+      case 'lettre':
+        return <FileEdit className="w-4 h-4" />;
+      case 'devis':
+      case 'facture':
+        return <Receipt className="w-4 h-4" />;
+      case 'formulaire':
+        return <CheckSquare className="w-4 h-4" />;
+      default:
+        return <FileText className="w-4 h-4" />;
+    }
+  };
+
+  const renderUnifiedDocumentCard = (item: UnifiedHistoryDocument) => {
+    if (item.source === 'documents') {
+      const convDoc = documents.find((d) => d.id === item.id);
+      if (!convDoc) return null;
+      const isFinished = convDoc.statut === 'termine';
+      return (
+        <article
+          key={item.uid}
+          className="bg-[var(--carte)] rounded-[16px] p-4 border border-[var(--bord)] hover:border-[var(--bord-fort)] transition flex flex-col justify-between gap-3 min-w-0"
+        >
+          <div className="min-w-0 space-y-2">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center shrink-0">
+                <FileText className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-doux)] text-[#8fb3ff] border border-[rgba(26,92,255,0.3)]">
+                    Conversion
+                  </span>
+                </div>
+                <h4 className="text-sm font-bold text-[var(--texte)] truncate mt-1" title={item.title}>
+                  {item.title}
+                </h4>
+                <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] text-[var(--texte-doux)]">
+                  <span className="inline-flex items-center gap-1" title={formatFrenchDate(item.updated_at)}>
+                    <Clock className="w-3 h-3 text-[var(--texte-tres-discret)]" />
+                    {formatRelativeFrenchDate(item.updated_at)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-2.5 border-t border-[var(--bord)] flex flex-wrap items-center gap-1.5">
+            {isFinished && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleOpenPreview(convDoc)}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>Ouvrir</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleExportRow(convDoc, 'pdf')}
+                  disabled={Boolean(rowExportState)}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleExportRow(convDoc, 'docx')}
+                  disabled={Boolean(rowExportState)}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Word</span>
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              disabled={isOffline}
+              onClick={() =>
+                setRenameUnifiedModal({
+                  item,
+                  value: item.title,
+                  saving: false
+                })
+              }
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-semibold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              <span>Renommer</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isOffline || deletingUnifiedId === item.uid}
+              onClick={() => setConfirmDeleteUnified(item)}
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--danger-fond)] hover:brightness-110 border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs font-semibold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              {deletingUnifiedId === item.uid ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="w-3.5 h-3.5" />
+              )}
+              <span>Supprimer</span>
+            </button>
+          </div>
+        </article>
+      );
+    }
+
+    const isBusy = mesRowActionState?.id === item.id;
+    const allowDuplicate = canDuplicateUnifiedDocument(item);
+
+    return (
+      <article
+        key={item.uid}
+        className="bg-[var(--carte)] rounded-[16px] p-4 border border-[var(--bord)] hover:border-[var(--bord-fort)] transition flex flex-col justify-between gap-3 min-w-0"
+      >
+        <div className="min-w-0 space-y-2">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center shrink-0">
+              {getMesDocIcon(item.mesType)}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-doux)] text-[#8fb3ff] border border-[rgba(26,92,255,0.3)]">
+                  {item.typeLabel}
+                </span>
+              </div>
+              <h4 className="text-sm font-bold text-[var(--texte)] truncate mt-1" title={item.title}>
+                {item.title}
+              </h4>
+              <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] text-[var(--texte-doux)]">
+                <span className="inline-flex items-center gap-1" title={formatFrenchDate(item.updated_at)}>
+                  <Clock className="w-3 h-3 text-[var(--texte-tres-discret)]" />
+                  {formatRelativeFrenchDate(item.updated_at)}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="pt-2.5 border-t border-[var(--bord)] flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => handleOpenMesDoc(item.id)}
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition active:scale-95 cursor-pointer disabled:opacity-50"
+          >
+            {mesRowActionState?.id === item.id && mesRowActionState.action === 'open' ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Eye className="w-3.5 h-3.5" />
+            )}
+            <span>Ouvrir</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isOffline || isBusy}
+            onClick={() => handleEditMesDocFromHistory(item.id)}
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-bold transition active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+            title={isOffline ? 'Connexion requise pour modifier' : 'Modifier gratuitement (0 crédit)'}
+          >
+            {mesRowActionState?.id === item.id && mesRowActionState.action === 'edit' ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Edit3 className="w-3.5 h-3.5 text-[#8fb3ff]" />
+            )}
+            <span>Modifier</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => exportMesDocDirect(item.id, 'pdf')}
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+            title="Télécharger en PDF (gratuit)"
+          >
+            {mesRowActionState?.id === item.id && mesRowActionState.action === 'pdf' ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Download className="w-3.5 h-3.5" />
+            )}
+            <span>PDF</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => exportMesDocDirect(item.id, 'word')}
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+            title="Télécharger en Word (gratuit)"
+          >
+            {mesRowActionState?.id === item.id && mesRowActionState.action === 'word' ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <FileText className="w-3.5 h-3.5" />
+            )}
+            <span>Word</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => exportMesDocDirect(item.id, 'share')}
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[rgba(47,211,154,0.12)] hover:bg-[rgba(47,211,154,0.2)] border border-[rgba(47,211,154,0.3)] text-[var(--ok)] text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+            title="Partager"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span>Partager</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isOffline}
+            onClick={() =>
+              setRenameUnifiedModal({
+                item,
+                value: item.title,
+                saving: false
+              })
+            }
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-semibold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+            <span>Renommer</span>
+          </button>
+
+          {allowDuplicate && null}
+
+          <button
+            type="button"
+            disabled={isOffline || deletingUnifiedId === item.uid}
+            onClick={() => setConfirmDeleteUnified(item)}
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[var(--danger-fond)] hover:brightness-110 border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs font-semibold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+          >
+            {deletingUnifiedId === item.uid ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Trash2 className="w-3.5 h-3.5" />
+            )}
+            <span>Supprimer</span>
+          </button>
+        </div>
+      </article>
+    );
+  };
+
+  const renderMesDocSummaryCard = (mesDoc: MesDocumentSummary) => {
+    const unified: UnifiedHistoryDocument = {
+      uid: `mes:${mesDoc.id}`,
+      source: 'mes_documents',
+      id: mesDoc.id,
+      title: String(mesDoc.nom || '').trim() || getMesDocumentTypeLabel(mesDoc.type),
+      typeLabel: getMesDocumentTypeLabel(mesDoc.type),
+      mesType: mesDoc.type,
+      modeleId: mesDoc.modele_id ?? null,
+      created_at: mesDoc.created_at,
+      updated_at: mesDoc.updated_at || mesDoc.created_at,
+      sortTimestamp: new Date(mesDoc.updated_at || mesDoc.created_at).getTime() || 0
+    };
+    return renderUnifiedDocumentCard(unified);
+  };
 
   const renderDocumentCard = (doc: DocumentSummary, showTypeBadge = false) => {
     const isFinished = doc.statut === 'termine';
@@ -2077,6 +2881,23 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
             </button>
           </div>
 
+          {toastMsg && (
+            <div className="p-3 rounded-[14px] bg-[rgba(47,211,154,0.14)] border border-[rgba(47,211,154,0.35)] text-[var(--ok)] text-xs font-bold flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{toastMsg}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setToastMsg(null)}
+                className="p-1 rounded-lg hover:bg-black/10 cursor-pointer"
+                aria-label="Fermer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {errorMsg && (
             <div className="p-3 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--danger-texte)] text-xs flex items-center justify-between gap-2">
               <span className="flex items-center gap-2 min-w-0">
@@ -2179,6 +3000,9 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
               <div className="space-y-4 pb-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 items-start">
                   {unifiedItems.map((item) => {
+                    if (item.kind === 'mes_document') {
+                      return renderMesDocSummaryCard(item.mesDoc);
+                    }
                     if (item.kind === 'document') {
                       return renderDocumentCard(item.doc, true);
                     }
@@ -2225,6 +3049,156 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                 )}
               </div>
             )
+          ) : section === 'documents' ? (
+            <div className="space-y-3.5 pb-4">
+              {/* Recherche instantanée + statut hors connexion */}
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <div className="relative flex-1 min-w-0">
+                  <Search className="w-4 h-4 text-[var(--texte-tres-discret)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={docSearchQuery}
+                    onChange={(e) => {
+                      setDocSearchQuery(e.target.value);
+                      setUnifiedVisibleLimit(PAGE_SIZE);
+                    }}
+                    placeholder="Rechercher un document par nom…"
+                    className="w-full min-h-[44px] pl-10 pr-10 py-2 rounded-[12px] bg-[var(--carte)] border border-[var(--bord)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)] focus:outline-hidden text-sm text-[var(--texte)] placeholder:text-[var(--texte-tres-discret)]"
+                  />
+                  {docSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setDocSearchQuery('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-[var(--texte-doux)] hover:text-[var(--texte)] cursor-pointer"
+                      aria-label="Effacer la recherche"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                {onOpenCreateDocument && (
+                  <button
+                    type="button"
+                    onClick={onOpenCreateDocument}
+                    className="min-h-[44px] px-4 py-2 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    <span>Créer un document</span>
+                  </button>
+                )}
+              </div>
+
+              {isOffline && (
+                <div className="p-3 rounded-[12px] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] text-xs font-semibold text-[var(--avertissement-texte)] flex items-center gap-2">
+                  <WifiOff className="w-4 h-4 text-[var(--alerte)] shrink-0" />
+                  <span>
+                    Mode hors connexion : tu peux consulter tes documents enregistrés, mais la modification, le renommage et la suppression nécessitent une connexion.
+                  </span>
+                </div>
+              )}
+
+              {(loadingMesDocs || loading) && unifiedDocuments.length === 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                  {[1, 2, 3, 4].map((idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-[16px] border border-[var(--bord)] bg-[var(--carte)] p-4 space-y-3 animate-pulse"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-9 h-9 rounded-[10px] bg-[var(--carte-2)]" />
+                        <div className="space-y-1.5 flex-1">
+                          <div className="h-3 w-1/4 rounded bg-[var(--carte-2)]" />
+                          <div className="h-4 w-3/4 rounded bg-[var(--carte-2)]" />
+                        </div>
+                      </div>
+                      <div className="h-10 rounded-[12px] bg-[var(--carte-2)]" />
+                    </div>
+                  ))}
+                </div>
+              ) : mesDocsError && unifiedDocuments.length === 0 ? (
+                <div className="py-12 px-4 text-center bg-[var(--carte)] rounded-[16px] border border-[var(--danger-bordure)] space-y-3">
+                  <div className="w-12 h-12 rounded-[14px] bg-[var(--danger-fond)] text-[var(--erreur)] flex items-center justify-center mx-auto">
+                    <AlertCircle className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-sm font-bold text-[var(--texte)]">{mesDocsError}</h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void loadMesDocuments();
+                      void loadInitialDocs();
+                    }}
+                    className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition cursor-pointer"
+                  >
+                    <RotateCw className="w-3.5 h-3.5" />
+                    <span>Réessayer</span>
+                  </button>
+                </div>
+              ) : unifiedDocuments.length === 0 ? (
+                <div className="py-12 px-4 text-center bg-[var(--carte)] rounded-[16px] border border-[var(--bord)] space-y-3">
+                  <div className="w-14 h-14 rounded-[16px] bg-[var(--accent-doux)] text-[#8fb3ff] flex items-center justify-center mx-auto">
+                    <FolderOpen className="w-7 h-7" />
+                  </div>
+                  <h3 className="font-title text-sm font-bold text-[var(--texte)]">
+                    {docSearchQuery.trim()
+                      ? `Aucun document ne correspond à « ${docSearchQuery.trim()} »`
+                      : "Aucun document pour l'instant"}
+                  </h3>
+                  <p className="text-xs text-[var(--texte-doux)] max-w-xs mx-auto leading-relaxed">
+                    {docSearchQuery.trim()
+                      ? 'Essaie un autre mot-clé ou efface la recherche.'
+                      : 'Crée un CV, une lettre, un devis, une facture, un formulaire ou convertis un document pour le retrouver ici.'}
+                  </p>
+                  {docSearchQuery.trim() ? (
+                    <button
+                      type="button"
+                      onClick={() => setDocSearchQuery('')}
+                      className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-bold transition cursor-pointer"
+                    >
+                      <span>Effacer la recherche</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (onOpenCreateDocument) onOpenCreateDocument();
+                        else onTabChange?.('tools');
+                      }}
+                      className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition cursor-pointer"
+                    >
+                      <Sparkles className="w-4 h-4" />
+                      <span>Créer un document</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 items-start">
+                    {visibleUnifiedDocuments.map((item) => renderUnifiedDocumentCard(item))}
+                  </div>
+
+                  {(unifiedDocuments.length > visibleUnifiedDocuments.length ||
+                    hasMoreMesDocs ||
+                    hasMore) && (
+                    <div className="pt-1 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={handleLoadMoreUnifiedDocs}
+                        disabled={loadingMoreMesDocs || loadingMore}
+                        className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[var(--carte)] hover:bg-[var(--carte-2)] border border-[var(--bord)] text-[var(--texte)] text-xs font-bold transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                      >
+                        {loadingMoreMesDocs || loadingMore ? (
+                          <Loader2 className="w-4 h-4 animate-spin text-[#8fb3ff]" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4 text-[var(--texte-doux)]" />
+                        )}
+                        <span>Voir plus</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           ) : section === 'videos' ? (
             renderMediaListSection(
               videoMedias,
@@ -3235,6 +4209,302 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                   className="flex-1 min-h-[44px] py-2.5 rounded-[12px] bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
                 >
                   {deletingSpotId && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Supprimer</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modale Aperçu d'un document mes_documents (CV, Lettre, Devis, Facture, Formulaire, Modèle) */}
+      {previewMesDoc && (
+        <div
+          className="studio-modal-backdrop"
+          onClick={() => setPreviewMesDoc(null)}
+        >
+          <div
+            className="studio-modal-shell bg-[var(--carte)] border-[var(--bord-fort)] shadow-2xl max-w-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3.5 border-b border-[var(--bord)] flex items-center justify-between gap-2 bg-[var(--fond-2)] shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="p-2 rounded-[10px] bg-[var(--accent-doux)] text-[#8fb3ff] shrink-0">
+                  {getMesDocIcon(previewMesDoc.record.type)}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-title text-sm font-bold text-[var(--texte)] truncate">
+                    {previewMesDoc.record.nom}
+                  </h3>
+                  <p className="text-[11px] text-[var(--texte-doux)]">
+                    {getMesDocumentTypeLabel(previewMesDoc.record.type)} · Aperçu gratuit (0 crédit)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewMesDoc(null)}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[var(--texte-doux)] hover:text-[var(--texte)] hover:bg-[var(--carte-2)] transition cursor-pointer shrink-0"
+                aria-label="Fermer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 bg-[var(--fond)]">
+              {loadingMesPreview ? (
+                <div className="py-16 flex flex-col items-center justify-center text-[var(--texte-doux)]">
+                  <Loader2 className="w-7 h-7 animate-spin text-[var(--accent)] mb-2" />
+                  <p className="text-xs font-semibold">Chargement de l&apos;aperçu…</p>
+                </div>
+              ) : previewMesDoc.modeleHtml ? (
+                <div className="w-full overflow-x-auto flex justify-center">
+                  <iframe
+                    ref={previewMesIframeRef}
+                    srcDoc={previewMesDoc.modeleHtml}
+                    sandbox="allow-same-origin"
+                    title={previewMesDoc.record.nom}
+                    className="w-full max-w-[794px] min-h-[560px] bg-white rounded-[12px] border border-[var(--bord)]"
+                  />
+                </div>
+              ) : (() => {
+                const rec = previewMesDoc.record;
+                const extracted = extractDocumentPreviewPayload(rec.type, rec.contenu);
+                if (rec.type === 'cv' && extracted.document) {
+                  const opts = { ...loadCvDesignPrefs(), ...(extracted.designOptions || {}) };
+                  return (
+                    <div className="pointer-events-none select-text">
+                      <CvPreviewRenderer
+                        document={extracted.document as CvOutputDocument}
+                        onChange={() => {}}
+                        options={opts}
+                      />
+                    </div>
+                  );
+                }
+                if (rec.type === 'lettre' && extracted.document) {
+                  const opts = { ...loadLetterDesignPrefs(), ...(extracted.designOptions || {}) };
+                  return (
+                    <div className="pointer-events-none select-text">
+                      <LetterPreviewRenderer
+                        document={extracted.document as LettreOutputDocument}
+                        onChange={() => {}}
+                        options={opts}
+                      />
+                    </div>
+                  );
+                }
+                if ((rec.type === 'devis' || rec.type === 'facture') && extracted.document) {
+                  const opts = { ...loadInvoiceDesignPrefs(), ...(extracted.designOptions || {}) };
+                  return (
+                    <div className="pointer-events-none select-text">
+                      <InvoicePreviewRenderer
+                        document={recalculateInvoiceTotals(extracted.document as InvoiceOutputDocument)}
+                        onChange={() => {}}
+                        options={opts}
+                      />
+                    </div>
+                  );
+                }
+                if (rec.type === 'formulaire' && extracted.document) {
+                  const form = extracted.document as FormDocument;
+                  return (
+                    <div className="bg-white text-slate-900 rounded-[14px] p-5 space-y-4 shadow-sm">
+                      <div>
+                        <h4 className="font-title text-lg font-bold text-slate-900">{form.titre}</h4>
+                        {form.description && (
+                          <p className="text-xs text-slate-600 mt-1">{form.description}</p>
+                        )}
+                      </div>
+                      {(form.sections || []).map((sec, sIdx) => (
+                        <div key={sec.id || sIdx} className="space-y-2 border-t border-slate-200 pt-3">
+                          <h5 className="text-xs font-bold uppercase tracking-wider text-blue-600">
+                            {sIdx + 1}. {sec.titre}
+                          </h5>
+                          <ul className="space-y-1.5 text-xs text-slate-700">
+                            {(sec.champs || []).map((ch, cIdx) => (
+                              <li key={ch.id || cIdx} className="flex items-center justify-between gap-2 py-1 border-b border-slate-100">
+                                <span className="font-semibold">
+                                  {ch.libelle}
+                                  {ch.obligatoire ? ' *' : ''}
+                                </span>
+                                <span className="text-[11px] text-slate-500">{ch.type}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                }
+                return (
+                  <div className="py-10 text-center text-xs text-[var(--texte-doux)]">
+                    Aperçu simplifié indisponible. Clique sur « Modifier » pour consulter et éditer ce document.
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div
+              className="px-4 py-3 bg-[var(--fond-2)] border-t border-[var(--bord)] flex flex-wrap items-center justify-between gap-2 shrink-0"
+              style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+            >
+              <button
+                type="button"
+                disabled={isOffline}
+                onClick={() => handleEditMesDocFromHistory(previewMesDoc.record.id)}
+                className="min-h-[44px] px-4 py-2 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Modifier</span>
+              </button>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={Boolean(mesRowActionState)}
+                  onClick={() => exportMesDocDirect(previewMesDoc.record, 'pdf')}
+                  className="min-h-[44px] px-3.5 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>PDF</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(mesRowActionState)}
+                  onClick={() => exportMesDocDirect(previewMesDoc.record, 'word')}
+                  className="min-h-[44px] px-3.5 py-2 rounded-[12px] bg-[var(--carte-2)] hover:bg-[var(--bord)] border border-[var(--bord-fort)] text-[var(--texte)] text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Word</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(mesRowActionState)}
+                  onClick={() => exportMesDocDirect(previewMesDoc.record, 'share')}
+                  className="min-h-[44px] px-3.5 py-2 rounded-[12px] bg-[rgba(47,211,154,0.14)] hover:bg-[rgba(47,211,154,0.22)] border border-[rgba(47,211,154,0.35)] text-[var(--ok)] text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Partager</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modale Renommer un document (1 à 120 caractères) */}
+      {renameUnifiedModal && (
+        <div
+          className="studio-modal-backdrop"
+          onClick={() => !renameUnifiedModal.saving && setRenameUnifiedModal(null)}
+        >
+          <div
+            className="studio-modal-shell bg-[var(--carte)] border-[var(--bord-fort)] shadow-2xl max-w-sm"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5 space-y-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-title text-base font-bold text-[var(--texte)]">
+                  Renommer le document
+                </h3>
+                <span className="text-[11px] font-mono text-[var(--texte-tres-discret)]">
+                  {renameUnifiedModal.value.trim().length}/{MES_DOCUMENT_MAX_NAME_LENGTH}
+                </span>
+              </div>
+              <input
+                type="text"
+                maxLength={MES_DOCUMENT_MAX_NAME_LENGTH}
+                value={renameUnifiedModal.value}
+                disabled={renameUnifiedModal.saving}
+                onChange={(e) =>
+                  setRenameUnifiedModal((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          value: e.target.value.slice(0, MES_DOCUMENT_MAX_NAME_LENGTH),
+                          error: undefined
+                        }
+                      : prev
+                  )
+                }
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void handleConfirmRenameUnified();
+                  }
+                }}
+                placeholder="Nom du document"
+                className="w-full min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--fond)] border border-[var(--bord)] text-base sm:text-sm text-[var(--texte)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                autoFocus
+              />
+              {renameUnifiedModal.error && (
+                <p className="text-xs text-[var(--danger-texte)] font-medium">
+                  {renameUnifiedModal.error}
+                </p>
+              )}
+              <div className="flex gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={renameUnifiedModal.saving}
+                  onClick={() => setRenameUnifiedModal(null)}
+                  className="flex-1 min-h-[44px] py-2.5 rounded-[12px] border border-[var(--bord-fort)] bg-[var(--carte-2)] text-[var(--texte)] hover:bg-[var(--bord)] text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  disabled={renameUnifiedModal.saving || !renameUnifiedModal.value.trim()}
+                  onClick={() => void handleConfirmRenameUnified()}
+                  className="flex-1 min-h-[44px] py-2.5 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
+                >
+                  {renameUnifiedModal.saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Enregistrer</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation suppression unifiée d'un document */}
+      {confirmDeleteUnified && (
+        <div
+          className="studio-modal-backdrop"
+          onClick={() => !deletingUnifiedId && setConfirmDeleteUnified(null)}
+        >
+          <div
+            className="studio-modal-shell bg-[var(--carte)] border-[var(--bord-fort)] shadow-2xl max-w-sm"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-6 text-center space-y-3">
+              <div className="w-12 h-12 rounded-[14px] bg-[var(--danger-fond)] border border-[var(--danger-bordure)] text-[var(--erreur)] flex items-center justify-center mx-auto">
+                <Trash2 className="w-6 h-6" />
+              </div>
+
+              <h3 className="font-title text-base font-bold text-[var(--texte)]">
+                Confirmer la suppression
+              </h3>
+              <p className="text-xs text-[var(--texte-doux)] leading-relaxed break-words">
+                Supprimer « <strong className="text-[var(--texte)]">{confirmDeleteUnified.title}</strong> » ? Cette action est définitive. Les crédits utilisés ne sont pas remboursés.
+              </p>
+
+              <div className="pt-2 flex gap-2.5">
+                <button
+                  type="button"
+                  disabled={Boolean(deletingUnifiedId)}
+                  onClick={() => setConfirmDeleteUnified(null)}
+                  className="flex-1 min-h-[44px] py-2.5 rounded-[12px] border border-[var(--bord-fort)] bg-[var(--carte-2)] text-[var(--texte)] hover:bg-[var(--bord)] text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(deletingUnifiedId)}
+                  onClick={() => executeDeleteUnifiedDocument(confirmDeleteUnified)}
+                  className="flex-1 min-h-[44px] py-2.5 rounded-[12px] bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
+                >
+                  {deletingUnifiedId && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>Supprimer</span>
                 </button>
               </div>

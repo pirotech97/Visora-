@@ -23,7 +23,9 @@ import type {
   UserProfile,
   AppTab,
   StudioMediaType,
-  DevisFacturesAccessState
+  DevisFacturesAccessState,
+  MesDocumentEditRequest,
+  MesDocumentRecord
 } from '../types';
 import type { ImageCreationMode, ImageQualityTier } from './studio/studioUtils';
 import { PdfMergeTool } from './PdfMergeTool';
@@ -103,6 +105,9 @@ interface ToolsScreenProps {
   devisAccessState?: DevisFacturesAccessState;
   onRefreshDevisAccess?: () => void;
   onOpenPack1000F?: () => void;
+  editMesDocumentRequest?: MesDocumentEditRequest | null;
+  onConsumeEditMesDocumentRequest?: () => void;
+  onMesDocumentSaved?: (record: MesDocumentRecord) => void;
 }
 
 export const ToolsScreen: React.FC<ToolsScreenProps> = ({
@@ -129,7 +134,10 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({
   initialTool = 'hub',
   devisAccessState,
   onRefreshDevisAccess,
-  onOpenPack1000F
+  onOpenPack1000F,
+  editMesDocumentRequest,
+  onConsumeEditMesDocumentRequest,
+  onMesDocumentSaved
 }) => {
   const [currentTool, setCurrentTool] = useState<ToolsScreenToolId>(initialTool);
   const [modelesFilter, setModelesFilter] = useState<'all' | 'affiche'>('all');
@@ -153,6 +161,35 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({
       onConsumeToolsRequest?.();
     }
   }, [toolsRequest?.token]);
+
+  const routedEditTokenRef = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    if (
+      editMesDocumentRequest &&
+      editMesDocumentRequest.token !== routedEditTokenRef.current
+    ) {
+      routedEditTokenRef.current = editMesDocumentRequest.token;
+      const rec = editMesDocumentRequest.record;
+      const contenu = rec?.contenu && typeof rec.contenu === 'object' ? rec.contenu : null;
+      const hasModele = Boolean(
+        rec?.modele_id || contenu?.modele_id || contenu?.modeleSnapshot
+      );
+
+      if (hasModele || rec?.type === 'autre') {
+        setModelesFilter('all');
+        setModelesAction('list');
+        setCurrentTool('modeles');
+      } else if (rec?.type === 'cv') {
+        setCurrentTool('cv');
+      } else if (rec?.type === 'lettre') {
+        setCurrentTool('lettre');
+      } else if (rec?.type === 'devis' || rec?.type === 'facture') {
+        setCurrentTool('invoice');
+      } else if (rec?.type === 'formulaire') {
+        setCurrentTool('form');
+      }
+    }
+  }, [editMesDocumentRequest?.token, editMesDocumentRequest?.record]);
 
   React.useEffect(() => {
     if (pendingHelpFile) {
@@ -256,6 +293,9 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({
             onRefreshDevisAccess={onRefreshDevisAccess}
             onCreditsChange={onCreditsChange}
             onRefreshCredits={onRefreshCredits}
+            editRequest={editMesDocumentRequest}
+            onConsumeEditRequest={onConsumeEditMesDocumentRequest}
+            onMesDocumentSaved={onMesDocumentSaved}
           />
         </React.Suspense>
         {renderMobileFooter()}
@@ -273,6 +313,9 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({
             onBack={() => setCurrentTool('hub')}
             onOpenRecharge={onOpenRecharge}
             onCreditsChange={onCreditsChange}
+            editRequest={editMesDocumentRequest}
+            onConsumeEditRequest={onConsumeEditMesDocumentRequest}
+            onMesDocumentSaved={onMesDocumentSaved}
           />
         </React.Suspense>
         {renderMobileFooter()}
@@ -295,6 +338,9 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({
             onCreditsChange={onCreditsChange}
             requestedDocType={invoiceDocTypeRequest}
             onConsumeRequestedDocType={() => setInvoiceDocTypeRequest(null)}
+            editRequest={editMesDocumentRequest}
+            onConsumeEditRequest={onConsumeEditMesDocumentRequest}
+            onMesDocumentSaved={onMesDocumentSaved}
           />
         </React.Suspense>
         {renderMobileFooter()}
@@ -312,6 +358,9 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({
             onBack={() => setCurrentTool('hub')}
             onOpenRecharge={onOpenRecharge}
             onCreditsChange={onCreditsChange}
+            editRequest={editMesDocumentRequest}
+            onConsumeEditRequest={onConsumeEditMesDocumentRequest}
+            onMesDocumentSaved={onMesDocumentSaved}
           />
         </React.Suspense>
         {renderMobileFooter()}
@@ -329,6 +378,9 @@ export const ToolsScreen: React.FC<ToolsScreenProps> = ({
             onBack={() => setCurrentTool('hub')}
             onOpenRecharge={onOpenRecharge}
             onCreditsChange={onCreditsChange}
+            editRequest={editMesDocumentRequest}
+            onConsumeEditRequest={onConsumeEditMesDocumentRequest}
+            onMesDocumentSaved={onMesDocumentSaved}
           />
         </React.Suspense>
         {renderMobileFooter()}
