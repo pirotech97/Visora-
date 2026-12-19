@@ -19,6 +19,7 @@ import {
   signInWithEmail,
   signUpWithEmail,
   resetPasswordForEmail,
+  resendConfirmationEmail,
   isPasswordValid,
   isSupabaseConfigured,
   checkSupabaseHealth,
@@ -28,6 +29,7 @@ import type { UserProfile, SignUpData } from '../types';
 
 interface AuthScreenProps {
   onAuthSuccess: (user: UserProfile) => void;
+  onSignUpPendingConfirmation?: (email: string, sessionUser: UserProfile | null, hasSession: boolean) => void;
   isCloudReady: boolean;
   initialErrorMsg?: string | null;
   initialSuccessMsg?: string | null;
@@ -55,6 +57,7 @@ const PAYS_LIST = [
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({
   onAuthSuccess,
+  onSignUpPendingConfirmation,
   isCloudReady,
   initialErrorMsg,
   initialSuccessMsg,
@@ -95,6 +98,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [forgotErrorMsg, setForgotErrorMsg] = useState<string | null>(null);
   const [forgotCooldown, setForgotCooldown] = useState(0);
 
+  // État "E-mail non confirmé" lors de la connexion
+  const [emailNotConfirmed, setEmailNotConfirmed] = useState(false);
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState('');
+  const [resendConfirmCooldown, setResendConfirmCooldown] = useState(0);
+  const [resendingConfirm, setResendingConfirm] = useState(false);
+  const [resendConfirmFeedback, setResendConfirmFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
   useEffect(() => {
     if (initialErrorMsg) {
       setErrorMsg(initialErrorMsg);
@@ -115,6 +128,45 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     }, 1000);
     return () => clearInterval(timer);
   }, [forgotCooldown]);
+
+  // Décompte de 60 s pour le renvoi d'e-mail de confirmation
+  useEffect(() => {
+    if (resendConfirmCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendConfirmCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendConfirmCooldown]);
+
+  const handleResendConfirmation = async () => {
+    const targetEmail = (unconfirmedEmail || email).trim();
+    if (!targetEmail || resendConfirmCooldown > 0 || resendingConfirm) return;
+    setResendingConfirm(true);
+    setResendConfirmFeedback(null);
+    try {
+      const res = await resendConfirmationEmail(targetEmail);
+      if (res.ok) {
+        setResendConfirmCooldown(60);
+        setResendConfirmFeedback({ type: 'success', text: 'E-mail renvoyé' });
+      } else if (res.networkError) {
+        setResendConfirmFeedback({ type: 'error', text: 'Connexion impossible' });
+      } else if (res.rateLimited) {
+        setResendConfirmFeedback({
+          type: 'error',
+          text: 'Trop de demandes. Réessaie dans quelques minutes.'
+        });
+      } else {
+        setResendConfirmFeedback({
+          type: 'error',
+          text: res.error || "Impossible de renvoyer l'e-mail."
+        });
+      }
+    } catch {
+      setResendConfirmFeedback({ type: 'error', text: 'Connexion impossible' });
+    } finally {
+      setResendingConfirm(false);
+    }
+  };
 
   // Contrôle discret de santé au chargement
   useEffect(() => {
@@ -186,6 +238,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     e.preventDefault();
     setErrorMsg(null);
     setSuccessBanner(null);
+    setEmailNotConfirmed(false);
+    setResendConfirmFeedback(null);
 
     if (!isSupabaseConfigured()) {
       setErrorMsg("Configuration manquante : l'adresse ou la clé du projet n'est pas définie.");
@@ -246,18 +300,29 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           whatsapp: whatsapp.trim()
         };
 
-        const { user, error } = await signUpWithEmail(email, password, profileData);
-        if (error) {
-          setErrorMsg(error);
-        } else if (user) {
-          onAuthSuccess({ ...user, isNewUser: true });
+        const res = await signUpWithEmail(email, password, profileData);
+        if (res.error) {
+          setErrorMsg(res.error);
+        } else if (res.emailConfirmationRequired) {
+          const cleanEmail = email.trim();
+          if (onSignUpPendingConfirmation) {
+            onSignUpPendingConfirmation(cleanEmail, res.user, res.hasSession);
+          } else {
+            setSuccessBanner(
+              `Nous avons envoyé un lien de confirmation à ${cleanEmail}. Clique dessus pour activer ton compte.`
+            );
+          }
         }
       } else {
-        const { user, error } = await signInWithEmail(email, password);
-        if (error) {
-          setErrorMsg(error);
-        } else if (user) {
-          onAuthSuccess(user);
+        const res = await signInWithEmail(email, password);
+        if (res.emailNotConfirmed) {
+          setEmailNotConfirmed(true);
+          setUnconfirmedEmail(email.trim());
+          setErrorMsg("Ton e-mail n'est pas encore confirmé");
+        } else if (res.error) {
+          setErrorMsg(res.error);
+        } else if (res.user) {
+          onAuthSuccess(res.user);
         }
       }
     } catch (err: any) {
@@ -448,6 +513,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     setIsSignUp(false);
                     setErrorMsg(null);
                     setSuccessBanner(null);
+                    setEmailNotConfirmed(false);
+                    setResendConfirmFeedback(null);
                   }}
                   className={`flex-1 min-h-[40px] py-2 text-xs sm:text-sm font-semibold rounded-[9px] transition cursor-pointer ${
                     !isSignUp
@@ -463,6 +530,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     setIsSignUp(true);
                     setErrorMsg(null);
                     setSuccessBanner(null);
+                    setEmailNotConfirmed(false);
+                    setResendConfirmFeedback(null);
                   }}
                   className={`flex-1 min-h-[40px] py-2 text-xs sm:text-sm font-semibold rounded-[9px] transition cursor-pointer ${
                     isSignUp
@@ -489,9 +558,40 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               )}
 
               {errorMsg && (
-                <div className="mb-4 flex items-start gap-2.5 p-3 rounded-[12px] bg-[var(--danger-fond)] text-[var(--danger-texte)] text-xs sm:text-sm border border-[var(--danger-bordure)]">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--erreur)]" />
-                  <span>{errorMsg}</span>
+                <div className="mb-4 p-3.5 rounded-[12px] bg-[var(--danger-fond)] text-[var(--danger-texte)] text-xs sm:text-sm border border-[var(--danger-bordure)] space-y-2.5">
+                  <div className="flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--erreur)]" />
+                    <span className="font-medium">{errorMsg}</span>
+                  </div>
+                  {emailNotConfirmed && !isSignUp && (
+                    <div className="space-y-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={handleResendConfirmation}
+                        disabled={resendingConfirm || resendConfirmCooldown > 0}
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-[10px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-xs font-bold flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer tabular-nums"
+                      >
+                        {resendingConfirm ? (
+                          <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        ) : resendConfirmCooldown > 0 ? (
+                          <span>Renvoyer dans {resendConfirmCooldown} s</span>
+                        ) : (
+                          <span>Renvoyer l&apos;e-mail de confirmation</span>
+                        )}
+                      </button>
+                      {resendConfirmFeedback && (
+                        <p
+                          className={`text-xs font-semibold ${
+                            resendConfirmFeedback.type === 'success'
+                              ? 'text-[var(--ok)]'
+                              : 'text-[var(--danger-texte)]'
+                          }`}
+                        >
+                          {resendConfirmFeedback.text}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -707,6 +807,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       </span>
                     )}
                   </div>
+                )}
+
+                {isSignUp && (
+                  <p className="text-xs text-[var(--texte-doux)] leading-relaxed bg-[var(--accent-doux)] border border-[rgba(26,92,255,0.28)] rounded-[12px] p-3">
+                    Un e-mail de confirmation te sera envoyé. Tes crédits d&apos;essai sont valables 3 jours.
+                  </p>
                 )}
 
                 <button

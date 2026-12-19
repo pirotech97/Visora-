@@ -228,6 +228,7 @@ export interface UserProfile {
   pays?: string;
   whatsapp?: string;
   isNewUser?: boolean;
+  emailConfirmedAt?: string | null;
 }
 
 export interface PendingFile {

@@ -205,25 +205,81 @@ export function formatSupabaseAuthError(error: any): string {
   return msg || "Une erreur est survenue lors de l'authentification.";
 }
 
+export function isNetworkAuthError(error: any): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return true;
+  }
+  if (!error) return false;
+  const msg = typeof error === 'string' ? error : String(error.message || error.name || '');
+  const lower = msg.toLowerCase();
+  return (
+    lower.includes('failed to fetch') ||
+    lower.includes('fetch failed') ||
+    lower.includes('networkerror') ||
+    lower.includes('load failed') ||
+    lower.includes('network request failed') ||
+    lower.includes('offline')
+  );
+}
+
+export function isRateLimitAuthError(error: any): boolean {
+  if (!error) return false;
+  const msg = typeof error === 'string' ? error : String(error.message || error.code || '');
+  const lower = msg.toLowerCase();
+  const status = typeof error === 'object' ? Number(error.status) : NaN;
+  return (
+    status === 429 ||
+    lower.includes('rate limit') ||
+    lower.includes('over_email_send_rate_limit') ||
+    lower.includes('too many requests') ||
+    lower.includes('429')
+  );
+}
+
+export function isEmailNotConfirmedError(error: any): boolean {
+  if (!error) return false;
+  const msg = typeof error === 'string' ? error : String(error.message || '');
+  const code = typeof error === 'object' ? String(error.code || '') : '';
+  const combined = `${msg} ${code}`.toLowerCase();
+  return (
+    combined.includes('email not confirmed') ||
+    combined.includes('email_not_confirmed')
+  );
+}
+
+export function isUserEmailConfirmed(
+  user: Pick<UserProfile, 'emailConfirmedAt'> | null | undefined
+): boolean {
+  return Boolean(user && user.emailConfirmedAt);
+}
+
 export async function signUpWithEmail(
   email: string,
   password: string,
   profileData?: SignUpData
-): Promise<{ user: UserProfile | null; error: string | null }> {
+): Promise<{
+  user: UserProfile | null;
+  hasSession: boolean;
+  emailConfirmationRequired: boolean;
+  error: string | null;
+}> {
   if (!isSupabaseConfigured() || !supabaseClient) {
     console.warn('Variables Supabase absentes');
     return {
       user: null,
+      hasSession: false,
+      emailConfirmationRequired: false,
       error: "Configuration manquante : l'adresse ou la clé du projet n'est pas définie."
     };
   }
 
   try {
+    const cleanEmail = email.trim();
     const emailRedirectTo =
       typeof window !== 'undefined' ? window.location.origin : undefined;
 
     const { data, error } = await supabaseClient.auth.signUp({
-      email,
+      email: cleanEmail,
       password,
       options: {
         emailRedirectTo,
@@ -240,33 +296,92 @@ export async function signUpWithEmail(
     });
 
     if (error) {
-      return { user: null, error: formatSupabaseAuthError(error) };
+      const lower = `${error.message || ''} ${(error as any).code || ''}`.toLowerCase();
+      // Ne jamais révéler qu'un compte existe déjà : afficher le même écran de confirmation
+      if (
+        lower.includes('user already registered') ||
+        lower.includes('already registered') ||
+        lower.includes('already exists') ||
+        lower.includes('user_already_exists')
+      ) {
+        return {
+          user: null,
+          hasSession: false,
+          emailConfirmationRequired: true,
+          error: null
+        };
+      }
+      if (isNetworkAuthError(error)) {
+        return {
+          user: null,
+          hasSession: false,
+          emailConfirmationRequired: false,
+          error: 'Connexion impossible'
+        };
+      }
+      if (isRateLimitAuthError(error)) {
+        return {
+          user: null,
+          hasSession: false,
+          emailConfirmationRequired: false,
+          error: 'Trop de demandes. Réessaie dans quelques minutes.'
+        };
+      }
+      return {
+        user: null,
+        hasSession: false,
+        emailConfirmationRequired: false,
+        error: formatSupabaseAuthError(error)
+      };
     }
 
     if (data.user) {
       const meta = data.user.user_metadata || {};
+      const mappedUser: UserProfile = {
+        id: data.user.id,
+        email: data.user.email || cleanEmail,
+        nom: meta.nom || profileData?.nom || '',
+        prenoms: meta.prenoms || profileData?.prenoms || '',
+        sexe: meta.sexe || profileData?.sexe || '',
+        pays: meta.pays || profileData?.pays || '',
+        whatsapp: meta.whatsapp || profileData?.whatsapp || '',
+        emailConfirmedAt: data.user.email_confirmed_at ?? null
+      };
+      // Toujours demander la confirmation après signUp (ne jamais ouvrir directement le tableau de bord)
       return {
-        user: {
-          id: data.user.id,
-          email: data.user.email || email,
-          nom: meta.nom || profileData?.nom || '',
-          prenoms: meta.prenoms || profileData?.prenoms || '',
-          sexe: meta.sexe || profileData?.sexe || '',
-          pays: meta.pays || profileData?.pays || '',
-          whatsapp: meta.whatsapp || profileData?.whatsapp || ''
-        },
+        user: mappedUser,
+        hasSession: Boolean(data.session),
+        emailConfirmationRequired: true,
         error: null
       };
     }
 
-    return { user: null, error: "Une erreur est survenue lors de l'inscription." };
+    return {
+      user: null,
+      hasSession: false,
+      emailConfirmationRequired: false,
+      error: "Une erreur est survenue lors de l'inscription."
+    };
   } catch (err: any) {
-    return { user: null, error: formatSupabaseAuthError(err) };
+    if (isNetworkAuthError(err)) {
+      return {
+        user: null,
+        hasSession: false,
+        emailConfirmationRequired: false,
+        error: 'Connexion impossible'
+      };
+    }
+    return {
+      user: null,
+      hasSession: false,
+      emailConfirmationRequired: false,
+      error: formatSupabaseAuthError(err)
+    };
   }
 }
 
 export async function handleAuthUrlCallback(): Promise<{
-  status: 'confirmed' | 'error';
+  status: 'confirmed' | 'confirmed_other_device' | 'expired' | 'error';
   message: string;
 } | null> {
   if (typeof window === 'undefined') return null;
@@ -289,60 +404,157 @@ export async function handleAuthUrlCallback(): Promise<{
     const errorDesc =
       searchParams.get('error_description') || hashParams.get('error_description');
 
-    const cleanCurrentUrl = (keepSearchParams = false) => {
-      const cleanSearch = keepSearchParams && searchParams.toString() ? `?${searchParams.toString()}` : '';
+    const cleanCurrentUrl = (keepRemainingParams = true) => {
+      searchParams.delete('code');
+      searchParams.delete('token_hash');
+      searchParams.delete('type');
+      searchParams.delete('error');
+      searchParams.delete('error_code');
+      searchParams.delete('error_description');
+      const cleanSearch =
+        keepRemainingParams && searchParams.toString() ? `?${searchParams.toString()}` : '';
       const target = `${window.location.pathname || '/'}${cleanSearch}`;
       window.history.replaceState(null, '', target || '/');
     };
 
     if (errorParam || errorDesc) {
       const combined = `${errorParam || ''} ${errorDesc || ''}`.toLowerCase();
-      searchParams.delete('error');
-      searchParams.delete('error_code');
-      searchParams.delete('error_description');
       cleanCurrentUrl(true);
 
-      const message =
-        combined.includes('expired') || combined.includes('invalid') || combined.includes('otp')
-          ? "Ce lien de confirmation a expiré ou a déjà été utilisé. Connecte-toi ou demande un nouveau lien."
-          : decodeURIComponent((errorDesc || "Impossible de valider ce lien d'authentification.").replace(/\+/g, ' '));
-
-      return { status: 'error', message };
-    }
-
-    const code = searchParams.get('code');
-    if (code && supabaseClient) {
-      const { error } = await supabaseClient.auth.exchangeCodeForSession(code);
-      searchParams.delete('code');
-      searchParams.delete('type');
-      cleanCurrentUrl(true);
-
-      if (error) {
+      if (
+        combined.includes('otp_expired') ||
+        combined.includes('access_denied') ||
+        combined.includes('expired') ||
+        combined.includes('invalid') ||
+        combined.includes('otp')
+      ) {
         return {
-          status: 'error',
-          message: formatSupabaseAuthError(error)
+          status: 'expired',
+          message: "Ce lien n'est plus valide"
         };
       }
 
       return {
-        status: 'confirmed',
-        message: 'Adresse e-mail confirmée ! Tu es maintenant connecté.'
+        status: 'error',
+        message: decodeURIComponent(
+          (errorDesc || "Impossible de valider ce lien d'authentification.").replace(/\+/g, ' ')
+        )
+      };
+    }
+
+    const code = searchParams.get('code');
+    if (code && supabaseClient) {
+      const { data, error } = await supabaseClient.auth.exchangeCodeForSession(code);
+      cleanCurrentUrl(true);
+
+      if (error) {
+        if (isNetworkAuthError(error)) {
+          return {
+            status: 'error',
+            message: 'Connexion impossible'
+          };
+        }
+        const combined = `${error.message || ''} ${(error as any).code || ''}`.toLowerCase();
+        // Si le lien est ouvert sur un autre appareil/navigateur, le vérificateur PKCE est absent
+        // alors que Supabase a déjà validé l'adresse e-mail côté serveur.
+        if (
+          combined.includes('code verifier') ||
+          combined.includes('code_verifier') ||
+          combined.includes('pkce') ||
+          combined.includes('flow_state')
+        ) {
+          return {
+            status: 'confirmed_other_device',
+            message:
+              "E-mail confirmé. Reviens sur l'appareil où tu t'es inscrit ou connecte-toi ici."
+          };
+        }
+        if (
+          combined.includes('otp_expired') ||
+          combined.includes('access_denied') ||
+          combined.includes('expired') ||
+          combined.includes('invalid') ||
+          combined.includes('otp')
+        ) {
+          return {
+            status: 'expired',
+            message: "Ce lien n'est plus valide"
+          };
+        }
+        return {
+          status: 'expired',
+          message: "Ce lien n'est plus valide"
+        };
+      }
+
+      if (data?.session?.user) {
+        return {
+          status: 'confirmed',
+          message: 'E-mail confirmé, bienvenue !'
+        };
+      }
+
+      return {
+        status: 'confirmed_other_device',
+        message:
+          "E-mail confirmé. Reviens sur l'appareil où tu t'es inscrit ou connecte-toi ici."
+      };
+    }
+
+    const tokenHash = searchParams.get('token_hash');
+    const queryType = searchParams.get('type');
+    if (tokenHash && queryType !== 'recovery' && supabaseClient) {
+      const otpType =
+        queryType === 'email_change' || queryType === 'email' ? queryType : 'signup';
+      const { data, error } = await supabaseClient.auth.verifyOtp({
+        token_hash: tokenHash,
+        type: otpType
+      });
+      cleanCurrentUrl(true);
+
+      if (error) {
+        if (isNetworkAuthError(error)) {
+          return { status: 'error', message: 'Connexion impossible' };
+        }
+        return { status: 'expired', message: "Ce lien n'est plus valide" };
+      }
+
+      if (data?.session?.user) {
+        return {
+          status: 'confirmed',
+          message: 'E-mail confirmé, bienvenue !'
+        };
+      }
+
+      return {
+        status: 'confirmed_other_device',
+        message:
+          "E-mail confirmé. Reviens sur l'appareil où tu t'es inscrit ou connecte-toi ici."
       };
     }
 
     const accessToken = hashParams.get('access_token');
     const hashType = hashParams.get('type');
     if (accessToken && hashType !== 'recovery') {
+      let hasSession = false;
       if (supabaseClient) {
-        await supabaseClient.auth.getSession().catch(() => null);
+        const res = await supabaseClient.auth.getSession().catch(() => null);
+        hasSession = Boolean(res?.data?.session?.user);
       }
       cleanCurrentUrl(true);
+      if (hasSession) {
+        return {
+          status: 'confirmed',
+          message:
+            hashType === 'email_change'
+              ? 'Nouvelle adresse e-mail confirmée !'
+              : 'E-mail confirmé, bienvenue !'
+        };
+      }
       return {
-        status: 'confirmed',
+        status: 'confirmed_other_device',
         message:
-          hashType === 'email_change'
-            ? 'Nouvelle adresse e-mail confirmée !'
-            : 'Adresse e-mail confirmée ! Bienvenue sur Visorax Studio.'
+          "E-mail confirmé. Reviens sur l'appareil où tu t'es inscrit ou connecte-toi ici."
       };
     }
   } catch {
@@ -355,7 +567,12 @@ export async function handleAuthUrlCallback(): Promise<{
 export async function signInWithEmail(
   email: string,
   password: string
-): Promise<{ user: UserProfile | null; error: string | null }> {
+): Promise<{
+  user: UserProfile | null;
+  error: string | null;
+  emailNotConfirmed?: boolean;
+  networkError?: boolean;
+}> {
   if (!isSupabaseConfigured() || !supabaseClient) {
     console.warn('Variables Supabase absentes');
     return {
@@ -366,11 +583,25 @@ export async function signInWithEmail(
 
   try {
     const { data, error } = await supabaseClient.auth.signInWithPassword({
-      email,
+      email: email.trim(),
       password
     });
 
     if (error) {
+      if (isEmailNotConfirmedError(error)) {
+        return {
+          user: null,
+          emailNotConfirmed: true,
+          error: "Ton e-mail n'est pas encore confirmé"
+        };
+      }
+      if (isNetworkAuthError(error)) {
+        return {
+          user: null,
+          networkError: true,
+          error: 'Connexion impossible'
+        };
+      }
       return { user: null, error: formatSupabaseAuthError(error) };
     }
 
@@ -391,12 +622,13 @@ export async function signInWithEmail(
       return {
         user: {
           id: data.user.id,
-          email: data.user.email || email,
+          email: data.user.email || email.trim(),
           nom: dbProfile?.nom || meta.nom || '',
           prenoms: dbProfile?.prenoms || meta.prenoms || '',
           sexe: dbProfile?.sexe || meta.sexe || '',
           pays: dbProfile?.pays || meta.pays || '',
-          whatsapp: dbProfile?.whatsapp || meta.whatsapp || ''
+          whatsapp: dbProfile?.whatsapp || meta.whatsapp || '',
+          emailConfirmedAt: data.user.email_confirmed_at ?? null
         },
         error: null
       };
@@ -404,6 +636,20 @@ export async function signInWithEmail(
 
     return { user: null, error: "Une erreur est survenue lors de la connexion." };
   } catch (err: any) {
+    if (isEmailNotConfirmedError(err)) {
+      return {
+        user: null,
+        emailNotConfirmed: true,
+        error: "Ton e-mail n'est pas encore confirmé"
+      };
+    }
+    if (isNetworkAuthError(err)) {
+      return {
+        user: null,
+        networkError: true,
+        error: 'Connexion impossible'
+      };
+    }
     return { user: null, error: formatSupabaseAuthError(err) };
   }
 }
@@ -491,6 +737,34 @@ export async function updateUserPassword(
   }
 }
 
+async function mapSupabaseAuthUserToProfile(authUser: User): Promise<UserProfile> {
+  let dbProfile: any = null;
+  if (supabaseClient) {
+    try {
+      const { data: p } = await supabaseClient
+        .from('profils')
+        .select('*')
+        .eq('id', authUser.id)
+        .maybeSingle();
+      dbProfile = p;
+    } catch {
+      // Ignorer
+    }
+  }
+
+  const meta = authUser.user_metadata || {};
+  return {
+    id: authUser.id,
+    email: authUser.email || '',
+    nom: dbProfile?.nom || meta.nom || '',
+    prenoms: dbProfile?.prenoms || meta.prenoms || '',
+    sexe: dbProfile?.sexe || meta.sexe || '',
+    pays: dbProfile?.pays || meta.pays || '',
+    whatsapp: dbProfile?.whatsapp || meta.whatsapp || '',
+    emailConfirmedAt: authUser.email_confirmed_at ?? null
+  };
+}
+
 export async function getCurrentUser(): Promise<UserProfile | null> {
   if (isSupabaseReady() && supabaseClient) {
     let authUser: User | null = null;
@@ -505,32 +779,99 @@ export async function getCurrentUser(): Promise<UserProfile | null> {
     }
 
     if (authUser) {
-      let dbProfile: any = null;
-      try {
-        const { data: p } = await supabaseClient
-          .from('profils')
-          .select('*')
-          .eq('id', authUser.id)
-          .maybeSingle();
-        dbProfile = p;
-      } catch {
-        // Ignorer
-      }
-
-      const meta = authUser.user_metadata || {};
-      return {
-        id: authUser.id,
-        email: authUser.email || '',
-        nom: dbProfile?.nom || meta.nom || '',
-        prenoms: dbProfile?.prenoms || meta.prenoms || '',
-        sexe: dbProfile?.sexe || meta.sexe || '',
-        pays: dbProfile?.pays || meta.pays || '',
-        whatsapp: dbProfile?.whatsapp || meta.whatsapp || ''
-      };
+      return mapSupabaseAuthUserToProfile(authUser);
     }
     return null;
   }
   return getLocalUser();
+}
+
+export async function restoreSessionUserSafe(): Promise<{
+  user: UserProfile | null;
+  networkError: boolean;
+}> {
+  if (!isSupabaseReady() || !supabaseClient) {
+    return { user: null, networkError: false };
+  }
+  try {
+    const { data: sessionData, error: sessionErr } = await supabaseClient.auth.getSession();
+    if (sessionErr) {
+      if (isNetworkAuthError(sessionErr)) {
+        return { user: null, networkError: true };
+      }
+      return { user: null, networkError: false };
+    }
+    const authUser = sessionData?.session?.user;
+    if (!authUser) {
+      return { user: null, networkError: false };
+    }
+    const user = await mapSupabaseAuthUserToProfile(authUser);
+    return { user, networkError: false };
+  } catch (err) {
+    if (isNetworkAuthError(err)) {
+      return { user: null, networkError: true };
+    }
+    return { user: null, networkError: false };
+  }
+}
+
+export async function checkEmailConfirmationStatus(): Promise<{
+  status: 'confirmed' | 'unconfirmed' | 'no_session' | 'network_error';
+  user: UserProfile | null;
+  error?: string;
+}> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { status: 'network_error', user: null, error: 'Connexion impossible' };
+  }
+  if (!isSupabaseReady() || !supabaseClient) {
+    return { status: 'network_error', user: null, error: 'Connexion impossible' };
+  }
+
+  try {
+    const { data: userData, error: userErr } = await supabaseClient.auth.getUser();
+    if (userErr && isNetworkAuthError(userErr)) {
+      return { status: 'network_error', user: null, error: 'Connexion impossible' };
+    }
+
+    let authUser: User | null = userData?.user ?? null;
+
+    if (authUser?.email_confirmed_at) {
+      // Rafraîchir la session pour mettre à jour le jeton JWT avec le statut confirmé
+      const { data: refreshed, error: refreshErr } = await supabaseClient.auth.refreshSession();
+      if (refreshErr && isNetworkAuthError(refreshErr)) {
+        return { status: 'network_error', user: null, error: 'Connexion impossible' };
+      }
+      if (refreshed?.user) {
+        authUser = refreshed.user;
+      }
+      const mapped = await mapSupabaseAuthUserToProfile(authUser);
+      return { status: 'confirmed', user: mapped };
+    }
+
+    // Deuxième tentative via refreshSession()
+    const { data: refreshed, error: refreshErr } = await supabaseClient.auth.refreshSession();
+    if (refreshErr && isNetworkAuthError(refreshErr)) {
+      return { status: 'network_error', user: null, error: 'Connexion impossible' };
+    }
+    const refreshedUser = refreshed?.user ?? null;
+    if (refreshedUser?.email_confirmed_at) {
+      const mapped = await mapSupabaseAuthUserToProfile(refreshedUser);
+      return { status: 'confirmed', user: mapped };
+    }
+
+    const candidate = refreshedUser || authUser;
+    if (candidate) {
+      const mapped = await mapSupabaseAuthUserToProfile(candidate);
+      return { status: 'unconfirmed', user: mapped };
+    }
+
+    return { status: 'no_session', user: null };
+  } catch (err) {
+    if (isNetworkAuthError(err)) {
+      return { status: 'network_error', user: null, error: 'Connexion impossible' };
+    }
+    return { status: 'unconfirmed', user: null };
+  }
 }
 
 export async function restoreSessionUser(): Promise<UserProfile | null> {
@@ -544,9 +885,9 @@ export function subscribeToAuthState(
     const {
       data: { subscription }
     } = supabaseClient.auth.onAuthStateChange(async (event, session) => {
-      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
         if (session?.user) {
-          const user = await getCurrentUser();
+          const user = await mapSupabaseAuthUserToProfile(session.user);
           onStateChange(event, user);
         }
       } else if (event === 'SIGNED_OUT') {
@@ -3602,21 +3943,47 @@ export async function deleteImageRecord(
 
 export async function resendConfirmationEmail(
   email: string
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; error?: string; rateLimited?: boolean; networkError?: boolean }> {
   const client = getSupabase();
   if (!client || !email.trim()) {
     return { ok: false, error: 'Adresse e-mail indisponible.' };
   }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { ok: false, networkError: true, error: 'Connexion impossible' };
+  }
   try {
+    const emailRedirectTo =
+      typeof window !== 'undefined' ? window.location.origin : undefined;
     const { error } = await client.auth.resend({
       type: 'signup',
-      email: email.trim()
+      email: email.trim(),
+      options: emailRedirectTo ? { emailRedirectTo } : undefined
     });
     if (error) {
+      if (isNetworkAuthError(error)) {
+        return { ok: false, networkError: true, error: 'Connexion impossible' };
+      }
+      if (isRateLimitAuthError(error)) {
+        return {
+          ok: false,
+          rateLimited: true,
+          error: 'Trop de demandes. Réessaie dans quelques minutes.'
+        };
+      }
       return { ok: false, error: formatSupabaseAuthError(error) };
     }
     return { ok: true };
   } catch (err: any) {
+    if (isNetworkAuthError(err)) {
+      return { ok: false, networkError: true, error: 'Connexion impossible' };
+    }
+    if (isRateLimitAuthError(err)) {
+      return {
+        ok: false,
+        rateLimited: true,
+        error: 'Trop de demandes. Réessaie dans quelques minutes.'
+      };
+    }
     return { ok: false, error: formatSupabaseAuthError(err) };
   }
 }

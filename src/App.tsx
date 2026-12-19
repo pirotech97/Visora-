@@ -59,15 +59,30 @@ const CreditsModal = React.lazy(() =>
 const VisoraHelpModal = React.lazy(() =>
   import('./components/VisoraHelpModal').then((m) => ({ default: m.VisoraHelpModal }))
 );
+const EmailVerificationScreen = React.lazy(() =>
+  import('./components/EmailVerificationScreen').then((m) => ({ default: m.EmailVerificationScreen }))
+);
+import type { EmailVerificationMode } from './components/EmailVerificationScreen';
 import { EVENT_OPEN_RECHARGE, verifierPaiement } from './services/paiementService';
 import { useKeyboardOpen } from './hooks/useKeyboardOpen';
-import { AlertTriangle, X, Loader2, CheckCircle2, Sparkles, History, ExternalLink } from 'lucide-react';
+import {
+  AlertTriangle,
+  X,
+  Loader2,
+  CheckCircle2,
+  Sparkles,
+  History,
+  ExternalLink,
+  WifiOff,
+  RefreshCw
+} from 'lucide-react';
 import { VisoraxLogo } from './components/VisoraxLogo';
 import { fetchServerConfig } from './services/api';
 import {
   initSupabase,
   handleAuthUrlCallback,
-  restoreSessionUser,
+  restoreSessionUserSafe,
+  isUserEmailConfirmed,
   subscribeToAuthState,
   fetchUserCredits,
   fetchUserImages,
@@ -245,6 +260,7 @@ function hasDirectAuthOrPaymentUrl(): boolean {
       searchParams.get('paiement') ||
         sessionStorage.getItem('visorax_pending_paiement_id') ||
         searchParams.get('code') ||
+        searchParams.get('token_hash') ||
         searchParams.get('error') ||
         searchParams.get('error_code') ||
         hashParams.get('access_token') ||
@@ -291,6 +307,15 @@ function VisoraxApp() {
     type: 'success' | 'error';
     text: string;
   } | null>(null);
+  const [pendingEmailVerification, setPendingEmailVerification] = useState<{
+    mode: EmailVerificationMode;
+    email: string;
+    hasSession: boolean;
+    message?: string | null;
+  } | null>(null);
+  const [authNetworkError, setAuthNetworkError] = useState(false);
+  const [authInitAttempt, setAuthInitAttempt] = useState(0);
+  const isConfirmedUser = Boolean(user && isUserEmailConfirmed(user));
   const isVoluntarySignOut = React.useRef(false);
   const isKeyboardOpen = useKeyboardOpen();
 
@@ -396,7 +421,7 @@ function VisoraxApp() {
   }, []);
 
   const refreshCredits = useCallback(async () => {
-    if (!user) return;
+    if (!user || !isUserEmailConfirmed(user)) return;
     try {
       setCreditsError(false);
       const c = await fetchUserCredits(user.id);
@@ -412,7 +437,7 @@ function VisoraxApp() {
 
   // Rafraîchir le solde à chaque retour sur l'appli (après expiration horaire éventuelle)
   useEffect(() => {
-    if (!user) return;
+    if (!isConfirmedUser) return;
     const onReturn = () => {
       if (document.visibilityState === 'visible') {
         refreshCredits();
@@ -425,27 +450,37 @@ function VisoraxApp() {
       document.removeEventListener('visibilitychange', onReturn);
       window.removeEventListener('focus', onReturn);
     };
-  }, [user, refreshCredits, refreshDevisAccess]);
+  }, [isConfirmedUser, refreshCredits, refreshDevisAccess]);
 
   // Si retour de paiement sans être connecté, inviter à se connecter pour reprendre la vérification
   useEffect(() => {
-    if (!loading && !user && pendingPaymentId) {
+    if (
+      !loading &&
+      !isConfirmedUser &&
+      !pendingEmailVerification &&
+      !authNetworkError &&
+      pendingPaymentId
+    ) {
       setUnauthView('signin');
       setAuthInitialMode('signin');
       setSessionExpiredMsg('Connecte-toi pour finaliser la vérification de ton paiement.');
     }
-  }, [loading, user, pendingPaymentId]);
+  }, [loading, isConfirmedUser, pendingEmailVerification, authNetworkError, pendingPaymentId]);
 
   // Écoute de l'événement global d'ouverture de la recharge
   useEffect(() => {
-    const handleOpen = () => setIsRechargeOpen(true);
+    const handleOpen = () => {
+      if (isConfirmedUser) {
+        setIsRechargeOpen(true);
+      }
+    };
     window.addEventListener(EVENT_OPEN_RECHARGE, handleOpen);
     return () => window.removeEventListener(EVENT_OPEN_RECHARGE, handleOpen);
-  }, []);
+  }, [isConfirmedUser]);
 
   // Filet de sécurité au chargement de l'app (une fois par session)
   useEffect(() => {
-    if (!user) return;
+    if (!isConfirmedUser || !user) return;
     const sessionKey = `visorax_safety_net_${user.id}`;
     try {
       if (sessionStorage.getItem(sessionKey)) return;
@@ -468,7 +503,7 @@ function VisoraxApp() {
       .catch(() => {
         // Silencieux si rien en attente ou erreur
       });
-  }, [user, refreshDevisAccess]);
+  }, [isConfirmedUser, user, refreshDevisAccess]);
 
   useEffect(() => {
     if (safetyNetToast) {
@@ -594,41 +629,120 @@ function VisoraxApp() {
 
   useEffect(() => {
     let authSub: { unsubscribe: () => void } | null = null;
+    let active = true;
 
     async function initialize() {
+      setLoading(true);
+      setAuthNetworkError(false);
+
       try {
         const config = await fetchServerConfig();
+        if (!active) return;
         const ready = initSupabase(config.supabaseUrl, config.supabaseAnonKey);
         setIsCloudReady(ready);
 
         const isOnResetPage = isPasswordRecoveryUrl();
         if (!isOnResetPage) {
           const callbackResult = await handleAuthUrlCallback();
-          const sessionUser = await restoreSessionUser();
+          if (!active) return;
+
+          const sessionRes = await restoreSessionUserSafe();
+          if (!active) return;
+
+          if (sessionRes.networkError) {
+            setAuthNetworkError(true);
+            return;
+          }
+
+          const sessionUser = sessionRes.user;
 
           if (callbackResult) {
             if (callbackResult.status === 'confirmed') {
-              setAuthCallbackNotice({ type: 'success', text: callbackResult.message });
-              if (!sessionUser) {
-                setResetSuccessMsg(callbackResult.message);
-                setUnauthView('signin');
+              if (sessionUser && isUserEmailConfirmed(sessionUser)) {
+                setPendingEmailVerification(null);
+                setUser(sessionUser);
+                setAuthCallbackNotice({ type: 'success', text: 'E-mail confirmé, bienvenue !' });
+                loadUserImages();
+                refreshDevisAccess();
+                const c = await fetchUserCredits(sessionUser.id);
+                if (!active) return;
+                setCredits(c);
+                if (c === null) setCreditsError(true);
+              } else if (sessionUser && !isUserEmailConfirmed(sessionUser)) {
+                setUser(null);
+                setPendingEmailVerification({
+                  mode: 'waiting',
+                  email: sessionUser.email,
+                  hasSession: true
+                });
+              } else {
+                setUser(null);
+                setPendingEmailVerification({
+                  mode: 'confirmed_other_device',
+                  email: '',
+                  hasSession: false,
+                  message: callbackResult.message
+                });
               }
+            } else if (callbackResult.status === 'confirmed_other_device') {
+              setUser(null);
+              setPendingEmailVerification({
+                mode: 'confirmed_other_device',
+                email: sessionUser?.email || '',
+                hasSession: Boolean(sessionUser),
+                message: callbackResult.message
+              });
+            } else if (callbackResult.status === 'expired') {
+              setUser(null);
+              setPendingEmailVerification({
+                mode: 'expired',
+                email: sessionUser?.email || '',
+                hasSession: Boolean(sessionUser),
+                message: callbackResult.message
+              });
             } else if (callbackResult.status === 'error') {
-              setAuthCallbackNotice({ type: 'error', text: callbackResult.message });
-              if (!sessionUser) {
+              if (callbackResult.message === 'Connexion impossible') {
+                setAuthNetworkError(true);
+              } else if (!sessionUser) {
                 setSessionExpiredMsg(callbackResult.message);
                 setUnauthView('signin');
+              } else if (isUserEmailConfirmed(sessionUser)) {
+                setUser(sessionUser);
+                setAuthCallbackNotice({ type: 'error', text: callbackResult.message });
+                loadUserImages();
+                refreshDevisAccess();
+                const c = await fetchUserCredits(sessionUser.id);
+                if (!active) return;
+                setCredits(c);
+                if (c === null) setCreditsError(true);
+              } else {
+                setUser(null);
+                setPendingEmailVerification({
+                  mode: 'waiting',
+                  email: sessionUser.email,
+                  hasSession: true
+                });
               }
             }
-          }
-
-          if (sessionUser) {
-            setUser(sessionUser);
-            loadUserImages();
-            refreshDevisAccess();
-            const c = await fetchUserCredits(sessionUser.id);
-            setCredits(c);
-            if (c === null) setCreditsError(true);
+          } else if (sessionUser) {
+            if (isUserEmailConfirmed(sessionUser)) {
+              setPendingEmailVerification(null);
+              setUser(sessionUser);
+              loadUserImages();
+              refreshDevisAccess();
+              const c = await fetchUserCredits(sessionUser.id);
+              if (!active) return;
+              setCredits(c);
+              if (c === null) setCreditsError(true);
+            } else {
+              // Porte d'accès unique : session sans email_confirmed_at -> écran de vérification uniquement
+              setUser(null);
+              setPendingEmailVerification({
+                mode: 'waiting',
+                email: sessionUser.email,
+                hasSession: true
+              });
+            }
           }
         }
 
@@ -636,26 +750,41 @@ function VisoraxApp() {
           if (isPasswordRecoveryUrl()) {
             return;
           }
-          if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+          if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
             if (updatedUser) {
-              setUser(updatedUser);
-              setSessionExpiredMsg(null);
-              loadUserImages();
-              refreshDevisAccess();
-              fetchUserCredits(updatedUser.id).then((c) => {
-                setCredits(c);
-                setCreditsError(c === null);
-              });
+              setAuthNetworkError(false);
+              if (isUserEmailConfirmed(updatedUser)) {
+                setPendingEmailVerification(null);
+                setUser(updatedUser);
+                setSessionExpiredMsg(null);
+                loadUserImages();
+                refreshDevisAccess();
+                fetchUserCredits(updatedUser.id).then((c) => {
+                  setCredits(c);
+                  setCreditsError(c === null);
+                });
+              } else {
+                // Ne jamais afficher le tableau de bord tant que email_confirmed_at est vide
+                setUser(null);
+                setImages([]);
+                setCredits(null);
+                setDevisAccessState({ status: 'idle', data: null, error: null });
+                setPendingEmailVerification({
+                  mode: 'waiting',
+                  email: updatedUser.email,
+                  hasSession: true
+                });
+              }
             }
           } else if (event === 'SIGNED_OUT') {
             setUser(null);
             setImages([]);
+            setCredits(null);
             setDevisAccessState({ status: 'idle', data: null, error: null });
             if (!isVoluntarySignOut.current) {
+              setPendingEmailVerification(null);
               setSessionExpiredMsg('Ta session a expiré, reconnecte-toi.');
               setUnauthView('signin');
-            } else {
-              setUnauthView('landing');
             }
             isVoluntarySignOut.current = false;
             setActiveTab('home');
@@ -663,27 +792,49 @@ function VisoraxApp() {
         });
       } catch (err) {
         console.warn('Initialization error:', err);
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          setAuthNetworkError(true);
+        }
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
     initialize();
 
     return () => {
+      active = false;
       authSub?.unsubscribe();
     };
-  }, []);
+  }, [authInitAttempt]);
 
   // À l'ouverture de l'onglet Historique : relire la table images
   useEffect(() => {
-    if (activeTab === 'history' && user) {
+    if (activeTab === 'history' && isConfirmedUser) {
       loadUserImages();
     }
-  }, [activeTab, user]);
+  }, [activeTab, isConfirmedUser]);
 
   const handleAuthSuccess = (authenticatedUser: UserProfile) => {
+    setAuthNetworkError(false);
     setSessionExpiredMsg(null);
+
+    if (!isUserEmailConfirmed(authenticatedUser)) {
+      setUser(null);
+      setImages([]);
+      setCredits(null);
+      setDevisAccessState({ status: 'idle', data: null, error: null });
+      setPendingEmailVerification({
+        mode: 'waiting',
+        email: authenticatedUser.email,
+        hasSession: true
+      });
+      return;
+    }
+
+    setPendingEmailVerification(null);
     setUser(authenticatedUser);
     setActiveTab('home');
     setUnauthView('landing');
@@ -695,11 +846,31 @@ function VisoraxApp() {
     });
   };
 
+  const handleSignUpPendingConfirmation = (
+    email: string,
+    _sessionUser: UserProfile | null,
+    hasSession: boolean
+  ) => {
+    setUser(null);
+    setImages([]);
+    setCredits(null);
+    setDevisAccessState({ status: 'idle', data: null, error: null });
+    setSessionExpiredMsg(null);
+    setResetSuccessMsg(null);
+    setPendingEmailVerification({
+      mode: 'waiting',
+      email,
+      hasSession
+    });
+  };
+
   const handleSignOut = () => {
     isVoluntarySignOut.current = true;
     setSessionExpiredMsg(null);
+    setPendingEmailVerification(null);
     setUser(null);
     setImages([]);
+    setCredits(null);
     setDevisAccessState({ status: 'idle', data: null, error: null });
     setActiveTab('home');
     setIsMenuOpen(false);
@@ -878,6 +1049,34 @@ function VisoraxApp() {
     );
   }
 
+  if (authNetworkError) {
+    return (
+      <div className="h-[100dvh] max-h-[100dvh] w-full bg-[var(--fond)] flex flex-col items-center justify-center p-6 text-[var(--texte)]">
+        <div className="w-full max-w-sm rounded-[20px] bg-[var(--carte)] border border-[var(--bord-fort)] p-6 text-center space-y-4 shadow-2xl">
+          <div className="w-12 h-12 rounded-[14px] bg-[var(--avertissement-fond)] border border-[var(--avertissement-bordure)] text-[var(--alerte)] flex items-center justify-center mx-auto">
+            <WifiOff className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="font-title text-lg font-bold text-[var(--texte)]">
+              Connexion impossible
+            </h1>
+            <p className="text-xs sm:text-sm text-[var(--texte-doux)] leading-relaxed">
+              Vérifie ta connexion internet puis réessaie pour accéder à ton compte.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAuthInitAttempt((n) => n + 1)}
+            className="w-full min-h-[46px] px-4 py-3 rounded-[12px] bg-[var(--accent)] hover:bg-[var(--accent-survol)] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" />
+            <span>Réessayer</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className="h-[100dvh] max-h-[100dvh] w-full bg-[var(--fond)] text-[var(--texte)] flex flex-col overflow-hidden"
@@ -892,12 +1091,12 @@ function VisoraxApp() {
       <OfflineBanner />
       <PWAUpdateBanner />
 
-      {/* Annonces administratives en popup */}
-      {user && !isResetPassword && !loading && (
+      {/* Annonces administratives en popup (uniquement compte confirmé) */}
+      {isConfirmedUser && user && !isResetPassword && !pendingEmailVerification && !loading && (
         <React.Suspense fallback={null}>
           <AnnoncePopupHost
             user={user}
-            isAppReady={!loading && !isResetPassword}
+            isAppReady={!loading && !isResetPassword && isConfirmedUser}
             onNavigate={handleNavigate}
           />
           <PopupInstallation isAuthenticated={true} />
@@ -928,7 +1127,49 @@ function VisoraxApp() {
             />
           </React.Suspense>
         </div>
-      ) : user ? (
+      ) : pendingEmailVerification ? (
+        <div className="flex-1 min-h-0 w-full h-full overflow-y-auto overscroll-contain bg-[var(--fond)]">
+          <React.Suspense
+            fallback={
+              <div className="h-full flex items-center justify-center p-8 bg-[var(--fond)]">
+                <Loader2 className="w-8 h-8 animate-spin text-[var(--accent)]" />
+              </div>
+            }
+          >
+            <EmailVerificationScreen
+              mode={pendingEmailVerification.mode}
+              email={pendingEmailVerification.email}
+              hasSession={pendingEmailVerification.hasSession}
+              initialMessage={pendingEmailVerification.message}
+              onConfirmed={(confirmedUser) => {
+                setPendingEmailVerification(null);
+                setAuthCallbackNotice({ type: 'success', text: 'E-mail confirmé, bienvenue !' });
+                handleAuthSuccess(confirmedUser);
+              }}
+              onUseAnotherEmail={() => {
+                isVoluntarySignOut.current = true;
+                setPendingEmailVerification(null);
+                setUser(null);
+                setSessionExpiredMsg(null);
+                setResetSuccessMsg(null);
+                setAuthInitialMode('signup');
+                setUnauthView('signup');
+              }}
+              onGoToSignIn={() => {
+                setPendingEmailVerification(null);
+                setUser(null);
+                setSessionExpiredMsg(null);
+                setResetSuccessMsg(null);
+                setAuthInitialMode('signin');
+                setUnauthView('signin');
+              }}
+              onSignOut={() => {
+                handleSignOut();
+              }}
+            />
+          </React.Suspense>
+        </div>
+      ) : isConfirmedUser && user ? (
         <div className="flex-1 min-h-0 w-full h-full flex bg-[var(--fond)] overflow-hidden">
           {/* Barre latérale desktop fixe sur lg et plus */}
           <DesktopSidebar
@@ -1287,6 +1528,7 @@ function VisoraxApp() {
           >
             <AuthScreen
               onAuthSuccess={handleAuthSuccess}
+              onSignUpPendingConfirmation={handleSignUpPendingConfirmation}
               isCloudReady={isCloudReady}
               initialErrorMsg={sessionExpiredMsg}
               initialSuccessMsg={resetSuccessMsg}
@@ -1328,7 +1570,7 @@ function VisoraxApp() {
       )}
 
       {/* Toast confirmation / erreur retour e-mail Supabase */}
-      {authCallbackNotice && user && (
+      {authCallbackNotice && isConfirmedUser && user && !pendingEmailVerification && (
         <div
           role="status"
           aria-live="polite"
@@ -1367,9 +1609,9 @@ function VisoraxApp() {
         </div>
       )}
 
-      {/* Modales partagées pour tout l'espace connecté */}
+      {/* Modales partagées pour tout l'espace connecté (uniquement compte confirmé) */}
       <React.Suspense fallback={null}>
-        {user && (
+        {isConfirmedUser && user && !pendingEmailVerification && (
           <>
             <CreditsModal
               user={user}
@@ -1394,7 +1636,7 @@ function VisoraxApp() {
         )}
 
         {/* Modale d'achat de crédits SasPay Mobile Money */}
-        {user && isRechargeOpen && (
+        {isConfirmedUser && user && !pendingEmailVerification && isRechargeOpen && (
           <RechargeModal
             isOpen={isRechargeOpen}
             onClose={() => {
@@ -1413,7 +1655,7 @@ function VisoraxApp() {
         )}
 
         {/* Modale de vérification du retour de paiement (?paiement=<uuid>) */}
-        {user && pendingPaymentId && (
+        {isConfirmedUser && user && !pendingEmailVerification && pendingPaymentId && (
           <PaymentReturnModal
             commandeId={pendingPaymentId}
             onClose={() => setPendingPaymentId(null)}
